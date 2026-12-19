@@ -101,9 +101,7 @@ export default function Stage1Sort({
       setSelectedId(null);
       setFeedback({
         kind: "success",
-        message: `${item.letter} (${item.label}) fits right into ${
-          bucketId === "A" ? currentActivity.bucketA.label : currentActivity.bucketB.label
-        }!`,
+        message: `${item.letter} — ${item.hint}`,
       });
     } else {
       setAttempts((prev) => prev + 1);
@@ -127,7 +125,7 @@ export default function Stage1Sort({
     if (!selectedId) {
       setFeedback({
         kind: "hint",
-        message: "Tap any letter card first to hear it, then tap a box below!",
+        message: "Tap a letter first, then tap a box.",
       });
       return;
     }
@@ -204,7 +202,7 @@ export default function Stage1Sort({
           {itemsInBucket.length === 0 ? (
             <span className="text-xs font-semibold opacity-70 flex items-center gap-1.5 text-center">
               <Hand className="w-3.5 h-3.5 shrink-0" />
-              <span>{selectedId ? "Tap here to drop letter" : "Letters sorted here appear below"}</span>
+              <span>{selectedId ? "Tap to drop" : "Drop here"}</span>
             </span>
           ) : (
             itemsInBucket.map((item) => (
@@ -238,12 +236,8 @@ export default function Stage1Sort({
     <section className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SubStepHeader
-          badge={subStep === "A" ? "Stage 1A • Sound & Place" : "Stage 1B • Sound & Feel"}
-          title={
-            subStep === "A"
-              ? `Sort by Where the Sound Lives`
-              : `Sort by How ${data.letter} Sounds`
-          }
+          badge={subStep === "A" ? "1A • Makhraj" : "1B • Sifat"}
+          title={subStep === "A" ? "Sort by Makhraj" : "Sort by Sifat"}
           instruction={currentActivity.prompt}
         />
 
@@ -282,8 +276,8 @@ export default function Stage1Sort({
             <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>
               {selectedId
-                ? "Selected! Now tap the matching box below"
-                : "Tap a card to hear it, then tap a box (or drag on desktop)"}
+                ? "Now tap a box below"
+                : "Tap a letter, then tap a box"}
             </span>
           </div>
 
@@ -361,13 +355,13 @@ export default function Stage1Sort({
             <div className="flex flex-col gap-0.5">
               <span className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-100">
                 {subStep === "A"
-                  ? "Nice sorting! All letters found their home."
+                  ? "Makhraj sorted!"
                   : data.stage1.celebrationLine}
               </span>
               <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {subStep === "A"
-                  ? "Next, let's listen for how the sound feels."
-                  : "Tap any letter inside the boxes anytime to hear it again."}
+                  ? "Next: sort by Sifat."
+                  : "Ready for 3D matching."}
               </span>
             </div>
           </div>
@@ -383,7 +377,7 @@ export default function Stage1Sort({
             }}
             className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 shrink-0 cursor-pointer"
           >
-            <span>{subStep === "A" ? "Next: Sound & Feel" : "Continue to Stage 2: Match"}</span>
+            <span>{subStep === "A" ? "Next: Sifat" : "Stage 2: Match"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

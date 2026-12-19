@@ -167,7 +167,7 @@ export default function Stage4Name({
       setSifatSolved(true);
       setFeedback({
         kind: "success",
-        message: `Spot on! You recalled ${data.letter}'s Makhraj and Sifat without hints.`,
+        message: `${data.makhrajDesc}`,
       });
     } else {
       setAttempts((prev) => prev + 1);
@@ -179,8 +179,8 @@ export default function Stage4Name({
         kind: "hint",
         message:
           extraCount > 0
-            ? `${rightCount} of ${targetSifahIds.length} look right — take off the trait that doesn't match ${data.letter}!`
-            : `You found ${rightCount} of ${targetSifahIds.length} — select all ${targetSifahIds.length} traits that describe ${data.letter}.`,
+            ? `${rightCount}/${targetSifahIds.length} matched — remove the extra trait.`
+            : `${rightCount}/${targetSifahIds.length} matched — pick ${targetSifahIds.length} traits.`,
       });
       window.setTimeout(() => setShakeSifatCard(false), 450);
     }
@@ -200,7 +200,7 @@ export default function Stage4Name({
       typeof MediaRecorder === "undefined"
     ) {
       setMicError(
-        "Voice recording isn't supported in this browser. Listen to the reference clip and say it aloud!"
+        "Voice recording unavailable here — use reference audio to practice aloud."
       );
       return;
     }
@@ -261,7 +261,7 @@ export default function Stage4Name({
     } catch {
       stopRecordingResources();
       setMicError(
-        "Microphone permission wasn't granted. You can still listen to the reference sound and practice aloud!"
+        "Microphone permission denied — use reference audio to practice aloud."
       );
     }
   };
@@ -317,18 +317,18 @@ export default function Stage4Name({
           <SubStepHeader
             badge={
               subStep === "A"
-                ? "Stage 4A • Independent Recall"
-                : "Stage 4B • Voice Self-Check"
+                ? "4A • Quick Recall"
+                : "4B • Voice Check"
             }
             title={
               subStep === "A"
-                ? `Tell Us About ${data.letter} From Memory`
-                : `Hear Yourself Say ${data.letter}`
+                ? `Recall ${data.letter} (${data.nameEn})`
+                : `Voice Check: ${data.letter}`
             }
             instruction={
               subStep === "A"
-                ? "No colour clues this time! Recall the Makhraj and Sifat on your own."
-                : "Record yourself pronouncing the letter, then compare side-by-side with the reference sound."
+                ? "Select Makhraj & Sifat without colour clues."
+                : "Record and compare with reference audio."
             }
           />
 
@@ -490,6 +490,7 @@ export default function Stage4Name({
                     >
                       <SifahIcon iconKey={def.iconKey} className="w-4 h-4 shrink-0" />
                       <span>{def.label}</span>
+                      <span className="arabic-font text-base leading-none opacity-90">{def.ar}</span>
                       {showConfirmed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </button>
                   );
@@ -520,7 +521,7 @@ export default function Stage4Name({
                 onClick={() => switchSubStep("B")}
                 className="animate-soft-pop w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
               >
-                <span>Next: Voice Self-Check</span>
+                <span>Next: Voice Check</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -586,10 +587,10 @@ export default function Stage4Name({
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm font-black text-slate-900 dark:text-white">
-                    Reference Audio
+                    Reference
                   </span>
                   <span className="text-xs text-slate-500 dark:text-gray-400">
-                    Listen to {data.nameEn} ({data.letter})
+                    {data.tag}
                   </span>
                 </div>
               </div>
@@ -620,10 +621,10 @@ export default function Stage4Name({
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm font-black text-slate-900 dark:text-white">
-                    Your Recording
+                    Your Voice
                   </span>
                   <span className="text-xs text-slate-500 dark:text-gray-400">
-                    {recordedUrl ? "Tap to hear yourself" : "Record above first"}
+                    {recordedUrl ? "Tap to play" : "Record above"}
                   </span>
                 </div>
               </div>
@@ -638,7 +639,7 @@ export default function Stage4Name({
               className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[3]" />
-              <span>Complete Lesson & Save Progress</span>
+              <span>Complete Lesson</span>
             </button>
           </div>
         </div>
@@ -653,15 +654,15 @@ export default function Stage4Name({
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                4-Stage Mastery Complete
+                Complete
               </span>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                MashaAllah! You mastered {data.nameEn} ({data.letter})
+                {data.preset.en.title}
               </h2>
             </div>
           </div>
 
-          {/* Clean Summary Card */}
+          {/* Clean Summary Card (Exact Makhraj & Sifat from Home Page) */}
           <div className={`rounded-3xl border-2 p-5 flex flex-col gap-4 ${zoneTheme.bgSoft} ${zoneTheme.border}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
@@ -672,10 +673,10 @@ export default function Stage4Name({
                 </span>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-xs font-extrabold uppercase tracking-wider opacity-80">
-                    Makhraj • {zoneTheme.nameEn}
+                    {zoneTheme.nameEn}
                   </span>
                   <span className="text-base font-black text-slate-900 dark:text-white">
-                    {data.makhrajShort}
+                    {data.makhrajDesc}
                   </span>
                   <span className="arabic-font text-sm font-bold text-slate-600 dark:text-gray-300">
                     {data.makhrajArabicTerm}
@@ -693,23 +694,33 @@ export default function Stage4Name({
               </button>
             </div>
 
-            <div className="pt-3 border-t border-black/10 dark:border-white/10 flex flex-col gap-2">
+            <div className="pt-3 border-t border-black/10 dark:border-white/10 flex flex-col gap-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-gray-300">
-                Sifat (Characteristics)
+                Sifaat ({data.allSifahIds.length})
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {data.allSifahIds.map((id) => {
                   const def = SIFAH_SENSORY_MAP[id];
                   if (!def) return null;
                   return (
-                    <span
+                    <div
                       key={id}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${def.colorClass}`}
+                      className={`rounded-xl border px-3 py-2 flex flex-col gap-0.5 ${def.colorClass}`}
                     >
-                      <SifahIcon iconKey={def.iconKey} className="w-3.5 h-3.5" />
-                      <span>{def.label}</span>
-                      <span className="arabic-font text-sm">{def.ar}</span>
-                    </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                          <SifahIcon iconKey={def.iconKey} className="w-3.5 h-3.5" />
+                          <span>{def.label}</span>
+                          <span className="arabic-font text-sm">{def.ar}</span>
+                        </span>
+                        <span className="text-[11px] font-bold opacity-85">
+                          {def.literalEn}
+                        </span>
+                      </div>
+                      <span className="text-[11px] opacity-90 leading-snug">
+                        {def.technicalEn}
+                      </span>
+                    </div>
                   );
                 })}
               </div>

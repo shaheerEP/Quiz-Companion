@@ -108,7 +108,9 @@ export default function Stage2Match({
         setFoundSifahIds((prev) => [...prev, chipId]);
         setFeedback({
           kind: "success",
-          message: `Yes! ${chipDef?.label || chipId} — ${chipDef?.shortHint || ""}`,
+          message: chipDef
+            ? `${chipDef.label} (${chipDef.ar}): ${chipDef.technicalEn}`
+            : chipId,
         });
       }
     } else {
@@ -117,9 +119,9 @@ export default function Stage2Match({
       setShakeChipId(chipId);
       setFeedback({
         kind: "hint",
-        message: `Not quite! Listen to ${data.preset.phoneticSound} again — ${data.letter} doesn't have ${
-          chipDef?.label || chipId
-        }.`,
+        message: chipDef
+          ? `${data.letter} does not have ${chipDef.label} (${chipDef.ar}) — ${chipDef.technicalEn}`
+          : `Not on ${data.letter}.`,
       });
       window.setTimeout(() => setShakeChipId(null), 450);
     }
@@ -140,7 +142,7 @@ export default function Stage2Match({
     <section className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SubStepHeader
-          badge={subStep === "A" ? "Stage 2A • 3D Anatomy Match" : "Stage 2B • Sensory Clues"}
+          badge={subStep === "A" ? "2A • Makhraj" : "2B • Sifat"}
           title={
             subStep === "A"
               ? data.stage2.makhrajMatch.prompt
@@ -148,8 +150,8 @@ export default function Stage2Match({
           }
           instruction={
             subStep === "A"
-              ? "Explore the 3D mouth & throat, then pick the matching articulation point to see it animate."
-              : `Found ${foundSifahIds.length} of ${targetSifahIds.length} clues that describe ${data.letter}.`
+              ? "Pick the matching Makhraj to view in 3D."
+              : `${foundSifahIds.length}/${targetSifahIds.length} matched`
           }
         />
 
@@ -209,7 +211,7 @@ export default function Stage2Match({
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200/80 dark:border-gray-700 bg-white/85 dark:bg-gray-900/85 text-slate-700 dark:text-gray-200 text-xs font-bold shadow-xs backdrop-blur-sm">
-                    <span>Drag to rotate • Pick the right spot</span>
+                    <span>Drag to rotate</span>
                   </span>
                 )}
               </div>
@@ -286,7 +288,7 @@ export default function Stage2Match({
                 onClick={() => switchSubStep("B")}
                 className="animate-soft-pop w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <span>Next: Match Sensory Clues</span>
+                <span>Next: Sifat</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}
@@ -306,10 +308,10 @@ export default function Stage2Match({
               </span>
               <div className="flex flex-col">
                 <span className="text-xs font-bold text-slate-800 dark:text-white">
-                  {data.nameEn} ({data.preset.phoneticSound})
+                  {data.tag}
                 </span>
                 <span className="text-[11px] font-medium text-slate-500 dark:text-gray-400">
-                  Found {foundSifahIds.length} of {targetSifahIds.length} clues
+                  {foundSifahIds.length}/{targetSifahIds.length} matched
                 </span>
               </div>
             </div>
@@ -357,9 +359,12 @@ export default function Stage2Match({
                         <span className="text-sm font-black text-slate-900 dark:text-white">
                           {def.label}
                         </span>
+                        <span className="arabic-font text-lg font-bold text-slate-700 dark:text-gray-200 leading-none">
+                          {def.ar}
+                        </span>
                       </div>
                       <span className="text-xs text-slate-600 dark:text-gray-400 leading-snug">
-                        {def.shortHint}
+                        {def.literalEn}
                       </span>
                     </div>
                   </div>
@@ -386,10 +391,10 @@ export default function Stage2Match({
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-100">
-                    Awesome! You matched where {data.letter} lives and how it feels.
+                    Matched!
                   </span>
                   <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                    Ready to spot {data.letter} by ear and inside Quranic words?
+                    Next: identify {data.letter} by ear and in words.
                   </span>
                 </div>
               </div>
@@ -399,7 +404,7 @@ export default function Stage2Match({
                 onClick={() => onComplete(attempts)}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 shrink-0 cursor-pointer"
               >
-                <span>Continue to Stage 3: Identify</span>
+                <span>Stage 3: Identify</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

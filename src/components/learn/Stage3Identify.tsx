@@ -65,9 +65,7 @@ export default function Stage3Identify({
       setEarSolved(true);
       setFeedback({
         kind: "success",
-        message: `Sharp ears! Sound ${slot} was ${data.letter} (${data.nameEn}), and Sound ${
-          slot === "A" ? "B" : "A"
-        } was ${data.stage3.earTraining.confusableName}.`,
+        message: `Sound ${slot} = ${data.tag} • Sound ${slot === "A" ? "B" : "A"} = ${data.stage3.earTraining.confusableName}`,
       });
     } else {
       setAttempts((prev) => prev + 1);
@@ -103,7 +101,7 @@ export default function Stage3Identify({
       setFoundWords((prev) => ({ ...prev, [word.id]: true }));
       setFeedback({
         kind: "success",
-        message: `Spotted ${data.letter} in "${word.arabic}" (${word.transliteration})!`,
+        message: `Found ${data.letter} in ${word.arabic}`,
       });
     } else {
       setAttempts((prev) => prev + 1);
@@ -112,7 +110,7 @@ export default function Stage3Identify({
       setShakeTileKey(tileKey);
       setFeedback({
         kind: "hint",
-        message: `That letter is ${baseLetter} — keep looking for ${data.letter} (${data.nameEn})!`,
+        message: `That is ${baseLetter} — tap ${data.letter}`,
       });
       window.setTimeout(() => setShakeTileKey(null), 450);
     }
@@ -132,7 +130,7 @@ export default function Stage3Identify({
     <section className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SubStepHeader
-          badge={subStep === "A" ? "Stage 3A • Ear Training" : "Stage 3B • Quranic Word Hunt"}
+          badge={subStep === "A" ? "3A • Ear Training" : "3B • Word Hunt"}
           title={
             subStep === "A"
               ? data.stage3.earTraining.prompt
@@ -140,8 +138,8 @@ export default function Stage3Identify({
           }
           instruction={
             subStep === "A"
-              ? "Tap Sound A and Sound B to listen as many times as you like, then choose the real letter."
-              : `Tap each word to hear it, then tap ${data.letter} inside the letters below (${foundCount}/${words.length} found).`
+              ? `Listen to both, then pick ${data.letter}.`
+              : `${foundCount}/${words.length} found`
           }
         />
 
@@ -240,7 +238,7 @@ export default function Stage3Identify({
                       onClick={() => handleChooseSound(slot)}
                       className="w-full py-2.5 px-4 rounded-2xl bg-white dark:bg-gray-900 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-slate-800 dark:text-white border border-slate-200 dark:border-gray-700 font-bold text-sm transition-all active:scale-95 shadow-xs cursor-pointer"
                     >
-                      It&apos;s Sound {slot} ({data.letter})
+                      It&apos;s Sound {slot}
                     </button>
                   )}
                 </div>
@@ -383,10 +381,10 @@ export default function Stage3Identify({
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-100">
-                    Brilliant spotting! You found {data.letter} in every Quranic word.
+                    {words.length}/{words.length} words found!
                   </span>
                   <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                    Final step: recall the Makhraj & Sifat on your own and test your voice!
+                    Next: recall &amp; voice check.
                   </span>
                 </div>
               </div>
@@ -396,7 +394,7 @@ export default function Stage3Identify({
                 onClick={() => onComplete(attempts)}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 shrink-0 cursor-pointer"
               >
-                <span>Continue to Stage 4: Name</span>
+                <span>Stage 4: Name</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
