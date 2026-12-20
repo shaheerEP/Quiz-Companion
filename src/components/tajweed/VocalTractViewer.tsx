@@ -9,7 +9,7 @@ import {
   useImperativeHandle,
 } from "react";
 import * as THREE from "three";
-import { ChevronUp, ChevronDown, Compass } from "lucide-react";
+import { ChevronUp, ChevronDown, Compass, Check } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import {
   BIO_HARD_PALATE_RATIO,
@@ -25,6 +25,59 @@ import {
   isLetterAudioPlaying,
   isAudioFetchPending,
 } from "@/components/tajweed/CleanLetterAudio";
+
+export type MakhrajSpotId =
+  | "throat"
+  | "tongue_back"
+  | "tongue_mid"
+  | "tongue_tip"
+  | "lips";
+
+export interface Makhraj3DSpotDef {
+  id: MakhrajSpotId;
+  label: string;
+  world: [number, number, number];
+  solvedClass: string;
+  dotClass: string;
+}
+
+export const MAKHRAJ_3D_SPOTS: Makhraj3DSpotDef[] = [
+  {
+    id: "throat",
+    label: "Throat",
+    world: [0.0, -0.44, -0.56],
+    solvedClass: "bg-rose-600 text-white border-rose-400 ring-rose-300",
+    dotClass: "bg-rose-500",
+  },
+  {
+    id: "tongue_back",
+    label: "Back Tongue",
+    world: [0.0, 0.25, -0.34],
+    solvedClass: "bg-blue-600 text-white border-blue-400 ring-blue-300",
+    dotClass: "bg-blue-500",
+  },
+  {
+    id: "tongue_mid",
+    label: "Mid Tongue",
+    world: [0.0, 0.36, 0.16],
+    solvedClass: "bg-blue-600 text-white border-blue-400 ring-blue-300",
+    dotClass: "bg-blue-500",
+  },
+  {
+    id: "tongue_tip",
+    label: "Tip & Edge",
+    world: [0.0, 0.14, 0.78],
+    solvedClass: "bg-blue-600 text-white border-blue-400 ring-blue-300",
+    dotClass: "bg-blue-500",
+  },
+  {
+    id: "lips",
+    label: "Lips",
+    world: [0.0, -0.02, 1.04],
+    solvedClass: "bg-emerald-600 text-white border-emerald-400 ring-emerald-300",
+    dotClass: "bg-emerald-500",
+  },
+];
 
 export interface VocalTractViewerHandle {
   triggerSimulation: (playAudio?: boolean) => void;
@@ -54,6 +107,11 @@ export interface VocalTractViewerProps {
   showControls?: boolean;
   neutralPreview?: boolean;
   holdAfterSimulation?: boolean;
+  interactiveSpots?: boolean;
+  spotsEnabled?: boolean;
+  solvedSpotId?: MakhrajSpotId | null;
+  shakeSpotId?: MakhrajSpotId | null;
+  onSelectSpot?: (spotId: MakhrajSpotId) => void;
   lang?: "en" | "ar" | "ml";
   className?: string;
   onSimStateChange?: (state: {
@@ -88,6 +146,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       showControls = true,
       neutralPreview = false,
       holdAfterSimulation = false,
+      interactiveSpots = false,
+      spotsEnabled = true,
+      solvedSpotId = null,
+      shakeSpotId = null,
+      onSelectSpot,
       lang = "en",
       className = "w-full h-full",
       onSimStateChange,
@@ -111,6 +174,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const pausedRef = useRef(paused);
     const neutralPreviewRef = useRef(neutralPreview);
     const holdAfterSimulationRef = useRef(holdAfterSimulation);
+    const interactiveSpotsRef = useRef(interactiveSpots);
+    const spotPinRefs = useRef<Partial<Record<MakhrajSpotId, HTMLButtonElement | null>>>({});
+    const projVecRef = useRef(new THREE.Vector3());
     const forceDeformRef = useRef(true);
 
     const isSimulatingRef = useRef(false);
@@ -218,6 +284,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       pausedRef.current = paused;
       neutralPreviewRef.current = neutralPreview;
       holdAfterSimulationRef.current = holdAfterSimulation;
+      interactiveSpotsRef.current = interactiveSpots;
 
       if (prevLetterIdRef.current !== letter.id) {
         prevLetterIdRef.current = letter.id;
@@ -258,6 +325,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       paused,
       neutralPreview,
       holdAfterSimulation,
+      interactiveSpots,
       upperTeethOpacity,
     ]);
 
@@ -2722,6 +2790,18 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       // Only render when scene is dirty (during morphing, dragging, settling, or camera animation)
       if (cameraDirty) {
         renderer.render(scene, camera);
+        if (interactiveSpotsRef.current) {
+          const pv = projVecRef.current;
+          MAKHRAJ_3D_SPOTS.forEach((spot) => {
+            const el = spotPinRefs.current[spot.id];
+            if (!el) return;
+            pv.set(spot.world[0], spot.world[1], spot.world[2]).project(camera);
+            const leftPct = Math.max(9, Math.min(91, (pv.x + 1) * 50));
+            const topPct = Math.max(12, Math.min(88, (-pv.y + 1) * 50));
+            el.style.left = `${leftPct.toFixed(1)}%`;
+            el.style.top = `${topPct.toFixed(1)}%`;
+          });
+        }
         cameraDirty = false;
       }
     };
@@ -2800,6 +2880,49 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           ref={containerRef}
           className="w-full h-full relative cursor-grab active:cursor-grabbing overflow-hidden"
         />
+
+        {interactiveSpots && (
+          <div className="absolute inset-0 z-10 pointer-events-none">
+            {MAKHRAJ_3D_SPOTS.map((spot) => {
+              const isSolved = solvedSpotId === spot.id;
+              const isShaking = shakeSpotId === spot.id;
+              return (
+                <button
+                  key={spot.id}
+                  ref={(el) => {
+                    spotPinRefs.current[spot.id] = el;
+                  }}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectSpot?.(spot.id);
+                  }}
+                  style={{ left: "50%", top: "50%" }}
+                  className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 rounded-full border-2 text-[11px] font-bold shadow-md backdrop-blur-sm transition-all flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap ${
+                    isShaking ? "animate-gentle-shake" : ""
+                  } ${
+                    isSolved
+                      ? `${spot.solvedClass} ring-4 scale-105`
+                      : spotsEnabled
+                      ? "bg-white/92 dark:bg-gray-900/92 border-slate-300 dark:border-gray-600 text-slate-800 dark:text-white hover:border-emerald-500 hover:scale-105 active:scale-95"
+                      : "bg-white/75 dark:bg-gray-900/75 border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 opacity-85"
+                  }`}
+                >
+                  {isSolved ? (
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  ) : (
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        spotsEnabled ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+                      }`}
+                    />
+                  )}
+                  <span>{spot.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {showControls && (
           <div

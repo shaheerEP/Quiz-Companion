@@ -5,6 +5,7 @@ import {
   type LetterPreset,
   type SifahItem,
 } from "@/data/tajweedData";
+import type { MakhrajSpotId } from "@/components/tajweed/VocalTractViewer";
 
 // ============================================================================
 // 1. CONSISTENT 5-MAKHRAJ-ZONE COLOUR PALETTE
@@ -146,6 +147,56 @@ export function getZoneForPreset(preset: LetterPreset): MakhrajZone {
   if (preset.isThroat) return "al-halq";
   if (preset.showLips) return "ash-shafatan";
   return "al-lisan";
+}
+
+export function getSpotIdForPreset(preset: LetterPreset): MakhrajSpotId {
+  if (preset.isThroat) return "throat";
+  if (preset.showLips) return "lips";
+  if (preset.id === "qaaf" || preset.id === "kaaf") return "tongue_back";
+  if (preset.id === "jeem" || preset.id === "sheen" || preset.id === "yaa_cons") {
+    return "tongue_mid";
+  }
+  return "tongue_tip";
+}
+
+export function getSifatQuickRecallPair(preset: LetterPreset): {
+  targetIds: string[];
+  choiceIds: string[];
+} {
+  const allIds = getAccurateSifaatForPreset(preset).map((s) => s.id);
+  const priority = [
+    "qalqalah",
+    "safeer",
+    "tafashshi",
+    "istitalah",
+    "inhiraf",
+    "takreer",
+    "leen",
+    "istila",
+    "itbaq",
+    "hams",
+    "shiddah",
+    "tawassut",
+    "rikhwah",
+    "jahr",
+    "istifal",
+  ];
+  const targetIds = priority.filter((id) => allIds.includes(id)).slice(0, 2);
+  const distractors = [
+    "qalqalah",
+    "safeer",
+    "istila",
+    "hams",
+    "shiddah",
+    "tawassut",
+    "istifal",
+    "jahr",
+  ].filter((id) => !allIds.includes(id));
+
+  return {
+    targetIds,
+    choiceIds: [...targetIds, ...distractors.slice(0, 4 - targetIds.length)],
+  };
 }
 
 // ============================================================================
