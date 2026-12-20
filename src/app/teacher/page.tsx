@@ -865,20 +865,18 @@ export default function TeacherDashboard() {
                   onClick={() => setShowStudentSelectModal(true)}
                   title="Select Challenger"
                   aria-label="Select Challenger"
-                  className="w-20 h-20 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-3xl flex flex-col items-center justify-center gap-1 transition-all transform hover:scale-105 active:scale-95 shadow-sm text-indigo-600 cursor-pointer"
+                  className="w-20 h-20 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-3xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-sm text-indigo-600 cursor-pointer"
                 >
-                  <Users className="w-8 h-8" />
-                  <span className="text-[10px] font-black uppercase tracking-wider">Student</span>
+                  <Users className="w-9 h-9" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowSpinnerModal(true)}
-                  title="Open Spinner Wheel"
+                  title="Spinner Wheel"
                   aria-label="Open Spinner Wheel"
-                  className="w-20 h-20 bg-gradient-to-br from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 rounded-3xl flex flex-col items-center justify-center gap-1 transition-all transform hover:scale-105 active:scale-95 shadow-md shadow-rose-500/20 text-white cursor-pointer"
+                  className="w-20 h-20 bg-gradient-to-br from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 rounded-3xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-md shadow-rose-500/20 text-white cursor-pointer"
                 >
-                  <Disc3 className="w-8 h-8" />
-                  <span className="text-[10px] font-black uppercase tracking-wider">Wheel</span>
+                  <Disc3 className="w-9 h-9" />
                 </button>
               </div>
             ) : (
@@ -983,10 +981,9 @@ export default function TeacherDashboard() {
                       onClick={() => setShowSpinnerModal(true)}
                       title="Spinner Wheel"
                       aria-label="Open Spinner Wheel"
-                      className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 text-white font-black text-xs shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                      className="p-3.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 text-white shadow-sm flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                     >
-                      <Disc3 className="w-4 h-4" />
-                      <span>Wheel</span>
+                      <Disc3 className="w-5 h-5" />
                     </button>
                   </div>
 
