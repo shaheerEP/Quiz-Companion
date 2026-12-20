@@ -52,7 +52,7 @@ export default function PracticeStepper({
                 disabled={!isUnlocked}
                 onClick={() => isUnlocked && onSelectStage(step.stage)}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`w-full px-2 sm:px-3 py-2 rounded-2xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 select-none ${
+                className={`w-full px-1.5 sm:px-3 py-2 rounded-2xl border text-xs font-bold transition-all flex items-center justify-center gap-1 sm:gap-1.5 select-none ${
                   isCurrent
                     ? `${zoneTheme.bgSoft} ${zoneTheme.border} ${zoneTheme.textStrong} ring-2 ${zoneTheme.ring} shadow-xs`
                     : isCompleted
@@ -63,7 +63,7 @@ export default function PracticeStepper({
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${
+                  className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-black flex items-center justify-center shrink-0 ${
                     isCompleted && !isCurrent
                       ? "bg-emerald-600 text-white"
                       : isCurrent
