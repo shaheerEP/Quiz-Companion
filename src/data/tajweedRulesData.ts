@@ -44,6 +44,8 @@ export type NoonRuleChoice = "izhar" | "idgham" | "iqlab" | "ikhfa";
 
 export interface NoonPracticeItem {
   id: string;
+  setGroup: "noon" | "tanween" | "extra";
+  triggerDisplay?: string;
   nextLetter: string;
   nextLetterName: string;
   exampleWord: string;
@@ -55,6 +57,7 @@ export type MeemRuleChoice = "hide" | "merge" | "clear";
 
 export interface MeemPracticeItem {
   id: string;
+  setGroup: "core" | "extra";
   phrase: string;
   beforeMeem: string;
   meemText: string;
@@ -69,6 +72,7 @@ export type WaslVowelChoice = "a" | "i" | "u";
 
 export interface WaslPracticeItem {
   id: string;
+  setGroup: "core" | "extra";
   word: string;
   prefixPart: string;
   highlightedPart: string;
@@ -83,11 +87,12 @@ export type WeightChoice = "heavy" | "light";
 
 export interface RaLamPracticeItem {
   id: string;
+  setGroup: "core" | "extra";
   phrase: string;
   beforeTarget: string;
   targetPart: string;
   afterTarget: string;
-  targetType: "ra" | "allah";
+  targetType: "ra" | "allah" | "lam";
   answer: WeightChoice;
   feedback: string;
 }
@@ -370,8 +375,11 @@ export const TAJWEED_RULE_MODULES: TajweedRuleModule[] = [
 // ============================================================================
 
 export const NOON_PRACTICE_ITEMS: NoonPracticeItem[] = [
+  // Set 1: Quiet Noon (نْ)
   {
     id: "noon-baa",
+    setGroup: "noon",
+    triggerDisplay: "نْ",
     nextLetter: "ب",
     nextLetterName: "Baa",
     exampleWord: "مِنْ بَعْدِ",
@@ -380,6 +388,8 @@ export const NOON_PRACTICE_ITEMS: NoonPracticeItem[] = [
   },
   {
     id: "noon-ayn",
+    setGroup: "noon",
+    triggerDisplay: "نْ",
     nextLetter: "ع",
     nextLetterName: "Ayn",
     exampleWord: "مِنْ عِلْمٍ",
@@ -388,6 +398,8 @@ export const NOON_PRACTICE_ITEMS: NoonPracticeItem[] = [
   },
   {
     id: "noon-yaa",
+    setGroup: "noon",
+    triggerDisplay: "نْ",
     nextLetter: "ي",
     nextLetterName: "Yaa",
     exampleWord: "مَنْ يَعْمَلْ",
@@ -396,6 +408,8 @@ export const NOON_PRACTICE_ITEMS: NoonPracticeItem[] = [
   },
   {
     id: "noon-qaaf",
+    setGroup: "noon",
+    triggerDisplay: "نْ",
     nextLetter: "ق",
     nextLetterName: "Qaaf",
     exampleWord: "مِنْ قَبْلِ",
@@ -404,17 +418,123 @@ export const NOON_PRACTICE_ITEMS: NoonPracticeItem[] = [
   },
   {
     id: "noon-ra",
+    setGroup: "noon",
+    triggerDisplay: "نْ",
     nextLetter: "ر",
     nextLetterName: "Ra",
     exampleWord: "مِنْ رَبِّهِمْ",
     answer: "idgham",
     feedback: "Merge (Idgham): ر merges the 'N' smoothly without nasal sound.",
   },
+  // Set 2: Tanween (ً ٍ ٌ)
+  {
+    id: "tanween-haa",
+    setGroup: "tanween",
+    triggerDisplay: "مٌ",
+    nextLetter: "ح",
+    nextLetterName: "Haa",
+    exampleWord: "عَلِيمٌ حَكِيمٌ",
+    answer: "izhar",
+    feedback: "Clear (Izhar): ح is a throat letter right after Tanween, so read the 'N' clearly.",
+  },
+  {
+    id: "tanween-ra",
+    setGroup: "tanween",
+    triggerDisplay: "رٌ",
+    nextLetter: "ر",
+    nextLetterName: "Ra",
+    exampleWord: "غَفُورٌ رَّحِيمٌ",
+    answer: "idgham",
+    feedback: "Merge (Idgham): ر merges the Tanween smoothly without nasal sound.",
+  },
+  {
+    id: "tanween-baa",
+    setGroup: "tanween",
+    triggerDisplay: "عٌۢ",
+    nextLetter: "ب",
+    nextLetterName: "Baa",
+    exampleWord: "سَمِيعٌۢ بَصِيرٌ",
+    answer: "iqlab",
+    feedback: "Change (Iqlab): ب turns the Tanween 'N' into a soft 'M' with nasal hold.",
+  },
+  {
+    id: "tanween-qaaf",
+    setGroup: "tanween",
+    triggerDisplay: "ءٍ",
+    nextLetter: "ق",
+    nextLetterName: "Qaaf",
+    exampleWord: "شَيْءٍ قَدِيرٌ",
+    answer: "ikhfa",
+    feedback: "Hide (Ikhfa): ق hides the Tanween with a soft 2-count nasal hold.",
+  },
+  {
+    id: "tanween-meem",
+    setGroup: "tanween",
+    triggerDisplay: "بًا",
+    nextLetter: "م",
+    nextLetterName: "Meem",
+    exampleWord: "كِتَابًا مَّرْقُومًا",
+    answer: "idgham",
+    feedback: "Merge (Idgham): م merges the Tanween into Meem with a nasal sound.",
+  },
+  // Set 3: More Mixed Examples
+  {
+    id: "noon-khaa",
+    setGroup: "extra",
+    triggerDisplay: "نْ",
+    nextLetter: "خ",
+    nextLetterName: "Khaa",
+    exampleWord: "مِنْ خَوْفٍ",
+    answer: "izhar",
+    feedback: "Clear (Izhar): خ is a throat letter, so read the 'N' clearly.",
+  },
+  {
+    id: "noon-laam",
+    setGroup: "extra",
+    triggerDisplay: "نْ",
+    nextLetter: "ل",
+    nextLetterName: "Laam",
+    exampleWord: "مِنْ لَدُنْهُ",
+    answer: "idgham",
+    feedback: "Merge (Idgham): ل merges the 'N' cleanly without any nasal sound.",
+  },
+  {
+    id: "noon-faa",
+    setGroup: "extra",
+    triggerDisplay: "نْ",
+    nextLetter: "ف",
+    nextLetterName: "Faa",
+    exampleWord: "أَنْفُسَهُمْ",
+    answer: "ikhfa",
+    feedback: "Hide (Ikhfa): ف is an Ikhfa letter, so hide the 'N' with a soft nasal hold.",
+  },
+  {
+    id: "noon-hamzah",
+    setGroup: "extra",
+    triggerDisplay: "نْ",
+    nextLetter: "ء",
+    nextLetterName: "Hamzah",
+    exampleWord: "مَنْ آمَنَ",
+    answer: "izhar",
+    feedback: "Clear (Izhar): Hamzah (آ / أ) is a throat letter, so read 'N' clearly.",
+  },
+  {
+    id: "noon-taa",
+    setGroup: "extra",
+    triggerDisplay: "نْ",
+    nextLetter: "ت",
+    nextLetterName: "Taa",
+    exampleWord: "يَنْتَهُونَ",
+    answer: "ikhfa",
+    feedback: "Hide (Ikhfa): ت hides the 'N' with a soft 2-count nasal hold.",
+  },
 ];
 
 export const MEEM_PRACTICE_ITEMS: MeemPracticeItem[] = [
+  // Set 1: Core Phrases
   {
     id: "meem-baa",
+    setGroup: "core",
     phrase: "تَرْمِيهِمْ بِحِجَارَةٍ",
     beforeMeem: "تَرْمِيهِ",
     meemText: "مْ",
@@ -426,6 +546,7 @@ export const MEEM_PRACTICE_ITEMS: MeemPracticeItem[] = [
   },
   {
     id: "meem-meem",
+    setGroup: "core",
     phrase: "لَهُمْ مَغْفِرَةٌ",
     beforeMeem: "لَهُ",
     meemText: "مْ",
@@ -437,6 +558,7 @@ export const MEEM_PRACTICE_ITEMS: MeemPracticeItem[] = [
   },
   {
     id: "meem-taa",
+    setGroup: "core",
     phrase: "أَنْعَمْتَ",
     beforeMeem: "أَنْعَ",
     meemText: "مْ",
@@ -448,6 +570,7 @@ export const MEEM_PRACTICE_ITEMS: MeemPracticeItem[] = [
   },
   {
     id: "meem-waw",
+    setGroup: "core",
     phrase: "عَلَيْهِمْ وَلَا",
     beforeMeem: "عَلَيْهِ",
     meemText: "مْ",
@@ -457,11 +580,62 @@ export const MEEM_PRACTICE_ITEMS: MeemPracticeItem[] = [
     answer: "clear",
     feedback: "Read Clear (Izhar Shafawi): before و, read the Meem clearly without hiding or merging.",
   },
+  // Set 2: More Phrases
+  {
+    id: "meem-baa-allah",
+    setGroup: "extra",
+    phrase: "يَعْتَصِمْ بِاللَّهِ",
+    beforeMeem: "يَعْتَصِ",
+    meemText: "مْ",
+    afterMeemHighlight: "بِ",
+    afterMeemBaseLetter: "ب",
+    restOfPhrase: "اللَّهِ",
+    answer: "hide",
+    feedback: "Hide (Ikhfa Shafawi): مْ is followed by ب, so hide it with a soft nasal hold.",
+  },
+  {
+    id: "meem-meem-maa",
+    setGroup: "extra",
+    phrase: "لَكُمْ مَا",
+    beforeMeem: "لَكُ",
+    meemText: "مْ",
+    afterMeemHighlight: "مَ",
+    afterMeemBaseLetter: "م",
+    restOfPhrase: "ا",
+    answer: "merge",
+    feedback: "Merge (Idgham Shafawi): مْ meets م, so merge them into one held Meem.",
+  },
+  {
+    id: "meem-faa",
+    setGroup: "extra",
+    phrase: "هُمْ فِيهَا",
+    beforeMeem: "هُ",
+    meemText: "مْ",
+    afterMeemHighlight: "فِ",
+    afterMeemBaseLetter: "ف",
+    restOfPhrase: "يهَا",
+    answer: "clear",
+    feedback: "Read Clear (Izhar Shafawi): keep مْ crisp and clear before ف (do not hide it!).",
+  },
+  {
+    id: "meem-daal",
+    setGroup: "extra",
+    phrase: "لَكُمْ دِينُكُمْ",
+    beforeMeem: "لَكُ",
+    meemText: "مْ",
+    afterMeemHighlight: "دِ",
+    afterMeemBaseLetter: "د",
+    restOfPhrase: "ينُكُمْ",
+    answer: "clear",
+    feedback: "Read Clear (Izhar Shafawi): د is not ب or م, so pronounce the Meem clearly.",
+  },
 ];
 
 export const HAMZATUL_WASL_PRACTICE_ITEMS: WaslPracticeItem[] = [
+  // Set 1: Core Words
   {
     id: "wasl-udkhulu",
+    setGroup: "core",
     word: "ٱدْخُلُوا",
     prefixPart: "ٱدْ",
     highlightedPart: "خُ",
@@ -473,6 +647,7 @@ export const HAMZATUL_WASL_PRACTICE_ITEMS: WaslPracticeItem[] = [
   },
   {
     id: "wasl-ihdina",
+    setGroup: "core",
     word: "ٱهْدِنَا",
     prefixPart: "ٱهْ",
     highlightedPart: "دِ",
@@ -484,6 +659,7 @@ export const HAMZATUL_WASL_PRACTICE_ITEMS: WaslPracticeItem[] = [
   },
   {
     id: "wasl-alhamdu",
+    setGroup: "core",
     word: "ٱلْحَمْدُ",
     prefixPart: "ٱ",
     highlightedPart: "لْ",
@@ -495,6 +671,7 @@ export const HAMZATUL_WASL_PRACTICE_ITEMS: WaslPracticeItem[] = [
   },
   {
     id: "wasl-iftah",
+    setGroup: "core",
     word: "ٱفْتَحْ",
     prefixPart: "ٱفْ",
     highlightedPart: "تَ",
@@ -504,11 +681,62 @@ export const HAMZATUL_WASL_PRACTICE_ITEMS: WaslPracticeItem[] = [
     answer: "i",
     feedback: "Start with i (ِ) — Iftah, because verbs with Fathah on the 3rd letter start with Kasrah.",
   },
+  // Set 2: More Verbs & Nouns
+  {
+    id: "wasl-usjudu",
+    setGroup: "extra",
+    word: "ٱسْجُدُوا",
+    prefixPart: "ٱسْ",
+    highlightedPart: "جُ",
+    restPart: "دُوا",
+    readingHint: "3rd letter has Dammah (ُ)",
+    isAlNoun: false,
+    answer: "u",
+    feedback: "Start with u (ُ) — Usjudu, because the 3rd letter (جُ) has a Dammah.",
+  },
+  {
+    id: "wasl-iqra",
+    setGroup: "extra",
+    word: "ٱقْرَأْ",
+    prefixPart: "ٱقْ",
+    highlightedPart: "رَ",
+    restPart: "أْ",
+    readingHint: "3rd letter has Fathah (َ)",
+    isAlNoun: false,
+    answer: "i",
+    feedback: "Start with i (ِ) — Iqra', because verbs with Fathah on the 3rd letter start with Kasrah.",
+  },
+  {
+    id: "wasl-arrahman",
+    setGroup: "extra",
+    word: "ٱلرَّحْمَٰنِ",
+    prefixPart: "ٱ",
+    highlightedPart: "لرَّ",
+    restPart: "حْمَٰنِ",
+    readingHint: "Starts with ال (Al-)",
+    isAlNoun: true,
+    answer: "a",
+    feedback: "Start with a (َ) — Ar-Rahmani, because nouns starting with ال always take Fathah.",
+  },
+  {
+    id: "wasl-istaghfiru",
+    setGroup: "extra",
+    word: "ٱسْتَغْفِرُوا",
+    prefixPart: "ٱسْ",
+    highlightedPart: "تَ",
+    restPart: "غْفِرُوا",
+    readingHint: "3rd letter has Fathah (َ)",
+    isAlNoun: false,
+    answer: "i",
+    feedback: "Start with i (ِ) — Istaghfiru, because the 3rd letter (تَ) has Fathah.",
+  },
 ];
 
 export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
+  // Set 1: Starter Mix
   {
     id: "rl-rabbana",
+    setGroup: "core",
     phrase: "رَبَّنَا",
     beforeTarget: "",
     targetPart: "رَ",
@@ -519,6 +747,7 @@ export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
   },
   {
     id: "rl-firawn",
+    setGroup: "core",
     phrase: "فِرْعَوْنَ",
     beforeTarget: "فِ",
     targetPart: "رْ",
@@ -529,6 +758,7 @@ export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
   },
   {
     id: "rl-huwallah",
+    setGroup: "core",
     phrase: "هُوَ اللهُ",
     beforeTarget: "هُوَ ",
     targetPart: "اللهُ",
@@ -539,6 +769,7 @@ export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
   },
   {
     id: "rl-bismillah",
+    setGroup: "core",
     phrase: "بِسْمِ اللهِ",
     beforeTarget: "بِسْمِ ",
     targetPart: "اللهِ",
@@ -549,6 +780,7 @@ export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
   },
   {
     id: "rl-quran",
+    setGroup: "core",
     phrase: "قُرْآنٌ",
     beforeTarget: "قُ",
     targetPart: "رْ",
@@ -556,5 +788,61 @@ export const RA_LAM_PRACTICE_ITEMS: RaLamPracticeItem[] = [
     targetType: "ra",
     answer: "heavy",
     feedback: "Heavy because Ra Sukoon comes after a Dammah (قُ).",
+  },
+  // Set 2: More Ra & Lam Cases
+  {
+    id: "rl-khayr",
+    setGroup: "extra",
+    phrase: "خَيْرْ",
+    beforeTarget: "خَيْ",
+    targetPart: "رْ",
+    afterTarget: "",
+    targetType: "ra",
+    answer: "light",
+    feedback: "Light because stopping on Ra (رْ) right after a quiet Yaa (يْ) makes it Light.",
+  },
+  {
+    id: "rl-rasulullah",
+    setGroup: "extra",
+    phrase: "رَسُولُ اللهِ",
+    beforeTarget: "رَسُولُ ",
+    targetPart: "اللهِ",
+    afterTarget: "",
+    targetType: "allah",
+    answer: "heavy",
+    feedback: "Heavy because the letter before الله (لُ) has a Dammah.",
+  },
+  {
+    id: "rl-barqun",
+    setGroup: "extra",
+    phrase: "بَرْقٌ",
+    beforeTarget: "بَ",
+    targetPart: "رْ",
+    afterTarget: "قٌ",
+    targetType: "ra",
+    answer: "heavy",
+    feedback: "Heavy because Ra Sukoon comes after a Fathah (بَ).",
+  },
+  {
+    id: "rl-rizqan",
+    setGroup: "extra",
+    phrase: "رِزْقًا",
+    beforeTarget: "",
+    targetPart: "رِ",
+    afterTarget: "زْقًا",
+    targetType: "ra",
+    answer: "light",
+    feedback: "Light because Ra directly has a Kasrah (رِ).",
+  },
+  {
+    id: "rl-lakum",
+    setGroup: "extra",
+    phrase: "لَكُمْ",
+    beforeTarget: "",
+    targetPart: "لَ",
+    afterTarget: "كُمْ",
+    targetType: "lam",
+    answer: "light",
+    feedback: "Light — every Lam outside the Name of Allah is always Light.",
   },
 ];

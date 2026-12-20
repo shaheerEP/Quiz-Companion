@@ -16,8 +16,14 @@ import {
 import { GentleFeedbackBanner, playSoftFeedback } from "@/components/learn/learnHelpers";
 import { useTeacherMode } from "@/context/TeacherModeContext";
 
+const RA_LAM_SETS: { id: "core" | "extra"; label: string }[] = [
+  { id: "core", label: "Set 1: Starter (5)" },
+  { id: "extra", label: "Set 2: More Cases (5)" },
+];
+
 export default function RaLamPractice() {
   const { teacherMode } = useTeacherMode();
+  const [activeGroup, setActiveGroup] = useState<"core" | "extra">("core");
   const [index, setIndex] = useState(0);
   const [solvedIds, setSolvedIds] = useState<string[]>([]);
   const [shakeChoice, setShakeChoice] = useState<WeightChoice | null>(null);
@@ -26,9 +32,11 @@ export default function RaLamPractice() {
     message: string;
   } | null>(null);
 
-  const item = RA_LAM_PRACTICE_ITEMS[index];
+  const items = RA_LAM_PRACTICE_ITEMS.filter((it) => it.setGroup === activeGroup);
+  const item = items[index] ?? items[0];
   const isSolved = solvedIds.includes(item.id);
-  const allDone = solvedIds.length === RA_LAM_PRACTICE_ITEMS.length;
+  const solvedCountInSet = items.filter((it) => solvedIds.includes(it.id)).length;
+  const allDone = solvedCountInSet === items.length;
 
   const handleSelectWeight = (choice: WeightChoice) => {
     if (isSolved) return;
@@ -44,6 +52,8 @@ export default function RaLamPractice() {
         message:
           item.targetType === "ra"
             ? "Check the vowel on Ra (ر) or on the letter right before it."
+            : item.targetType === "lam"
+            ? "Remember: any Lam outside the Name of Allah is always Light."
             : "Check the vowel on the letter right before الله.",
       });
       window.setTimeout(() => setShakeChoice(null), 420);
@@ -55,9 +65,15 @@ export default function RaLamPractice() {
     setFeedback(null);
   };
 
+  const handleSelectGroup = (group: "core" | "extra") => {
+    setActiveGroup(group);
+    setIndex(0);
+    setFeedback(null);
+  };
+
   const handleReset = () => {
     setIndex(0);
-    setSolvedIds([]);
+    setSolvedIds((prev) => prev.filter((id) => !items.some((it) => it.id === id)));
     setFeedback(null);
   };
 
@@ -74,10 +90,10 @@ export default function RaLamPractice() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {RA_LAM_PRACTICE_ITEMS.map((it, i) => {
+          {items.map((it, i) => {
             const done = solvedIds.includes(it.id);
             const active = i === index;
-            const clickable = teacherMode || done || i <= solvedIds.length;
+            const clickable = teacherMode || done || i <= solvedCountInSet;
             return (
               <button
                 key={it.id}
@@ -99,12 +115,33 @@ export default function RaLamPractice() {
           <button
             type="button"
             onClick={handleReset}
-            title="Restart practice"
+            title="Restart set"
             className="p-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-300 hover:bg-slate-200 cursor-pointer ml-1"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
+      </div>
+
+      {/* Example Set Switcher */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-bold text-slate-400 mr-1">
+          Example Set:
+        </span>
+        {RA_LAM_SETS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => handleSelectGroup(s.id)}
+            className={`px-3 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              activeGroup === s.id
+                ? "bg-rose-600 text-white border-rose-600 shadow-2xs"
+                : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-rose-400"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
       </div>
 
       {/* Word Display with Highlighted Target */}
@@ -130,7 +167,11 @@ export default function RaLamPractice() {
 
         <p className="text-xs font-semibold text-slate-500 dark:text-gray-400">
           Focus on the highlighted{" "}
-          {item.targetType === "ra" ? "Ra (ر)" : "word Allah (الله)"}.
+          {item.targetType === "ra"
+            ? "Ra (ر)"
+            : item.targetType === "lam"
+            ? "regular Lam (ل)"
+            : "word Allah (الله)"}.
         </p>
       </div>
 
@@ -203,7 +244,7 @@ export default function RaLamPractice() {
         <GentleFeedbackBanner kind={feedback.kind} message={feedback.message} />
       )}
 
-      {isSolved && !allDone && index < RA_LAM_PRACTICE_ITEMS.length - 1 && (
+      {isSolved && !allDone && index < items.length - 1 && (
         <div className="flex justify-end">
           <button
             type="button"
@@ -222,20 +263,32 @@ export default function RaLamPractice() {
             <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
             <div>
               <div className="text-sm font-black text-emerald-900 dark:text-emerald-100">
-                Heavy & Light Complete!
+                Heavy & Light Set Complete! ({solvedCountInSet}/{items.length})
               </div>
               <div className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                You practiced Ra (ر) and the Lam in Allah (الله).
+                You practiced Ra (ر) and Lam (ل) across this set.
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-4 py-2 rounded-xl bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
-          >
-            Practice Again
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+            >
+              Repeat Set
+            </button>
+            {activeGroup === "core" && (
+              <button
+                type="button"
+                onClick={() => handleSelectGroup("extra")}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Try More Cases</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

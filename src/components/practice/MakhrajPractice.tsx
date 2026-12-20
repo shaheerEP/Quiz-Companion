@@ -97,8 +97,11 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
   const [stage, setStage] = useState<StageNumber>(1);
   const [showAllLetters, setShowAllLetters] = useState(false);
 
-  // Stage 1: Sort (Letter <-> Letter by mouth area)
-  const sortItems = data.stage1.makhrajSort.items;
+  // Stage 1: Sort (Letter <-> Letter by mouth area across selectable sets)
+  const sortSets = data.stage1.makhrajSortSets;
+  const [makhrajSetIndex, setMakhrajSetIndex] = useState(0);
+  const activeSortSet = sortSets[makhrajSetIndex] ?? data.stage1.makhrajSort;
+  const sortItems = activeSortSet.items;
   const [selectedSortId, setSelectedSortId] = useState<string | null>(
     sortItems[0]?.presetId ?? null
   );
@@ -119,8 +122,14 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
     message: string;
   } | null>(null);
 
-  // Stage 3: Identify (Spot in 2 short Quranic words)
-  const wordHuntWords = data.stage3.wordHunt.words.slice(0, 2);
+  // Stage 3: Identify (Spot in 2-word Quranic sets — 6 total words per letter)
+  const allWordHuntWords = data.stage3.wordHunt.words;
+  const totalWordSets = Math.max(1, Math.ceil(allWordHuntWords.length / 2));
+  const [wordSetIndex, setWordSetIndex] = useState(0);
+  const wordHuntWords = allWordHuntWords.slice(
+    wordSetIndex * 2,
+    wordSetIndex * 2 + 2
+  );
   const totalTargetSegments = wordHuntWords.reduce(
     (sum, w) => sum + w.segments.filter((s) => s.isTarget).length,
     0
@@ -143,8 +152,8 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
 
   useEffect(() => {
     preloadLetterAudio(data.letter);
-    data.stage1.makhrajSort.items.forEach((item) => {
-      preloadLetterAudio(item.letter);
+    data.stage1.makhrajSortSets.forEach((set) => {
+      set.items.forEach((item) => preloadLetterAudio(item.letter));
     });
     return () => {
       if (simTimerRef.current !== null) {
@@ -191,8 +200,8 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
           kind: "success",
           message: `${item.letter} belongs in ${
             bucketId === "A"
-              ? data.stage1.makhrajSort.bucketA.label
-              : data.stage1.makhrajSort.bucketB.label
+              ? activeSortSet.bucketA.label
+              : activeSortSet.bucketB.label
           }.`,
         });
       }
@@ -318,11 +327,13 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
     stopLetterAudio();
     setStage(1);
     setSortedMap({});
-    setSelectedSortId(sortItems[0]?.presetId ?? null);
+    setMakhrajSetIndex(0);
+    setSelectedSortId(sortSets[0]?.items[0]?.presetId ?? null);
     setStage1Feedback(null);
     setLetterPrimed(false);
     setSpotSolved(false);
     setStage2Feedback(null);
+    setWordSetIndex(0);
     setFoundSegments({});
     setStage3Feedback(null);
     setRecallChoiceId(null);
@@ -434,11 +445,40 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
       {/* ==================================================================== */}
       {stage === 1 && (
         <section className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col gap-5">
-          <SubStepHeader
-            badge="Stage 1 • Sort"
-            title="Group letters by mouth area"
-            instruction="Tap a letter to hear it, then tap the matching bucket."
-          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <SubStepHeader
+              badge="Stage 1 • Sort"
+              title="Group letters by mouth area"
+              instruction="Tap a letter to hear it, then tap the matching bucket."
+            />
+
+            {sortSets.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 mr-1">
+                  Examples:
+                </span>
+                {sortSets.map((set, sIdx) => (
+                  <button
+                    key={set.id}
+                    type="button"
+                    onClick={() => {
+                      setMakhrajSetIndex(sIdx);
+                      setSortedMap({});
+                      setSelectedSortId(set.items[0]?.presetId ?? null);
+                      setStage1Feedback(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      makhrajSetIndex === sIdx
+                        ? `${zoneTheme.bgSolid} border-transparent shadow-2xs`
+                        : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-slate-400"
+                    }`}
+                  >
+                    {set.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Letter Cards Pool */}
           {!allSorted && (
@@ -483,8 +523,8 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
             {(["A", "B"] as const).map((bucketKey) => {
               const bucket =
                 bucketKey === "A"
-                  ? data.stage1.makhrajSort.bucketA
-                  : data.stage1.makhrajSort.bucketB;
+                  ? activeSortSet.bucketA
+                  : activeSortSet.bucketB;
               const placed = sortItems.filter(
                 (i) => sortedMap[i.presetId] === bucketKey
               );
@@ -670,11 +710,39 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
       {/* ==================================================================== */}
       {stage === 3 && (
         <section className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col gap-5">
-          <SubStepHeader
-            badge="Stage 3 • Identify"
-            title={`Spot ${data.letter} inside short words`}
-            instruction="Tap any letter to hear it, and tap the target letter in both words."
-          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <SubStepHeader
+              badge="Stage 3 • Identify"
+              title={`Spot ${data.letter} inside short words`}
+              instruction="Tap any letter to hear it, and tap the target letter in both words."
+            />
+
+            {totalWordSets > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 mr-1">
+                  Word Set:
+                </span>
+                {Array.from({ length: totalWordSets }, (_, sIdx) => (
+                  <button
+                    key={`word-set-${sIdx}`}
+                    type="button"
+                    onClick={() => {
+                      setWordSetIndex(sIdx);
+                      setFoundSegments({});
+                      setStage3Feedback(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      wordSetIndex === sIdx
+                        ? `${zoneTheme.bgSolid} border-transparent shadow-2xs`
+                        : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-slate-400"
+                    }`}
+                  >
+                    Words {sIdx * 2 + 1}–{Math.min(allWordHuntWords.length, sIdx * 2 + 2)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {wordHuntWords.map((word) => (
@@ -737,7 +805,20 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
           )}
 
           {allWordsFound && (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {wordSetIndex < totalWordSets - 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWordSetIndex((i) => i + 1);
+                    setFoundSegments({});
+                    setStage3Feedback(null);
+                  }}
+                  className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-800 dark:text-white text-xs sm:text-sm font-bold cursor-pointer transition-all"
+                >
+                  Practice 2 More Words
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setStage(4)}

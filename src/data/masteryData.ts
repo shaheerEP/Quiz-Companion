@@ -328,6 +328,24 @@ export interface RecallMakhrajOption {
   hint: string;
 }
 
+export interface SortActivitySet {
+  id: string;
+  label: string;
+  prompt: string;
+  bucketA: SortBucket;
+  bucketB: SortBucket;
+  items: SortItem[];
+}
+
+export interface EarTrainingSetItem {
+  id: string;
+  label: string;
+  prompt: string;
+  confusableLetter: string;
+  confusableName: string;
+  hint: string;
+}
+
 export interface LetterMasteryData {
   id: string;
   letter: string;
@@ -346,18 +364,10 @@ export interface LetterMasteryData {
   nextLetterId: string;
   prevLetterId: string;
   stage1: {
-    makhrajSort: {
-      prompt: string;
-      bucketA: SortBucket;
-      bucketB: SortBucket;
-      items: SortItem[];
-    };
-    sifatSort: {
-      prompt: string;
-      bucketA: SortBucket;
-      bucketB: SortBucket;
-      items: SortItem[];
-    };
+    makhrajSort: SortActivitySet;
+    makhrajSortSets: SortActivitySet[];
+    sifatSort: SortActivitySet;
+    sifatSortSets: SortActivitySet[];
     celebrationLine: string;
   };
   stage2: {
@@ -372,12 +382,8 @@ export interface LetterMasteryData {
     };
   };
   stage3: {
-    earTraining: {
-      prompt: string;
-      confusableLetter: string;
-      confusableName: string;
-      hint: string;
-    };
+    earTraining: EarTrainingSetItem;
+    earTrainingSets: EarTrainingSetItem[];
     wordHunt: {
       prompt: string;
       words: WordHuntItem[];
@@ -1397,6 +1403,1053 @@ const QURANIC_WORD_BANK: Record<string, WordHuntItem[]> = {
   ],
 };
 
+// Extra curated Quranic words so every letter has 6 total examples (3 pairs)
+const EXTRA_QURANIC_WORD_BANK: Record<string, WordHuntItem[]> = {
+  hamzah: [
+    {
+      id: "iqra_ex1",
+      arabic: "إِقْرَأْ",
+      transliteration: "Iq-ra'",
+      meaning: "Read (Al-'Alaq)",
+      segments: [
+        { text: "إِ", baseLetter: "ء", isTarget: true },
+        { text: "قْ", baseLetter: "ق", isTarget: false },
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "أْ", baseLetter: "ء", isTarget: true },
+      ],
+    },
+    {
+      id: "aamana_ex2",
+      arabic: "آمَنَ",
+      transliteration: "Aa-ma-na",
+      meaning: "He believed",
+      segments: [
+        { text: "آ", baseLetter: "ء", isTarget: true },
+        { text: "مَ", baseLetter: "م", isTarget: false },
+        { text: "نَ", baseLetter: "ن", isTarget: false },
+      ],
+    },
+    {
+      id: "mumin_ex3",
+      arabic: "مُؤْمِنٌ",
+      transliteration: "Mu'-mi-nun",
+      meaning: "A believer",
+      segments: [
+        { text: "مُ", baseLetter: "م", isTarget: false },
+        { text: "ؤْ", baseLetter: "ء", isTarget: true },
+        { text: "مِ", baseLetter: "م", isTarget: false },
+        { text: "نٌ", baseLetter: "ن", isTarget: false },
+      ],
+    },
+  ],
+  haa_light: [
+    {
+      id: "hudan_ex1",
+      arabic: "هُدًى",
+      transliteration: "Hu-dan",
+      meaning: "Guidance",
+      segments: [
+        { text: "هُ", baseLetter: "ه", isTarget: true },
+        { text: "دً", baseLetter: "د", isTarget: false },
+        { text: "ى", baseLetter: "ي", isTarget: false },
+      ],
+    },
+    {
+      id: "alayhi_ex2",
+      arabic: "عَلَيْهِ",
+      transliteration: "'A-lay-hi",
+      meaning: "Upon him",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "يْ", baseLetter: "ي", isTarget: false },
+        { text: "هِ", baseLetter: "ه", isTarget: true },
+      ],
+    },
+    {
+      id: "shahida_ex3",
+      arabic: "شَهِدَ",
+      transliteration: "Sha-hi-da",
+      meaning: "Witnessed",
+      segments: [
+        { text: "شَ", baseLetter: "ش", isTarget: false },
+        { text: "هِ", baseLetter: "ه", isTarget: true },
+        { text: "دَ", baseLetter: "د", isTarget: false },
+      ],
+    },
+  ],
+  ayn: [
+    {
+      id: "alima_ex1",
+      arabic: "عَلِمَ",
+      transliteration: "'A-li-ma",
+      meaning: "He knew",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: true },
+        { text: "لِ", baseLetter: "ل", isTarget: false },
+        { text: "مَ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "yabudu_ex2",
+      arabic: "يَعْبُدُ",
+      transliteration: "Ya'-bu-du",
+      meaning: "He worships",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "عْ", baseLetter: "ع", isTarget: true },
+        { text: "بُ", baseLetter: "ب", isTarget: false },
+        { text: "دُ", baseLetter: "د", isTarget: false },
+      ],
+    },
+    {
+      id: "samee_ex3",
+      arabic: "سَمِيعٌ",
+      transliteration: "Sa-mee-'un",
+      meaning: "All-Hearing",
+      segments: [
+        { text: "سَ", baseLetter: "س", isTarget: false },
+        { text: "مِ", baseLetter: "م", isTarget: false },
+        { text: "ي", baseLetter: "ي", isTarget: false },
+        { text: "عٌ", baseLetter: "ع", isTarget: true },
+      ],
+    },
+  ],
+  haa_pharyngeal: [
+    {
+      id: "rahima_ex1",
+      arabic: "رَحِمَ",
+      transliteration: "Ra-hi-ma",
+      meaning: "Had mercy",
+      segments: [
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "حِ", baseLetter: "ح", isTarget: true },
+        { text: "مَ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "fataha_ex2",
+      arabic: "فَتَحَ",
+      transliteration: "Fa-ta-ha",
+      meaning: "He opened",
+      segments: [
+        { text: "فَ", baseLetter: "ف", isTarget: false },
+        { text: "تَ", baseLetter: "ت", isTarget: false },
+        { text: "حَ", baseLetter: "ح", isTarget: true },
+      ],
+    },
+    {
+      id: "mahmud_ex3",
+      arabic: "مَحْمُودٌ",
+      transliteration: "Mah-moo-dun",
+      meaning: "Praised",
+      segments: [
+        { text: "مَ", baseLetter: "م", isTarget: false },
+        { text: "حْ", baseLetter: "ح", isTarget: true },
+        { text: "مُ", baseLetter: "م", isTarget: false },
+        { text: "و", baseLetter: "و", isTarget: false },
+        { text: "دٌ", baseLetter: "د", isTarget: false },
+      ],
+    },
+  ],
+  ghayn: [
+    {
+      id: "ghayri_ex1",
+      arabic: "غَيْرِ",
+      transliteration: "Ghay-ri",
+      meaning: "Other than (Al-Fatihah)",
+      segments: [
+        { text: "غَ", baseLetter: "غ", isTarget: true },
+        { text: "يْ", baseLetter: "ي", isTarget: false },
+        { text: "رِ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "yaghfir_ex2",
+      arabic: "يَغْفِرُ",
+      transliteration: "Yagh-fi-ru",
+      meaning: "He forgives",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "غْ", baseLetter: "غ", isTarget: true },
+        { text: "فِ", baseLetter: "ف", isTarget: false },
+        { text: "رُ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "balagha_ex3",
+      arabic: "بَلَغَ",
+      transliteration: "Ba-la-gha",
+      meaning: "Reached",
+      segments: [
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "غَ", baseLetter: "غ", isTarget: true },
+      ],
+    },
+  ],
+  khaa: [
+    {
+      id: "khalaqa_ex1",
+      arabic: "خَلَقَ",
+      transliteration: "Kha-la-qa",
+      meaning: "He created",
+      segments: [
+        { text: "خَ", baseLetter: "خ", isTarget: true },
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "قَ", baseLetter: "ق", isTarget: false },
+      ],
+    },
+    {
+      id: "yakhafu_ex2",
+      arabic: "يَخَافُ",
+      transliteration: "Ya-khaa-fu",
+      meaning: "He fears",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "خَ", baseLetter: "خ", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "فُ", baseLetter: "ف", isTarget: false },
+      ],
+    },
+    {
+      id: "aakhir_ex3",
+      arabic: "آخِرِ",
+      transliteration: "Aa-khi-ri",
+      meaning: "Last",
+      segments: [
+        { text: "آ", baseLetter: "ء", isTarget: false },
+        { text: "خِ", baseLetter: "خ", isTarget: true },
+        { text: "رِ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+  ],
+  qaaf: [
+    {
+      id: "qalam_ex1",
+      arabic: "قَلَمٍ",
+      transliteration: "Qa-la-min",
+      meaning: "Pen (Al-'Alaq)",
+      segments: [
+        { text: "قَ", baseLetter: "ق", isTarget: true },
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "مٍ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "yaqra_ex2",
+      arabic: "يَقْرَأُ",
+      transliteration: "Yaq-ra-u",
+      meaning: "He reads",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "قْ", baseLetter: "ق", isTarget: true },
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "أُ", baseLetter: "ء", isTarget: false },
+      ],
+    },
+    {
+      id: "haqq_ex3",
+      arabic: "حَقُّ",
+      transliteration: "Haq-qu",
+      meaning: "Truth",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "قُّ", baseLetter: "ق", isTarget: true },
+      ],
+    },
+  ],
+  kaaf: [
+    {
+      id: "kitab_ex1",
+      arabic: "كِتَابٌ",
+      transliteration: "Ki-taa-bun",
+      meaning: "Book",
+      segments: [
+        { text: "كِ", baseLetter: "ك", isTarget: true },
+        { text: "تَ", baseLetter: "ت", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "بٌ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "yakfur_ex2",
+      arabic: "يَكْفُرُ",
+      transliteration: "Yak-fu-ru",
+      meaning: "Denies",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "كْ", baseLetter: "ك", isTarget: true },
+        { text: "فُ", baseLetter: "ف", isTarget: false },
+        { text: "رُ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "malik_ex3",
+      arabic: "مَلِكِ",
+      transliteration: "Ma-li-ki",
+      meaning: "King (Al-Fatihah)",
+      segments: [
+        { text: "مَ", baseLetter: "م", isTarget: false },
+        { text: "لِ", baseLetter: "ل", isTarget: false },
+        { text: "كِ", baseLetter: "ك", isTarget: true },
+      ],
+    },
+  ],
+  jeem: [
+    {
+      id: "jannah_ex1",
+      arabic: "جَنَّةٌ",
+      transliteration: "Jan-na-tun",
+      meaning: "Garden",
+      segments: [
+        { text: "جَ", baseLetter: "ج", isTarget: true },
+        { text: "نَّ", baseLetter: "ن", isTarget: false },
+        { text: "ةٌ", baseLetter: "ت", isTarget: false },
+      ],
+    },
+    {
+      id: "yajalu_ex2",
+      arabic: "يَجْعَلُ",
+      transliteration: "Yaj-'a-lu",
+      meaning: "He makes",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "جْ", baseLetter: "ج", isTarget: true },
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "hajj_ex3",
+      arabic: "حَجٍّ",
+      transliteration: "Haj-jin",
+      meaning: "Pilgrimage",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "جٍّ", baseLetter: "ج", isTarget: true },
+      ],
+    },
+  ],
+  sheen: [
+    {
+      id: "shams_ex1",
+      arabic: "شَمْسٍ",
+      transliteration: "Sham-sin",
+      meaning: "Sun",
+      segments: [
+        { text: "شَ", baseLetter: "ش", isTarget: true },
+        { text: "مْ", baseLetter: "م", isTarget: false },
+        { text: "سٍ", baseLetter: "س", isTarget: false },
+      ],
+    },
+    {
+      id: "yashkur_ex2",
+      arabic: "يَشْكُرُ",
+      transliteration: "Yash-ku-ru",
+      meaning: "Gives thanks",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "شْ", baseLetter: "ش", isTarget: true },
+        { text: "كُ", baseLetter: "ك", isTarget: false },
+        { text: "رُ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "arsh_ex3",
+      arabic: "عَرْشِ",
+      transliteration: "'Ar-shi",
+      meaning: "Throne",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "رْ", baseLetter: "ر", isTarget: false },
+        { text: "شِ", baseLetter: "ش", isTarget: true },
+      ],
+    },
+  ],
+  yaa_cons: [
+    {
+      id: "yawma_ex1",
+      arabic: "يَوْمَ",
+      transliteration: "Yaw-ma",
+      meaning: "Day",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: true },
+        { text: "وْ", baseLetter: "و", isTarget: false },
+        { text: "مَ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "bayt_ex2",
+      arabic: "بَيْتِ",
+      transliteration: "Bay-ti",
+      meaning: "House (Quraysh)",
+      segments: [
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+        { text: "يْ", baseLetter: "ي", isTarget: true },
+        { text: "تِ", baseLetter: "ت", isTarget: false },
+      ],
+    },
+    {
+      id: "waliyy_ex3",
+      arabic: "وَلِيُّ",
+      transliteration: "Wa-liy-yu",
+      meaning: "Protector",
+      segments: [
+        { text: "وَ", baseLetter: "و", isTarget: false },
+        { text: "لِ", baseLetter: "ل", isTarget: false },
+        { text: "يُّ", baseLetter: "ي", isTarget: true },
+      ],
+    },
+  ],
+  dhaad: [
+    {
+      id: "ard_ex1",
+      arabic: "أَرْضٍ",
+      transliteration: "Ar-din",
+      meaning: "Earth",
+      segments: [
+        { text: "أَ", baseLetter: "ء", isTarget: false },
+        { text: "رْ", baseLetter: "ر", isTarget: false },
+        { text: "ضٍ", baseLetter: "ض", isTarget: true },
+      ],
+    },
+    {
+      id: "yadribu_ex2",
+      arabic: "يَضْرِبُ",
+      transliteration: "Yad-ri-bu",
+      meaning: "Sets forth (example)",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "ضْ", baseLetter: "ض", isTarget: true },
+        { text: "رِ", baseLetter: "ر", isTarget: false },
+        { text: "بُ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "marad_ex3",
+      arabic: "مَرَضٌ",
+      transliteration: "Ma-ra-dun",
+      meaning: "Sickness",
+      segments: [
+        { text: "مَ", baseLetter: "م", isTarget: false },
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "ضٌ", baseLetter: "ض", isTarget: true },
+      ],
+    },
+  ],
+  laam: [
+    {
+      id: "layl_ex1",
+      arabic: "لَيْلٍ",
+      transliteration: "Lay-lin",
+      meaning: "Night (Al-Layl)",
+      segments: [
+        { text: "لَ", baseLetter: "ل", isTarget: true },
+        { text: "يْ", baseLetter: "ي", isTarget: false },
+        { text: "لٍ", baseLetter: "ل", isTarget: true },
+      ],
+    },
+    {
+      id: "qalb_ex2",
+      arabic: "قَلْبٍ",
+      transliteration: "Qal-bin",
+      meaning: "Heart",
+      segments: [
+        { text: "قَ", baseLetter: "ق", isTarget: false },
+        { text: "لْ", baseLetter: "ل", isTarget: true },
+        { text: "بٍ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "amal_ex3",
+      arabic: "عَمَلٌ",
+      transliteration: "'A-ma-lun",
+      meaning: "Deed",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "مَ", baseLetter: "م", isTarget: false },
+        { text: "لٌ", baseLetter: "ل", isTarget: true },
+      ],
+    },
+  ],
+  noon: [
+    {
+      id: "naas_ex1",
+      arabic: "نَاسِ",
+      transliteration: "Naa-si",
+      meaning: "Mankind (An-Naas)",
+      segments: [
+        { text: "نَ", baseLetter: "ن", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "سِ", baseLetter: "س", isTarget: false },
+      ],
+    },
+    {
+      id: "yanfa_ex2",
+      arabic: "يَنْفَعُ",
+      transliteration: "Yan-fa-'u",
+      meaning: "Benefits",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "نْ", baseLetter: "ن", isTarget: true },
+        { text: "فَ", baseLetter: "ف", isTarget: false },
+        { text: "عُ", baseLetter: "ع", isTarget: false },
+      ],
+    },
+    {
+      id: "deeni_ex3",
+      arabic: "دِينِ",
+      transliteration: "Dee-ni",
+      meaning: "Religion (Al-Fatihah)",
+      segments: [
+        { text: "دِ", baseLetter: "د", isTarget: false },
+        { text: "ي", baseLetter: "ي", isTarget: false },
+        { text: "نِ", baseLetter: "ن", isTarget: true },
+      ],
+    },
+  ],
+  raa: [
+    {
+      id: "rabb_ex1",
+      arabic: "رَبِّ",
+      transliteration: "Rab-bi",
+      meaning: "Lord (Al-Fatihah)",
+      segments: [
+        { text: "رَ", baseLetter: "ر", isTarget: true },
+        { text: "بِّ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "yursil_ex2",
+      arabic: "يُرْسِلُ",
+      transliteration: "Yur-si-lu",
+      meaning: "He sends",
+      segments: [
+        { text: "يُ", baseLetter: "ي", isTarget: false },
+        { text: "رْ", baseLetter: "ر", isTarget: true },
+        { text: "سِ", baseLetter: "س", isTarget: false },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "shukr_ex3",
+      arabic: "شُكْرًا",
+      transliteration: "Shuk-ran",
+      meaning: "Gratitude",
+      segments: [
+        { text: "شُ", baseLetter: "ش", isTarget: false },
+        { text: "كْ", baseLetter: "ك", isTarget: false },
+        { text: "رً", baseLetter: "ر", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+      ],
+    },
+  ],
+  taa_heavy: [
+    {
+      id: "tayyib_ex1",
+      arabic: "طَيِّبٍ",
+      transliteration: "Tay-yi-bin",
+      meaning: "Pure & good",
+      segments: [
+        { text: "طَ", baseLetter: "ط", isTarget: true },
+        { text: "يِّ", baseLetter: "ي", isTarget: false },
+        { text: "بٍ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "yatba_ex2",
+      arabic: "يَطْبَعُ",
+      transliteration: "Yat-ba-'u",
+      meaning: "Seals",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "طْ", baseLetter: "ط", isTarget: true },
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+        { text: "عُ", baseLetter: "ع", isTarget: false },
+      ],
+    },
+    {
+      id: "sirat_ex3",
+      arabic: "صِرَاطَ",
+      transliteration: "Si-raa-ta",
+      meaning: "Path (Al-Fatihah)",
+      segments: [
+        { text: "صِ", baseLetter: "ص", isTarget: false },
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "طَ", baseLetter: "ط", isTarget: true },
+      ],
+    },
+  ],
+  daal: [
+    {
+      id: "deen_ex1",
+      arabic: "دِينِ",
+      transliteration: "Dee-ni",
+      meaning: "Religion",
+      segments: [
+        { text: "دِ", baseLetter: "د", isTarget: true },
+        { text: "ي", baseLetter: "ي", isTarget: false },
+        { text: "نِ", baseLetter: "ن", isTarget: false },
+      ],
+    },
+    {
+      id: "yadkhul_ex2",
+      arabic: "يَدْخُلُ",
+      transliteration: "Yad-khu-lu",
+      meaning: "Enters",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "دْ", baseLetter: "د", isTarget: true },
+        { text: "خُ", baseLetter: "خ", isTarget: false },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "abdu_ex3",
+      arabic: "عَبْدُ",
+      transliteration: "'Ab-du",
+      meaning: "Servant",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "بْ", baseLetter: "ب", isTarget: false },
+        { text: "دُ", baseLetter: "د", isTarget: true },
+      ],
+    },
+  ],
+  taa_light: [
+    {
+      id: "taaba_ex1",
+      arabic: "تَابَ",
+      transliteration: "Taa-ba",
+      meaning: "Repented",
+      segments: [
+        { text: "تَ", baseLetter: "ت", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "yatloo_ex2",
+      arabic: "يَتْلُو",
+      transliteration: "Yat-loo",
+      meaning: "Recites",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "تْ", baseLetter: "ت", isTarget: true },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+        { text: "و", baseLetter: "و", isTarget: false },
+      ],
+    },
+    {
+      id: "baytu_ex3",
+      arabic: "بَيْتُ",
+      transliteration: "Bay-tu",
+      meaning: "House",
+      segments: [
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+        { text: "يْ", baseLetter: "ي", isTarget: false },
+        { text: "تُ", baseLetter: "ت", isTarget: true },
+      ],
+    },
+  ],
+  saad: [
+    {
+      id: "sabr_ex1",
+      arabic: "صَبْرٍ",
+      transliteration: "Sab-rin",
+      meaning: "Patience",
+      segments: [
+        { text: "صَ", baseLetter: "ص", isTarget: true },
+        { text: "بْ", baseLetter: "ب", isTarget: false },
+        { text: "رٍ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "yasbir_ex2",
+      arabic: "يَصْبِرُ",
+      transliteration: "Yas-bi-ru",
+      meaning: "Is patient",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "صْ", baseLetter: "ص", isTarget: true },
+        { text: "بِ", baseLetter: "ب", isTarget: false },
+        { text: "رُ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "harasa_ex3",
+      arabic: "حَرَصَ",
+      transliteration: "Ha-ra-sa",
+      meaning: "Strived earnestly",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "رَ", baseLetter: "ر", isTarget: false },
+        { text: "صَ", baseLetter: "ص", isTarget: true },
+      ],
+    },
+  ],
+  seen: [
+    {
+      id: "salam_ex1",
+      arabic: "سَلَامٌ",
+      transliteration: "Sa-laa-mun",
+      meaning: "Peace",
+      segments: [
+        { text: "سَ", baseLetter: "س", isTarget: true },
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "مٌ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "yasalu_ex2",
+      arabic: "يَسْأَلُ",
+      transliteration: "Yas-a-lu",
+      meaning: "Asks",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "سْ", baseLetter: "س", isTarget: true },
+        { text: "أَ", baseLetter: "ء", isTarget: false },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "labisa_ex3",
+      arabic: "لَبِسَ",
+      transliteration: "La-bi-sa",
+      meaning: "Wore",
+      segments: [
+        { text: "لَ", baseLetter: "ل", isTarget: false },
+        { text: "بِ", baseLetter: "ب", isTarget: false },
+        { text: "سَ", baseLetter: "س", isTarget: true },
+      ],
+    },
+  ],
+  zaay: [
+    {
+      id: "zakah_ex1",
+      arabic: "زَكَاةَ",
+      transliteration: "Za-kaa-ta",
+      meaning: "Charity",
+      segments: [
+        { text: "زَ", baseLetter: "ز", isTarget: true },
+        { text: "كَ", baseLetter: "ك", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "ةَ", baseLetter: "ت", isTarget: false },
+      ],
+    },
+    {
+      id: "rizq_ex2",
+      arabic: "رِزْقًا",
+      transliteration: "Riz-qan",
+      meaning: "Provision",
+      segments: [
+        { text: "رِ", baseLetter: "ر", isTarget: false },
+        { text: "زْ", baseLetter: "ز", isTarget: true },
+        { text: "قً", baseLetter: "ق", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+      ],
+    },
+    {
+      id: "azeez_ex3",
+      arabic: "عَزِيزٌ",
+      transliteration: "'A-zee-zun",
+      meaning: "All-Mighty",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "زِ", baseLetter: "ز", isTarget: true },
+        { text: "ي", baseLetter: "ي", isTarget: false },
+        { text: "زٌ", baseLetter: "ز", isTarget: true },
+      ],
+    },
+  ],
+  thaa_heavy: [
+    {
+      id: "zalim_ex1",
+      arabic: "ظَالِمٍ",
+      transliteration: "Zaa-li-min",
+      meaning: "Wrongdoer",
+      segments: [
+        { text: "ظَ", baseLetter: "ظ", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "لِ", baseLetter: "ل", isTarget: false },
+        { text: "مٍ", baseLetter: "م", isTarget: false },
+      ],
+    },
+    {
+      id: "yanzur_ex2",
+      arabic: "يَنْظُرُ",
+      transliteration: "Yan-zu-ru",
+      meaning: "Looks",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "نْ", baseLetter: "ن", isTarget: false },
+        { text: "ظُ", baseLetter: "ظ", isTarget: true },
+        { text: "رُ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "hafiza_ex3",
+      arabic: "حَفِظَ",
+      transliteration: "Ha-fi-za",
+      meaning: "Guarded",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "فِ", baseLetter: "ف", isTarget: false },
+        { text: "ظَ", baseLetter: "ظ", isTarget: true },
+      ],
+    },
+  ],
+  dhaal_zaa: [
+    {
+      id: "dhikr_ex1",
+      arabic: "ذِكْرِ",
+      transliteration: "Dhik-ri",
+      meaning: "Remembrance",
+      segments: [
+        { text: "ذِ", baseLetter: "ذ", isTarget: true },
+        { text: "كْ", baseLetter: "ك", isTarget: false },
+        { text: "رِ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+    {
+      id: "idh_ex2",
+      arabic: "إِذْ",
+      transliteration: "Idh",
+      meaning: "When",
+      segments: [
+        { text: "إِ", baseLetter: "ء", isTarget: false },
+        { text: "ذْ", baseLetter: "ذ", isTarget: true },
+      ],
+    },
+    {
+      id: "yadhhab_ex3",
+      arabic: "يَذْهَبُ",
+      transliteration: "Yadh-ha-bu",
+      meaning: "Departs",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "ذْ", baseLetter: "ذ", isTarget: true },
+        { text: "هَ", baseLetter: "ه", isTarget: false },
+        { text: "بُ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+  ],
+  thaa_light: [
+    {
+      id: "thawab_ex1",
+      arabic: "ثَوَابٌ",
+      transliteration: "Tha-waa-bun",
+      meaning: "Reward",
+      segments: [
+        { text: "ثَ", baseLetter: "ث", isTarget: true },
+        { text: "وَ", baseLetter: "و", isTarget: false },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "بٌ", baseLetter: "ب", isTarget: false },
+      ],
+    },
+    {
+      id: "mithl_ex2",
+      arabic: "مِثْلُ",
+      transliteration: "Mith-lu",
+      meaning: "Likeness",
+      segments: [
+        { text: "مِ", baseLetter: "م", isTarget: false },
+        { text: "ثْ", baseLetter: "ث", isTarget: true },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "baatha_ex3",
+      arabic: "بَعَثَ",
+      transliteration: "Ba-'a-tha",
+      meaning: "Raised / sent",
+      segments: [
+        { text: "بَ", baseLetter: "ب", isTarget: false },
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "ثَ", baseLetter: "ث", isTarget: true },
+      ],
+    },
+  ],
+  faa: [
+    {
+      id: "fath_ex1",
+      arabic: "فَتْحٌ",
+      transliteration: "Fat-hun",
+      meaning: "Victory (Al-Fath)",
+      segments: [
+        { text: "فَ", baseLetter: "ف", isTarget: true },
+        { text: "تْ", baseLetter: "ت", isTarget: false },
+        { text: "حٌ", baseLetter: "ح", isTarget: false },
+      ],
+    },
+    {
+      id: "yafal_ex2",
+      arabic: "يَفْعَلُ",
+      transliteration: "Yaf-'a-lu",
+      meaning: "Does",
+      segments: [
+        { text: "يَ", baseLetter: "ي", isTarget: false },
+        { text: "فْ", baseLetter: "ف", isTarget: true },
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "لُ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "khawf_ex3",
+      arabic: "خَوْفٍ",
+      transliteration: "Khaw-fin",
+      meaning: "Fear (Quraysh)",
+      segments: [
+        { text: "خَ", baseLetter: "خ", isTarget: false },
+        { text: "وْ", baseLetter: "و", isTarget: false },
+        { text: "فٍ", baseLetter: "ف", isTarget: true },
+      ],
+    },
+  ],
+  baa: [
+    {
+      id: "baab_ex1",
+      arabic: "بَابٍ",
+      transliteration: "Baa-bin",
+      meaning: "Door / gate",
+      segments: [
+        { text: "بَ", baseLetter: "ب", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "بٍ", baseLetter: "ب", isTarget: true },
+      ],
+    },
+    {
+      id: "abd_ex2",
+      arabic: "عَبْدٍ",
+      transliteration: "'Ab-din",
+      meaning: "Servant (Al-'Alaq)",
+      segments: [
+        { text: "عَ", baseLetter: "ع", isTarget: false },
+        { text: "بْ", baseLetter: "ب", isTarget: true },
+        { text: "دٍ", baseLetter: "د", isTarget: false },
+      ],
+    },
+    {
+      id: "kataba_ex3",
+      arabic: "كَتَبَ",
+      transliteration: "Ka-ta-ba",
+      meaning: "Prescribed",
+      segments: [
+        { text: "كَ", baseLetter: "ك", isTarget: false },
+        { text: "تَ", baseLetter: "ت", isTarget: false },
+        { text: "بَ", baseLetter: "ب", isTarget: true },
+      ],
+    },
+  ],
+  meem: [
+    {
+      id: "maal_ex1",
+      arabic: "مَالٍ",
+      transliteration: "Maa-lin",
+      meaning: "Wealth",
+      segments: [
+        { text: "مَ", baseLetter: "م", isTarget: true },
+        { text: "ا", baseLetter: "ء", isTarget: false },
+        { text: "لٍ", baseLetter: "ل", isTarget: false },
+      ],
+    },
+    {
+      id: "hamd_ex2",
+      arabic: "حَمْدُ",
+      transliteration: "Ham-du",
+      meaning: "Praise (Al-Fatihah)",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "مْ", baseLetter: "م", isTarget: true },
+        { text: "دُ", baseLetter: "د", isTarget: false },
+      ],
+    },
+    {
+      id: "hakeem_ex3",
+      arabic: "حَكِيمٌ",
+      transliteration: "Ha-kee-mun",
+      meaning: "All-Wise",
+      segments: [
+        { text: "حَ", baseLetter: "ح", isTarget: false },
+        { text: "كِ", baseLetter: "ك", isTarget: false },
+        { text: "ي", baseLetter: "ي", isTarget: false },
+        { text: "مٌ", baseLetter: "م", isTarget: true },
+      ],
+    },
+  ],
+  waw: [
+    {
+      id: "wajh_ex1",
+      arabic: "وَجْهِ",
+      transliteration: "Waj-hi",
+      meaning: "Face",
+      segments: [
+        { text: "وَ", baseLetter: "و", isTarget: true },
+        { text: "جْ", baseLetter: "ج", isTarget: false },
+        { text: "هِ", baseLetter: "ه", isTarget: false },
+      ],
+    },
+    {
+      id: "khawf_w_ex2",
+      arabic: "خَوْفٍ",
+      transliteration: "Khaw-fin",
+      meaning: "Fear (Quraysh)",
+      segments: [
+        { text: "خَ", baseLetter: "خ", isTarget: false },
+        { text: "وْ", baseLetter: "و", isTarget: true },
+        { text: "فٍ", baseLetter: "ف", isTarget: false },
+      ],
+    },
+    {
+      id: "ghafur_ex3",
+      arabic: "غَفُورٌ",
+      transliteration: "Gha-foo-run",
+      meaning: "All-Forgiving",
+      segments: [
+        { text: "غَ", baseLetter: "غ", isTarget: false },
+        { text: "فُ", baseLetter: "ف", isTarget: false },
+        { text: "و", baseLetter: "و", isTarget: true },
+        { text: "رٌ", baseLetter: "ر", isTarget: false },
+      ],
+    },
+  ],
+};
+
+// Secondary confusable ear-check pairs per letter (Pairs 1, 2, 3)
+const SECONDARY_CONFUSABLE_MAP: Record<string, string[]> = {
+  hamzah: ["haa_light", "qaaf"],
+  haa_light: ["hamzah", "ayn"],
+  ayn: ["ghayn", "hamzah"],
+  haa_pharyngeal: ["khaa", "ayn"],
+  ghayn: ["qaaf", "ayn"],
+  khaa: ["haa_pharyngeal", "haa_light"],
+  qaaf: ["ghayn", "taa_heavy"],
+  kaaf: ["taa_light", "khaa"],
+  jeem: ["yaa_cons", "daal"],
+  sheen: ["saad", "thaa_light"],
+  yaa_cons: ["sheen", "hamzah"],
+  dhaad: ["thaa_heavy", "taa_heavy"],
+  laam: ["raa", "noon"],
+  noon: ["laam", "raa"],
+  raa: ["noon", "ghayn"],
+  taa_heavy: ["daal", "saad"],
+  daal: ["taa_light", "taa_heavy"],
+  taa_light: ["daal", "kaaf"],
+  saad: ["thaa_light", "taa_heavy"],
+  seen: ["thaa_light", "zaay"],
+  zaay: ["seen", "dhaal_zaa"],
+  thaa_heavy: ["dhaad", "zaay"],
+  dhaal_zaa: ["thaa_light", "thaa_heavy"],
+  thaa_light: ["dhaal_zaa", "faa"],
+  faa: ["baa", "haa_light"],
+  baa: ["faa", "waw"],
+  meem: ["noon", "waw"],
+  waw: ["meem", "faa"],
+};
+
 // ============================================================================
 // 5. CONFUSABLE PAIRS & CURATED STARTER CONFIGS (ب، ق، ع، ص، ل، م)
 // ============================================================================
@@ -1539,168 +2592,319 @@ function buildMasteryDataForPreset(preset: LetterPreset): LetterMasteryData {
   const confusablePreset =
     PRESET_BY_ID.get(CONFUSABLE_ID_MAP[preset.id] || "qaaf") || LETTER_PRESETS[0];
 
-  // Stage 1A: Makhraj Sort
+  // Stage 1A: Makhraj Sort Sets (primary + alternate mouth zone contrast)
+  const buildMakhrajSet = (
+    setId: string,
+    otherZone: MakhrajZone,
+    customIds?: string[]
+  ): SortActivitySet => {
+    let presets: LetterPreset[];
+    if (customIds) {
+      presets = customIds
+        .map((id) => PRESET_BY_ID.get(id))
+        .filter((p): p is LetterPreset => Boolean(p));
+    } else {
+      const sameZone = LETTER_PRESETS.filter(
+        (p) => p.id !== preset.id && getZoneForPreset(p) === zone
+      ).slice(0, 1);
+      const otherLetters = LETTER_PRESETS.filter(
+        (p) => p.id !== preset.id && getZoneForPreset(p) === otherZone
+      ).slice(0, 3);
+      presets = [preset, ...sameZone, ...otherLetters];
+    }
+
+    return {
+      id: setId,
+      label: `vs ${ZONE_THEMES[otherZone].shortLabel}`,
+      prompt: `Sort into ${ZONE_THEMES[zone].shortLabel} vs ${ZONE_THEMES[otherZone].shortLabel}.`,
+      bucketA: {
+        id: "A",
+        label: ZONE_THEMES[zone].nameEn,
+        sublabel: ZONE_THEMES[zone].nameAr,
+        zone,
+        colorClass: `${ZONE_THEMES[zone].bgSoft} ${ZONE_THEMES[zone].border} ${ZONE_THEMES[zone].textStrong}`,
+      },
+      bucketB: {
+        id: "B",
+        label: ZONE_THEMES[otherZone].nameEn,
+        sublabel: ZONE_THEMES[otherZone].nameAr,
+        zone: otherZone,
+        colorClass: `${ZONE_THEMES[otherZone].bgSoft} ${ZONE_THEMES[otherZone].border} ${ZONE_THEMES[otherZone].textStrong}`,
+      },
+      items: presets.map((p) => ({
+        presetId: p.id,
+        letter: p.letter,
+        label: getNameParts(p).nameEn,
+        bucket: getZoneForPreset(p) === zone ? "A" : "B",
+        hint: p.en.desc,
+      })),
+    };
+  };
+
   const contrastZone: MakhrajZone =
-    spec?.contrastZone ||
-    (zone === "al-halq" ? "al-lisan" : "al-halq");
+    spec?.contrastZone || (zone === "al-halq" ? "al-lisan" : "al-halq");
+  const secondaryContrastZone: MakhrajZone =
+    (["al-halq", "al-lisan", "ash-shafatan"] as MakhrajZone[]).find(
+      (z) => z !== zone && z !== contrastZone
+    ) || "ash-shafatan";
 
-  let makhrajPresets: LetterPreset[];
-  if (spec) {
-    makhrajPresets = spec.makhrajSortIds
-      .map((id) => PRESET_BY_ID.get(id))
-      .filter((p): p is LetterPreset => Boolean(p));
-  } else {
-    const sameZone = LETTER_PRESETS.filter(
-      (p) => p.id !== preset.id && getZoneForPreset(p) === zone
-    ).slice(0, 1);
-    const otherZone = LETTER_PRESETS.filter(
-      (p) => p.id !== preset.id && getZoneForPreset(p) === contrastZone
-    ).slice(0, 3);
-    makhrajPresets = [preset, ...sameZone, ...otherZone];
-  }
+  const makhrajSet1 = buildMakhrajSet("m_set1", contrastZone, spec?.makhrajSortIds);
+  const makhrajSet2 = buildMakhrajSet("m_set2", secondaryContrastZone);
+  const makhrajSortSets = [makhrajSet1, makhrajSet2];
 
-  const stage1AItems: SortItem[] = makhrajPresets.map((p) => ({
-    presetId: p.id,
-    letter: p.letter,
-    label: getNameParts(p).nameEn,
-    bucket: getZoneForPreset(p) === zone ? "A" : "B",
-    hint: p.en.desc,
-  }));
-
-  // Stage 1B: Sifat Sort (using exact SIFAAT_DATA terms & technicalEn)
+  // Stage 1B: Sifat Sort Sets (multiple contrasting sound drills per letter)
   const hasQalqalah = allSifahIds.includes("qalqalah");
   const hasIstila = allSifahIds.includes("istila");
   const hasHams = allSifahIds.includes("hams");
-  const sifatMode =
+  const primarySifatMode =
     spec?.sifatMode ||
     (hasQalqalah ? "qalqalah" : hasIstila ? "istila" : hasHams ? "hams" : "istila");
 
-  let sBucketA: SortBucket;
-  let sBucketB: SortBucket;
-  let sItems: SortItem[];
+  type SifatSortMode =
+    | "qalqalah"
+    | "tawassut"
+    | "ghunnah"
+    | "hams"
+    | "istila"
+    | "shiddah";
 
-  if (sifatMode === "qalqalah") {
-    const qSifah = SIFAH_BY_ID.get("qalqalah")!;
-    sBucketA = { ...makeSifahBucket("qalqalah"), id: "A" };
-    sBucketB = {
-      id: "B",
-      label: "No Qalqalah",
-      sublabel: "Without echoing",
-      colorClass:
-        "bg-slate-50 dark:bg-gray-800/70 border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200",
-    };
-    const pool = spec
-      ? spec.sifatSortIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
-      : [
-          preset,
-          ...LETTER_PRESETS.filter(
-            (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah")
-          ).slice(0, 1),
-          ...LETTER_PRESETS.filter(
-            (p) => p.id !== preset.id && !getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah")
-          ).slice(0, 3),
-        ];
-    sItems = pool.map((p) => {
-      const isQ = getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah");
-      return {
-        presetId: p.id,
-        letter: p.letter,
-        label: getNameParts(p).nameEn,
-        bucket: isQ ? "A" : "B",
-        hint: isQ ? `${p.letter}: ${qSifah.technicalEn}` : `${p.letter}: ${p.en.sifah}`,
+  const buildSifatSet = (
+    setId: string,
+    mode: SifatSortMode,
+    customIds?: string[]
+  ): SortActivitySet => {
+    let bucketA: SortBucket;
+    let bucketB: SortBucket;
+    let items: SortItem[];
+
+    if (mode === "qalqalah") {
+      const qSifah = SIFAH_BY_ID.get("qalqalah")!;
+      bucketA = { ...makeSifahBucket("qalqalah"), id: "A" };
+      bucketB = {
+        id: "B",
+        label: "No Qalqalah",
+        sublabel: "Without echoing",
+        colorClass:
+          "bg-slate-50 dark:bg-gray-800/70 border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200",
       };
-    });
-  } else if (sifatMode === "tawassut") {
-    const tawSifah = SIFAH_BY_ID.get("tawassut")!;
-    const shidSifah = SIFAH_BY_ID.get("shiddah")!;
-    sBucketA = { ...makeSifahBucket("tawassut"), id: "A" };
-    sBucketB = { ...makeSifahBucket("shiddah"), id: "B" };
-    const pool = spec
-      ? spec.sifatSortIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
-      : [preset];
-    sItems = pool.map((p) => {
-      const isTaw = getAccurateSifaatForPreset(p).some((s) => s.id === "tawassut");
+      const pool = customIds
+        ? customIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
+        : [
+            preset,
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah")
+            ).slice(0, hasQalqalah ? 1 : 2),
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && !getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah")
+            ).slice(0, hasQalqalah ? 3 : 2),
+          ];
+      items = pool.map((p) => {
+        const isQ = getAccurateSifaatForPreset(p).some((s) => s.id === "qalqalah");
+        return {
+          presetId: p.id,
+          letter: p.letter,
+          label: getNameParts(p).nameEn,
+          bucket: isQ ? "A" : "B",
+          hint: isQ ? `${p.letter}: ${qSifah.technicalEn}` : `${p.letter}: ${p.en.sifah}`,
+        };
+      });
       return {
-        presetId: p.id,
-        letter: p.letter,
-        label: getNameParts(p).nameEn,
-        bucket: isTaw ? "A" : "B",
-        hint: isTaw ? `${p.letter}: ${tawSifah.technicalEn}` : `${p.letter}: ${shidSifah.technicalEn}`,
+        id: setId,
+        label: "Bounce (Qalqalah)",
+        prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+        bucketA,
+        bucketB,
+        items,
       };
-    });
-  } else if (sifatMode === "ghunnah") {
-    sBucketA = {
-      id: "A",
-      label: "Ghunnah (غُنَّة)",
-      sublabel: "Nasal Cavity (الخيشوم)",
-      colorClass: `${ZONE_THEMES["al-khayshum"].bgSoft} ${ZONE_THEMES["al-khayshum"].border} ${ZONE_THEMES["al-khayshum"].textStrong}`,
-    };
-    sBucketB = {
-      id: "B",
-      label: "No Ghunnah",
-      sublabel: "Oral / Throat",
-      colorClass:
-        "bg-slate-50 dark:bg-gray-800/70 border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200",
-    };
-    const pool = spec
-      ? spec.sifatSortIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
-      : [preset];
-    sItems = pool.map((p) => {
-      const isNasal = p.id === "meem" || p.id === "noon";
+    }
+
+    if (mode === "tawassut") {
+      const tawSifah = SIFAH_BY_ID.get("tawassut")!;
+      const shidSifah = SIFAH_BY_ID.get("shiddah")!;
+      bucketA = { ...makeSifahBucket("tawassut"), id: "A" };
+      bucketB = { ...makeSifahBucket("shiddah"), id: "B" };
+      const pool = customIds
+        ? customIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
+        : [
+            preset,
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "tawassut")
+            ).slice(0, 1),
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "shiddah")
+            ).slice(0, 3),
+          ];
+      items = pool.map((p) => {
+        const isTaw = getAccurateSifaatForPreset(p).some((s) => s.id === "tawassut");
+        return {
+          presetId: p.id,
+          letter: p.letter,
+          label: getNameParts(p).nameEn,
+          bucket: isTaw ? "A" : "B",
+          hint: isTaw ? `${p.letter}: ${tawSifah.technicalEn}` : `${p.letter}: ${shidSifah.technicalEn}`,
+        };
+      });
       return {
-        presetId: p.id,
-        letter: p.letter,
-        label: getNameParts(p).nameEn,
-        bucket: isNasal ? "A" : "B",
-        hint: p.en.desc,
+        id: setId,
+        label: "Moderate Flow",
+        prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+        bucketA,
+        bucketB,
+        items,
       };
-    });
-  } else if (sifatMode === "hams") {
-    const hamsSifah = SIFAH_BY_ID.get("hams")!;
-    const jahrSifah = SIFAH_BY_ID.get("jahr")!;
-    const targetIsHams = allSifahIds.includes("hams");
-    sBucketA = targetIsHams
-      ? { ...makeSifahBucket("hams"), id: "A" }
-      : { ...makeSifahBucket("jahr"), id: "A" };
-    sBucketB = targetIsHams
-      ? { ...makeSifahBucket("jahr"), id: "B" }
-      : { ...makeSifahBucket("hams"), id: "B" };
-    const pool = spec
-      ? spec.sifatSortIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
-      : [
-          preset,
-          ...LETTER_PRESETS.filter(
-            (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "hams")
-          ).slice(0, 1),
-          ...LETTER_PRESETS.filter(
-            (p) => p.id !== preset.id && getAccurateSifaatForPreset(p).some((s) => s.id === "jahr")
-          ).slice(0, 3),
-        ];
-    sItems = pool.map((p) => {
-      const pIsHams = getAccurateSifaatForPreset(p).some((s) => s.id === "hams");
-      const inA = targetIsHams ? pIsHams : !pIsHams;
+    }
+
+    if (mode === "ghunnah") {
+      bucketA = {
+        id: "A",
+        label: "Ghunnah (غُنَّة)",
+        sublabel: "Nasal Cavity (الخيشوم)",
+        colorClass: `${ZONE_THEMES["al-khayshum"].bgSoft} ${ZONE_THEMES["al-khayshum"].border} ${ZONE_THEMES["al-khayshum"].textStrong}`,
+      };
+      bucketB = {
+        id: "B",
+        label: "No Ghunnah",
+        sublabel: "Oral / Throat",
+        colorClass:
+          "bg-slate-50 dark:bg-gray-800/70 border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200",
+      };
+      const pool = customIds
+        ? customIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
+        : [
+            preset,
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && (p.id === "meem" || p.id === "noon")
+            ),
+            ...LETTER_PRESETS.filter(
+              (p) => p.id !== preset.id && p.id !== "meem" && p.id !== "noon"
+            ).slice(0, 3),
+          ];
+      items = pool.map((p) => {
+        const isNasal = p.id === "meem" || p.id === "noon";
+        return {
+          presetId: p.id,
+          letter: p.letter,
+          label: getNameParts(p).nameEn,
+          bucket: isNasal ? "A" : "B",
+          hint: p.en.desc,
+        };
+      });
       return {
-        presetId: p.id,
-        letter: p.letter,
-        label: getNameParts(p).nameEn,
-        bucket: inA ? "A" : "B",
-        hint: pIsHams
-          ? `${p.letter}: ${hamsSifah.technicalEn}`
-          : `${p.letter}: ${jahrSifah.technicalEn}`,
+        id: setId,
+        label: "Nasal (Ghunnah)",
+        prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+        bucketA,
+        bucketB,
+        items,
       };
-    });
-  } else {
+    }
+
+    if (mode === "hams") {
+      const hamsSifah = SIFAH_BY_ID.get("hams")!;
+      const jahrSifah = SIFAH_BY_ID.get("jahr")!;
+      const targetIsHams = allSifahIds.includes("hams");
+      bucketA = targetIsHams
+        ? { ...makeSifahBucket("hams"), id: "A" }
+        : { ...makeSifahBucket("jahr"), id: "A" };
+      bucketB = targetIsHams
+        ? { ...makeSifahBucket("jahr"), id: "B" }
+        : { ...makeSifahBucket("hams"), id: "B" };
+      const pool = customIds
+        ? customIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
+        : [
+            preset,
+            ...LETTER_PRESETS.filter(
+              (p) =>
+                p.id !== preset.id &&
+                getAccurateSifaatForPreset(p).some((s) => s.id === (targetIsHams ? "hams" : "jahr"))
+            ).slice(0, 1),
+            ...LETTER_PRESETS.filter(
+              (p) =>
+                p.id !== preset.id &&
+                getAccurateSifaatForPreset(p).some((s) => s.id === (targetIsHams ? "jahr" : "hams"))
+            ).slice(0, 3),
+          ];
+      items = pool.map((p) => {
+        const pIsHams = getAccurateSifaatForPreset(p).some((s) => s.id === "hams");
+        const inA = targetIsHams ? pIsHams : !pIsHams;
+        return {
+          presetId: p.id,
+          letter: p.letter,
+          label: getNameParts(p).nameEn,
+          bucket: inA ? "A" : "B",
+          hint: pIsHams
+            ? `${p.letter}: ${hamsSifah.technicalEn}`
+            : `${p.letter}: ${jahrSifah.technicalEn}`,
+        };
+      });
+      return {
+        id: setId,
+        label: "Breath vs Voice",
+        prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+        bucketA,
+        bucketB,
+        items,
+      };
+    }
+
+    if (mode === "shiddah") {
+      const shidSifah = SIFAH_BY_ID.get("shiddah")!;
+      const rikhSifah = SIFAH_BY_ID.get("rikhwah")!;
+      const targetIsShid = allSifahIds.includes("shiddah");
+      bucketA = targetIsShid
+        ? { ...makeSifahBucket("shiddah"), id: "A" }
+        : { ...makeSifahBucket("rikhwah"), id: "A" };
+      bucketB = targetIsShid
+        ? { ...makeSifahBucket("rikhwah"), id: "B" }
+        : { ...makeSifahBucket("shiddah"), id: "B" };
+      const pool = [
+        preset,
+        ...LETTER_PRESETS.filter(
+          (p) =>
+            p.id !== preset.id &&
+            getAccurateSifaatForPreset(p).some((s) => s.id === (targetIsShid ? "shiddah" : "rikhwah"))
+        ).slice(0, 1),
+        ...LETTER_PRESETS.filter(
+          (p) =>
+            p.id !== preset.id &&
+            getAccurateSifaatForPreset(p).some((s) => s.id === (targetIsShid ? "rikhwah" : "shiddah"))
+        ).slice(0, 3),
+      ];
+      items = pool.map((p) => {
+        const pShid = getAccurateSifaatForPreset(p).some((s) => s.id === "shiddah");
+        const inA = targetIsShid ? pShid : !pShid;
+        return {
+          presetId: p.id,
+          letter: p.letter,
+          label: getNameParts(p).nameEn,
+          bucket: inA ? "A" : "B",
+          hint: pShid
+            ? `${p.letter}: ${shidSifah.technicalEn}`
+            : `${p.letter}: ${rikhSifah.technicalEn}`,
+        };
+      });
+      return {
+        id: setId,
+        label: "Stopped vs Flowing",
+        prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+        bucketA,
+        bucketB,
+        items,
+      };
+    }
+
+    // Default: Heavy (Isti'la) vs Light (Istifal)
     const istilaSifah = SIFAH_BY_ID.get("istila")!;
     const istifalSifah = SIFAH_BY_ID.get("istifal")!;
     const targetIsHeavy = allSifahIds.includes("istila");
-    sBucketA = targetIsHeavy
+    bucketA = targetIsHeavy
       ? { ...makeSifahBucket("istila"), id: "A" }
       : { ...makeSifahBucket("istifal"), id: "A" };
-    sBucketB = targetIsHeavy
+    bucketB = targetIsHeavy
       ? { ...makeSifahBucket("istifal"), id: "B" }
       : { ...makeSifahBucket("istila"), id: "B" };
-    const pool = spec
-      ? spec.sifatSortIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
+    const pool = customIds
+      ? customIds.map((id) => PRESET_BY_ID.get(id)).filter((p): p is LetterPreset => Boolean(p))
       : [
           preset,
           ...LETTER_PRESETS.filter(
@@ -1714,7 +2918,7 @@ function buildMasteryDataForPreset(preset: LetterPreset): LetterMasteryData {
               getAccurateSifaatForPreset(p).some((s) => s.id === (targetIsHeavy ? "istifal" : "istila"))
           ).slice(0, 3),
         ];
-    sItems = pool.map((p) => {
+    items = pool.map((p) => {
       const pHeavy = getAccurateSifaatForPreset(p).some((s) => s.id === "istila");
       const inA = targetIsHeavy ? pHeavy : !pHeavy;
       return {
@@ -1727,7 +2931,51 @@ function buildMasteryDataForPreset(preset: LetterPreset): LetterMasteryData {
           : `${p.letter}: ${istifalSifah.technicalEn}`,
       };
     });
-  }
+    return {
+      id: setId,
+      label: "Heavy vs Light",
+      prompt: `Sort: ${bucketA.label} vs ${bucketB.label}`,
+      bucketA,
+      bucketB,
+      items,
+    };
+  };
+
+  const candidateModes: SifatSortMode[] = [
+    primarySifatMode,
+    "istila",
+    "hams",
+    "qalqalah",
+    "shiddah",
+  ];
+  const uniqueModes = candidateModes.filter((m, idx) => candidateModes.indexOf(m) === idx).slice(0, 3);
+  const sifatSortSets: SortActivitySet[] = uniqueModes.map((m, idx) =>
+    buildSifatSet(`s_set${idx + 1}`, m, idx === 0 ? spec?.sifatSortIds : undefined)
+  );
+  const primarySifatSort = sifatSortSets[0];
+
+  const secondaryConfIds = SECONDARY_CONFUSABLE_MAP[preset.id] || [];
+  const earTrainingSets: EarTrainingSetItem[] = [
+    confusablePreset,
+    ...secondaryConfIds
+      .map((cid) => PRESET_BY_ID.get(cid))
+      .filter((p): p is LetterPreset => Boolean(p))
+      .filter((p) => p.id !== confusablePreset.id),
+  ]
+    .slice(0, 3)
+    .map((cp, idx) => ({
+      id: `ear_${idx + 1}`,
+      label: `vs ${cp.letter}`,
+      prompt: `Which sound is ${preset.letter} (${nameEn})?`,
+      confusableLetter: cp.letter,
+      confusableName: cp.tag,
+      hint: `${preset.letter}: ${preset.en.sifah} • ${cp.letter}: ${cp.en.sifah}`,
+    }));
+
+  const combinedWords: WordHuntItem[] = [
+    ...(QURANIC_WORD_BANK[preset.id] || QURANIC_WORD_BANK.baa),
+    ...(EXTRA_QURANIC_WORD_BANK[preset.id] || []),
+  ];
 
   // Stage 2A: Makhraj Match options (exact zoneLabel & category from tajweedData)
   const distractorZones = (["al-halq", "al-lisan", "ash-shafatan"] as MakhrajZone[]).filter(
@@ -1864,30 +3112,10 @@ function buildMasteryDataForPreset(preset: LetterPreset): LetterMasteryData {
     allSifahIds,
     ...getAdjacentIds(preset.id),
     stage1: {
-      makhrajSort: {
-        prompt: `Sort into ${ZONE_THEMES[zone].shortLabel} vs ${ZONE_THEMES[contrastZone].shortLabel}.`,
-        bucketA: {
-          id: "A",
-          label: ZONE_THEMES[zone].nameEn,
-          sublabel: ZONE_THEMES[zone].nameAr,
-          zone,
-          colorClass: `${ZONE_THEMES[zone].bgSoft} ${ZONE_THEMES[zone].border} ${ZONE_THEMES[zone].textStrong}`,
-        },
-        bucketB: {
-          id: "B",
-          label: ZONE_THEMES[contrastZone].nameEn,
-          sublabel: ZONE_THEMES[contrastZone].nameAr,
-          zone: contrastZone,
-          colorClass: `${ZONE_THEMES[contrastZone].bgSoft} ${ZONE_THEMES[contrastZone].border} ${ZONE_THEMES[contrastZone].textStrong}`,
-        },
-        items: stage1AItems,
-      },
-      sifatSort: {
-        prompt: `Sort: ${sBucketA.label} vs ${sBucketB.label}`,
-        bucketA: sBucketA,
-        bucketB: sBucketB,
-        items: sItems,
-      },
+      makhrajSort: makhrajSet1,
+      makhrajSortSets,
+      sifatSort: primarySifatSort,
+      sifatSortSets,
       celebrationLine: `Sorted! Next: match Makhraj & Sifat.`,
     },
     stage2: {
@@ -1902,15 +3130,11 @@ function buildMasteryDataForPreset(preset: LetterPreset): LetterMasteryData {
       },
     },
     stage3: {
-      earTraining: {
-        prompt: `Which sound is ${preset.letter} (${nameEn})?`,
-        confusableLetter: confusablePreset.letter,
-        confusableName: confusablePreset.tag,
-        hint: `${preset.letter}: ${preset.en.sifah} • ${confusablePreset.letter}: ${confusablePreset.en.sifah}`,
-      },
+      earTraining: earTrainingSets[0],
+      earTrainingSets,
       wordHunt: {
         prompt: `Tap ${preset.letter} in each word`,
-        words: QURANIC_WORD_BANK[preset.id] || QURANIC_WORD_BANK.baa,
+        words: combinedWords,
       },
     },
     stage4: {

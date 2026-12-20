@@ -55,8 +55,18 @@ const RULE_BUCKETS: {
   },
 ];
 
+const NOON_SETS: {
+  id: "noon" | "tanween" | "extra";
+  label: string;
+}[] = [
+  { id: "noon", label: "Quiet Noon (نْ)" },
+  { id: "tanween", label: "Tanween (ً ٍ ٌ)" },
+  { id: "extra", label: "More Mixed" },
+];
+
 export default function NoonPractice() {
   const { teacherMode } = useTeacherMode();
+  const [activeGroup, setActiveGroup] = useState<"noon" | "tanween" | "extra">("noon");
   const [index, setIndex] = useState(0);
   const [solvedIds, setSolvedIds] = useState<string[]>([]);
   const [shakeChoice, setShakeChoice] = useState<NoonRuleChoice | null>(null);
@@ -65,9 +75,11 @@ export default function NoonPractice() {
     message: string;
   } | null>(null);
 
-  const item = NOON_PRACTICE_ITEMS[index];
+  const items = NOON_PRACTICE_ITEMS.filter((it) => it.setGroup === activeGroup);
+  const item = items[index] ?? items[0];
   const isSolved = solvedIds.includes(item.id);
-  const allDone = solvedIds.length === NOON_PRACTICE_ITEMS.length;
+  const solvedCountInSet = items.filter((it) => solvedIds.includes(it.id)).length;
+  const allDone = solvedCountInSet === items.length;
 
   useEffect(() => {
     preloadLetterAudio("ن");
@@ -99,10 +111,16 @@ export default function NoonPractice() {
     setFeedback(null);
   };
 
+  const handleSelectGroup = (group: "noon" | "tanween" | "extra") => {
+    setActiveGroup(group);
+    setIndex(0);
+    setFeedback(null);
+  };
+
   const handleReset = () => {
     stopLetterAudio();
     setIndex(0);
-    setSolvedIds([]);
+    setSolvedIds((prev) => prev.filter((id) => !items.some((it) => it.id === id)));
     setFeedback(null);
   };
 
@@ -119,10 +137,10 @@ export default function NoonPractice() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {NOON_PRACTICE_ITEMS.map((it, i) => {
+          {items.map((it, i) => {
             const done = solvedIds.includes(it.id);
             const active = i === index;
-            const clickable = teacherMode || done || i <= solvedIds.length;
+            const clickable = teacherMode || done || i <= solvedCountInSet;
             return (
               <button
                 key={it.id}
@@ -144,7 +162,7 @@ export default function NoonPractice() {
           <button
             type="button"
             onClick={handleReset}
-            title="Restart practice"
+            title="Restart set"
             className="p-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-300 hover:bg-slate-200 cursor-pointer ml-1"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -152,7 +170,28 @@ export default function NoonPractice() {
         </div>
       </div>
 
-      {/* Prompt Card: Noon Sakinah + Next Letter */}
+      {/* Example Set Switcher */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-bold text-slate-400 mr-1">
+          Example Set:
+        </span>
+        {NOON_SETS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => handleSelectGroup(s.id)}
+            className={`px-3 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              activeGroup === s.id
+                ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
+                : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-blue-400"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Prompt Card: Noon Sakinah / Tanween + Next Letter */}
       <div className="p-5 rounded-3xl bg-slate-50/90 dark:bg-gray-800/60 border border-slate-200/80 dark:border-gray-700 flex flex-col items-center gap-3">
         <div className="flex items-center gap-3 sm:gap-4" dir="rtl">
           <button
@@ -161,9 +200,11 @@ export default function NoonPractice() {
             className="px-4 py-2.5 rounded-2xl bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 flex flex-col items-center gap-0.5 cursor-pointer hover:border-blue-400 active:scale-95 transition-all"
           >
             <span className="arabic-font text-4xl sm:text-5xl font-bold text-slate-900 dark:text-white leading-none">
-              نْ
+              {item.triggerDisplay || "نْ"}
             </span>
-            <span className="text-[10px] font-bold text-slate-500">Quiet Noon</span>
+            <span className="text-[10px] font-bold text-slate-500">
+              {item.setGroup === "tanween" ? "Tanween" : "Quiet Noon"}
+            </span>
           </button>
 
           <span className="text-xl font-black text-slate-400">+</span>
@@ -226,7 +267,7 @@ export default function NoonPractice() {
         <GentleFeedbackBanner kind={feedback.kind} message={feedback.message} />
       )}
 
-      {isSolved && !allDone && index < NOON_PRACTICE_ITEMS.length - 1 && (
+      {isSolved && !allDone && index < items.length - 1 && (
         <div className="flex justify-end">
           <button
             type="button"
@@ -245,20 +286,38 @@ export default function NoonPractice() {
             <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
             <div>
               <div className="text-sm font-black text-emerald-900 dark:text-emerald-100">
-                All 5 Noon Sakinah rules spotted!
+                Set complete! ({solvedCountInSet}/{items.length})
               </div>
               <div className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                You practiced Clear, Merge, Change, and Hide.
+                You practiced Clear, Merge, Change, and Hide in this set.
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-4 py-2 rounded-xl bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
-          >
-            Practice Again
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+            >
+              Repeat Set
+            </button>
+            {activeGroup !== "extra" && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleSelectGroup(activeGroup === "noon" ? "tanween" : "extra")
+                }
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>
+                  {activeGroup === "noon"
+                    ? "Next: Tanween Examples"
+                    : "Next: More Mixed"}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

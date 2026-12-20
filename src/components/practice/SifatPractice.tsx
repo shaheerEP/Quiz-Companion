@@ -90,8 +90,11 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
     );
   };
 
-  // Stage 1: Sort (Sound <-> Sound)
-  const sortItems = data.stage1.sifatSort.items;
+  // Stage 1: Sort (Sound <-> Sound across selectable Sifat sets)
+  const sifatSortSets = data.stage1.sifatSortSets;
+  const [sifatSetIndex, setSifatSetIndex] = useState(0);
+  const activeSifatSort = sifatSortSets[sifatSetIndex] ?? data.stage1.sifatSort;
+  const sortItems = activeSifatSort.items;
   const [selectedSortId, setSelectedSortId] = useState<string | null>(
     sortItems[0]?.presetId ?? null
   );
@@ -112,11 +115,15 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
     message: string;
   } | null>(null);
 
-  // Stage 3: Identify (Ear Check — 2 clips)
+  // Stage 3: Identify (Ear Check — multiple confusable contrast pairs)
+  const earTrainingSets = data.stage3.earTrainingSets;
+  const [earSetIndex, setEarSetIndex] = useState(0);
+  const activeEarSet = earTrainingSets[earSetIndex] ?? data.stage3.earTraining;
   const letterIndex = LETTER_PRESETS.findIndex((p) => p.id === data.id);
-  const swapOrder = letterIndex >= 0 && letterIndex % 2 === 1;
-  const soundA = swapOrder ? data.stage3.earTraining.confusableLetter : data.letter;
-  const soundB = swapOrder ? data.letter : data.stage3.earTraining.confusableLetter;
+  const swapOrder =
+    letterIndex >= 0 && (letterIndex + earSetIndex) % 2 === 1;
+  const soundA = swapOrder ? activeEarSet.confusableLetter : data.letter;
+  const soundB = swapOrder ? data.letter : activeEarSet.confusableLetter;
   const correctChoice: "A" | "B" = swapOrder ? "B" : "A";
   const [earSolved, setEarSolved] = useState(false);
   const [shakeEarChoice, setShakeEarChoice] = useState<"A" | "B" | null>(null);
@@ -137,9 +144,11 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
 
   useEffect(() => {
     preloadLetterAudio(data.letter);
-    preloadLetterAudio(data.stage3.earTraining.confusableLetter);
-    data.stage1.sifatSort.items.forEach((item) => {
-      preloadLetterAudio(item.letter);
+    data.stage3.earTrainingSets.forEach((pair) => {
+      preloadLetterAudio(pair.confusableLetter);
+    });
+    data.stage1.sifatSortSets.forEach((set) => {
+      set.items.forEach((item) => preloadLetterAudio(item.letter));
     });
     return () => {
       stopLetterAudio();
@@ -184,8 +193,8 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
           kind: "success",
           message: `${item.letter} belongs in ${
             bucketId === "A"
-              ? data.stage1.sifatSort.bucketA.label
-              : data.stage1.sifatSort.bucketB.label
+              ? activeSifatSort.bucketA.label
+              : activeSifatSort.bucketB.label
           }.`,
         });
       }
@@ -248,7 +257,7 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
       setShakeEarChoice(choice);
       setStage3Feedback({
         kind: "hint",
-        message: data.stage3.earTraining.hint,
+        message: activeEarSet.hint,
       });
       window.setTimeout(() => setShakeEarChoice(null), 420);
     }
@@ -297,11 +306,13 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
   const handleRestartCurrent = () => {
     stopLetterAudio();
     setStage(1);
+    setSifatSetIndex(0);
     setSortedMap({});
-    setSelectedSortId(sortItems[0]?.presetId ?? null);
+    setSelectedSortId(sifatSortSets[0]?.items[0]?.presetId ?? null);
     setStage1Feedback(null);
     setMatchedIcons([]);
     setStage2Feedback(null);
+    setEarSetIndex(0);
     setEarSolved(false);
     setStage3Feedback(null);
     setPickedRecallIds([]);
@@ -433,11 +444,40 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
       {/* ==================================================================== */}
       {stage === 1 && (
         <section className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col gap-5">
-          <SubStepHeader
-            badge="Stage 1 • Sort"
-            title={data.stage1.sifatSort.prompt}
-            instruction="Tap a letter to hear how it sounds, then place it into a bucket."
-          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <SubStepHeader
+              badge="Stage 1 • Sort"
+              title={activeSifatSort.prompt}
+              instruction="Tap a letter to hear how it sounds, then place it into a bucket."
+            />
+
+            {sifatSortSets.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 mr-1">
+                  Topic:
+                </span>
+                {sifatSortSets.map((set, sIdx) => (
+                  <button
+                    key={set.id}
+                    type="button"
+                    onClick={() => {
+                      setSifatSetIndex(sIdx);
+                      setSortedMap({});
+                      setSelectedSortId(set.items[0]?.presetId ?? null);
+                      setStage1Feedback(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      sifatSetIndex === sIdx
+                        ? "bg-emerald-600 text-white border-transparent shadow-2xs"
+                        : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-emerald-400"
+                    }`}
+                  >
+                    {set.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {!allSorted && (
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 py-2">
@@ -480,8 +520,8 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
             {(["A", "B"] as const).map((bucketKey) => {
               const bucket =
                 bucketKey === "A"
-                  ? data.stage1.sifatSort.bucketA
-                  : data.stage1.sifatSort.bucketB;
+                  ? activeSifatSort.bucketA
+                  : activeSifatSort.bucketB;
               const placed = sortItems.filter(
                 (i) => sortedMap[i.presetId] === bucketKey
               );
@@ -660,11 +700,39 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
       {/* ==================================================================== */}
       {stage === 3 && (
         <section className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col gap-5">
-          <SubStepHeader
-            badge="Stage 3 • Identify"
-            title={data.stage3.earTraining.prompt}
-            instruction={`Listen to both clips carefully, then choose the real ${data.letter}.`}
-          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <SubStepHeader
+              badge="Stage 3 • Identify"
+              title={activeEarSet.prompt}
+              instruction={`Listen to both clips carefully, then choose the real ${data.letter}.`}
+            />
+
+            {earTrainingSets.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 mr-1">
+                  Compare:
+                </span>
+                {earTrainingSets.map((pair, pIdx) => (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    onClick={() => {
+                      setEarSetIndex(pIdx);
+                      setEarSolved(false);
+                      setStage3Feedback(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      earSetIndex === pIdx
+                        ? "bg-emerald-600 text-white border-transparent shadow-2xs"
+                        : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:border-emerald-400"
+                    }`}
+                  >
+                    {pair.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {(
@@ -728,7 +796,20 @@ function SifatPracticeInner({ data, onSelectLetter }: InnerProps) {
           )}
 
           {earSolved && (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {earSetIndex < earTrainingSets.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEarSetIndex((i) => i + 1);
+                    setEarSolved(false);
+                    setStage3Feedback(null);
+                  }}
+                  className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-800 dark:text-white text-xs sm:text-sm font-bold cursor-pointer transition-all"
+                >
+                  Compare Another Sound
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setStage(4)}
