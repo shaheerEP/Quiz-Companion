@@ -20,7 +20,8 @@ import {
   Calendar, 
   CalendarDays, 
   ChevronDown, 
-  Square 
+  Square,
+  Disc3
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import BundleAnimation from "@/components/BundleAnimation";
@@ -29,6 +30,7 @@ import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
 import MysteryGiftModal from "@/components/MysteryGiftModal";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
+import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function StudentDashboard() {
   const { user, refreshAuth } = useAuth();
@@ -63,6 +65,7 @@ export default function StudentDashboard() {
   const [loadingMoreWeekly, setLoadingMoreWeekly] = useState(false);
   const [mannersLogs, setMannersLogs] = useState<any[]>([]);
   const [showMannersHistory, setShowMannersHistory] = useState(false);
+  const [showSpinnerModal, setShowSpinnerModal] = useState(false);
   const lastResultIdRef = useRef<string | null>(null);
   const shownManualLogsRef = useRef<Set<string>>(new Set());
   const initialLogsFetchedRef = useRef(false);
@@ -751,6 +754,33 @@ export default function StudentDashboard() {
               )}
             </div>
 
+            {/* Spinner Wheel Quick Launcher Card */}
+            {settings && settings.spinnerEnabledForStudents !== false && (
+              <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-4 sm:p-5 rounded-3xl shadow-sm flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
+                    <Disc3 className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-black text-slate-800 dark:text-white truncate">
+                      Spinner Wheel
+                    </h3>
+                    <p className="text-[11px] font-semibold text-slate-400 truncate">
+                      Customize options &amp; spin (max {settings.spinnerMaxDuration ?? 10}s)
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSpinnerModal(true)}
+                  className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 shrink-0 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Open Wheel</span>
+                </button>
+              </div>
+            )}
+
             {/* Daily Manners (if enabled) */}
             {user.student?.mannersEnabled && (
               <div 
@@ -962,6 +992,16 @@ export default function StudentDashboard() {
 
       {showMannersHistory && user && user.id && (
         <MannersHistoryModal studentId={user.id} onClose={() => setShowMannersHistory(false)} />
+      )}
+
+      {settings && settings.spinnerEnabledForStudents !== false && (
+        <SpinnerWheelModal
+          isOpen={showSpinnerModal}
+          onClose={() => setShowSpinnerModal(false)}
+          storageKey={`spinner_wheel_student_${user.id}_v1`}
+          settings={settings}
+          mode="student"
+        />
       )}
     </div>
   );

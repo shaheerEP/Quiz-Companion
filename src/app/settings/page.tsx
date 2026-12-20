@@ -26,6 +26,10 @@ import {
   Zap,
   NotebookPen,
   Layers,
+  Disc3,
+  Timer,
+  CopyPlus,
+  ListChecks,
 } from "lucide-react";
 
 // --- Image Compression Utility ---
@@ -237,7 +241,7 @@ function AppleGroupedRow({
   );
 }
 
-type SettingsPane = "students" | "rating" | "rewards" | "builder" | "general";
+type SettingsPane = "students" | "rating" | "rewards" | "builder" | "spinner" | "general";
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<any>(null);
@@ -426,6 +430,12 @@ export default function SettingsPage() {
       icon: <Boxes className="w-4 h-4" />,
       color: "bg-[#30D158]",
       count: settings.builderItems?.length || 0,
+    },
+    {
+      id: "spinner" as SettingsPane,
+      label: "Spinner Wheel",
+      icon: <Disc3 className="w-4 h-4" />,
+      color: "bg-[#FF2D55]",
     },
     {
       id: "general" as SettingsPane,
@@ -1441,7 +1451,211 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* ===================== PANE 5: GENERAL & TIMERS ===================== */}
+          {/* ===================== PANE 5: SPINNER WHEEL ===================== */}
+          {activePane === "spinner" && (
+            <div className="flex flex-col gap-6 animate-in fade-in duration-200">
+              <div>
+                <h2 className="text-2xl font-bold text-white tracking-tight">
+                  Spinner Wheel Limits & Controls
+                </h2>
+                <p className="text-sm text-[#8e8e93]">
+                  Configure student access, spin duration caps, maximum entries, and slice repetition multipliers.
+                </p>
+              </div>
+
+              <AppleGroupedSection
+                title="Student Portal Access"
+                description="Controls whether the independent Spinner Wheel is displayed on the /student dashboard."
+              >
+                <AppleGroupedRow
+                  icon={<Disc3 className="w-4 h-4" />}
+                  iconBg="bg-[#FF2D55]"
+                  title="Enable Spinner Wheel for Students"
+                  subtitle="Allow students to open and spin their own wheel on /student"
+                >
+                  <CupertinoSwitch
+                    checked={settings.spinnerEnabledForStudents !== false}
+                    onChange={(val) =>
+                      setSettings({ ...settings, spinnerEnabledForStudents: val })
+                    }
+                    ariaLabel="Enable Spinner Wheel for Students"
+                  />
+                </AppleGroupedRow>
+              </AppleGroupedSection>
+
+              <AppleGroupedSection
+                title="Spin Time Limits"
+                description="Cap the maximum spin time in seconds. If editing is disabled, the wheel always spins for the default duration."
+              >
+                <AppleGroupedRow
+                  icon={<Clock className="w-4 h-4" />}
+                  iconBg="bg-indigo-500"
+                  title="Maximum Spin Duration"
+                  subtitle="Upper limit for spin time (1–60 seconds)"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={settings.spinnerMaxDuration ?? 10}
+                      onChange={(e) => {
+                        const nextMax = Math.max(1, Math.min(60, Number(e.target.value) || 1));
+                        const currentDefault = settings.spinnerDefaultDuration ?? 5;
+                        setSettings({
+                          ...settings,
+                          spinnerMaxDuration: nextMax,
+                          spinnerDefaultDuration: Math.min(currentDefault, nextMax),
+                        });
+                      }}
+                      className="w-20 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-indigo-300 font-bold text-right outline-none focus:border-indigo-400"
+                    />
+                    <span className="text-xs text-neutral-400">sec</span>
+                  </div>
+                </AppleGroupedRow>
+
+                <AppleGroupedRow
+                  icon={<Timer className="w-4 h-4" />}
+                  iconBg="bg-sky-500"
+                  title="Default Spin Duration"
+                  subtitle={`Initial duration (1–${settings.spinnerMaxDuration ?? 10}s)`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={settings.spinnerMaxDuration ?? 10}
+                      value={settings.spinnerDefaultDuration ?? 5}
+                      onChange={(e) => {
+                        const maxD = settings.spinnerMaxDuration ?? 10;
+                        const nextDefault = Math.max(1, Math.min(maxD, Number(e.target.value) || 1));
+                        setSettings({
+                          ...settings,
+                          spinnerDefaultDuration: nextDefault,
+                        });
+                      }}
+                      className="w-20 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-sky-300 font-bold text-right outline-none focus:border-sky-400"
+                    />
+                    <span className="text-xs text-neutral-400">sec</span>
+                  </div>
+                </AppleGroupedRow>
+
+                <AppleGroupedRow
+                  icon={<Sliders className="w-4 h-4" />}
+                  iconBg="bg-emerald-600"
+                  title="Allow Adjusting Spin Duration"
+                  subtitle="Let users adjust spin time up to the maximum limit on the wheel"
+                >
+                  <CupertinoSwitch
+                    checked={settings.spinnerAllowDurationEdit !== false}
+                    onChange={(val) =>
+                      setSettings({ ...settings, spinnerAllowDurationEdit: val })
+                    }
+                    ariaLabel="Allow Adjusting Spin Duration"
+                  />
+                </AppleGroupedRow>
+              </AppleGroupedSection>
+
+              <AppleGroupedSection
+                title="Options & Multiple Slices per Option"
+                description={`Control maximum options and how many interleaved slices each option gets. Example with current defaults: 3 options × ${
+                  settings.spinnerDefaultRepeatCount ?? 1
+                } = ${3 * (settings.spinnerDefaultRepeatCount ?? 1)} slices.`}
+              >
+                <AppleGroupedRow
+                  icon={<ListChecks className="w-4 h-4" />}
+                  iconBg="bg-amber-500"
+                  title="Maximum Options (Entries)"
+                  subtitle="Cap how many unique items can be added (2–50)"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={2}
+                      max={50}
+                      value={settings.spinnerMaxEntries ?? 20}
+                      onChange={(e) => {
+                        const nextMax = Math.max(2, Math.min(50, Number(e.target.value) || 2));
+                        setSettings({ ...settings, spinnerMaxEntries: nextMax });
+                      }}
+                      className="w-20 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-bold text-right outline-none focus:border-amber-400"
+                    />
+                    <span className="text-xs text-neutral-400">items</span>
+                  </div>
+                </AppleGroupedRow>
+
+                <AppleGroupedRow
+                  icon={<CopyPlus className="w-4 h-4" />}
+                  iconBg="bg-purple-500"
+                  title="Maximum Slices per Option"
+                  subtitle="Highest repeat multiplier selectable (1x–10x)"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={settings.spinnerMaxRepeatCount ?? 5}
+                      onChange={(e) => {
+                        const nextMax = Math.max(1, Math.min(10, Number(e.target.value) || 1));
+                        const currentDef = settings.spinnerDefaultRepeatCount ?? 1;
+                        setSettings({
+                          ...settings,
+                          spinnerMaxRepeatCount: nextMax,
+                          spinnerDefaultRepeatCount: Math.min(currentDef, nextMax),
+                        });
+                      }}
+                      className="w-20 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-purple-300 font-bold text-right outline-none focus:border-purple-400"
+                    />
+                    <span className="text-xs text-neutral-400">x</span>
+                  </div>
+                </AppleGroupedRow>
+
+                <AppleGroupedRow
+                  icon={<Layers className="w-4 h-4" />}
+                  iconBg="bg-fuchsia-500"
+                  title="Default Slices per Option"
+                  subtitle={`Sets how many slices each option creates (1x–${settings.spinnerMaxRepeatCount ?? 5}x)`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={settings.spinnerMaxRepeatCount ?? 5}
+                      value={settings.spinnerDefaultRepeatCount ?? 1}
+                      onChange={(e) => {
+                        const maxR = settings.spinnerMaxRepeatCount ?? 5;
+                        const nextDef = Math.max(1, Math.min(maxR, Number(e.target.value) || 1));
+                        setSettings({
+                          ...settings,
+                          spinnerDefaultRepeatCount: nextDef,
+                        });
+                      }}
+                      className="w-20 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-fuchsia-300 font-bold text-right outline-none focus:border-fuchsia-400"
+                    />
+                    <span className="text-xs text-neutral-400">x</span>
+                  </div>
+                </AppleGroupedRow>
+
+                <AppleGroupedRow
+                  icon={<Sliders className="w-4 h-4" />}
+                  iconBg="bg-teal-600"
+                  title="Allow Adjusting Slices per Option"
+                  subtitle="Let users switch multiplier (e.g. 1x, 2x, 3x) up to the maximum limit"
+                >
+                  <CupertinoSwitch
+                    checked={settings.spinnerAllowRepeatEdit !== false}
+                    onChange={(val) =>
+                      setSettings({ ...settings, spinnerAllowRepeatEdit: val })
+                    }
+                    ariaLabel="Allow Adjusting Slices per Option"
+                  />
+                </AppleGroupedRow>
+              </AppleGroupedSection>
+            </div>
+          )}
+
+          {/* ===================== PANE 6: GENERAL & TIMERS ===================== */}
           {activePane === "general" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-200">
               <div>

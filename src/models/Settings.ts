@@ -32,6 +32,14 @@ export interface ISettingsValue {
   landUpgradeAmount?: number;
   prefabs?: any[];
   mannersList?: { task: string; maxStars: number; id: string }[];
+  spinnerEnabledForStudents?: boolean;
+  spinnerMaxDuration?: number;
+  spinnerDefaultDuration?: number;
+  spinnerAllowDurationEdit?: boolean;
+  spinnerMaxEntries?: number;
+  spinnerDefaultRepeatCount?: number;
+  spinnerMaxRepeatCount?: number;
+  spinnerAllowRepeatEdit?: boolean;
 }
 
 export interface ISettings extends Document {

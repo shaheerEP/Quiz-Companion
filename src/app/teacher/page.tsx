@@ -9,12 +9,13 @@ import MysteryGiftModal from "@/components/MysteryGiftModal";
 import BundleAnimation from "@/components/BundleAnimation";
 import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
-import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Star, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers } from "lucide-react";
+import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Star, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3 } from "lucide-react";
 import Link from "next/link";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
 import StudentEPosterModal from "@/components/StudentEPosterModal";
 import TeacherTasksModal from "@/components/TeacherTasksModal";
 import StudentNotesModal from "@/components/StudentNotesModal";
+import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function TeacherDashboard() {
   const [settings, setSettings] = useState<any>(null);
@@ -24,6 +25,7 @@ export default function TeacherDashboard() {
   const [showPosterModal, setShowPosterModal] = useState(false);
   const [showTasksModal, setShowTasksModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
+  const [showSpinnerModal, setShowSpinnerModal] = useState(false);
   const [showStudentSelectModal, setShowStudentSelectModal] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
 
@@ -858,14 +860,25 @@ export default function TeacherDashboard() {
         <div className={`w-full lg:col-span-8 xl:col-span-9 flex flex-col gap-6 ${activeStudent ? 'order-1' : 'order-2'} lg:order-2`}>
           <section className="w-full flex flex-col items-center justify-center bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl shadow-sm p-5 sm:p-7 relative overflow-hidden min-h-[380px]">
             {!activeStudent ? (
-              <div className="text-center text-slate-400 flex flex-col items-center max-w-sm z-10 py-12">
+              <div className="text-center text-slate-400 flex items-center justify-center gap-4 max-w-sm z-10 py-12">
                 <button
                   onClick={() => setShowStudentSelectModal(true)}
                   title="Select Challenger"
                   aria-label="Select Challenger"
-                  className="w-20 h-20 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-3xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-sm text-indigo-600 cursor-pointer"
+                  className="w-20 h-20 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-3xl flex flex-col items-center justify-center gap-1 transition-all transform hover:scale-105 active:scale-95 shadow-sm text-indigo-600 cursor-pointer"
                 >
-                  <Users className="w-9 h-9" />
+                  <Users className="w-8 h-8" />
+                  <span className="text-[10px] font-black uppercase tracking-wider">Student</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSpinnerModal(true)}
+                  title="Open Spinner Wheel"
+                  aria-label="Open Spinner Wheel"
+                  className="w-20 h-20 bg-gradient-to-br from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 rounded-3xl flex flex-col items-center justify-center gap-1 transition-all transform hover:scale-105 active:scale-95 shadow-md shadow-rose-500/20 text-white cursor-pointer"
+                >
+                  <Disc3 className="w-8 h-8" />
+                  <span className="text-[10px] font-black uppercase tracking-wider">Wheel</span>
                 </button>
               </div>
             ) : (
@@ -937,30 +950,43 @@ export default function TeacherDashboard() {
 
                 {/* Timer Controls & Display */}
                 <div className="flex flex-col items-center w-full gap-4">
-                  <div className="flex bg-slate-100 rounded-2xl p-1 border border-slate-200/80">
+                  <div className="flex items-center gap-2">
+                    <div className="flex bg-slate-100 dark:bg-gray-800 rounded-2xl p-1 border border-slate-200/80 dark:border-gray-700">
+                      <button
+                        onClick={() => setTimerTab('quiz')}
+                        title="Stopwatch"
+                        aria-label="Stopwatch"
+                        className={`p-2.5 rounded-xl transition-all ${
+                          timerTab === 'quiz'
+                            ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
+                        }`}
+                      >
+                        <Activity className="w-5 h-5" />
+                      </button>
+                      <button
+                        onClick={() => setTimerTab('countdown')}
+                        title="Countdown"
+                        aria-label="Countdown"
+                        className={`p-2.5 rounded-xl transition-all ${
+                          timerTab === 'countdown'
+                            ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
+                        }`}
+                      >
+                        <Timer className="w-5 h-5" />
+                      </button>
+                    </div>
+
                     <button
-                      onClick={() => setTimerTab('quiz')}
-                      title="Stopwatch"
-                      aria-label="Stopwatch"
-                      className={`p-2.5 rounded-xl transition-all ${
-                        timerTab === 'quiz'
-                          ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                          : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
-                      }`}
+                      type="button"
+                      onClick={() => setShowSpinnerModal(true)}
+                      title="Spinner Wheel"
+                      aria-label="Open Spinner Wheel"
+                      className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 text-white font-black text-xs shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                     >
-                      <Activity className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={() => setTimerTab('countdown')}
-                      title="Countdown"
-                      aria-label="Countdown"
-                      className={`p-2.5 rounded-xl transition-all ${
-                        timerTab === 'countdown'
-                          ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                          : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
-                      }`}
-                    >
-                      <Timer className="w-5 h-5" />
+                      <Disc3 className="w-4 h-4" />
+                      <span>Wheel</span>
                     </button>
                   </div>
 
@@ -1034,6 +1060,15 @@ export default function TeacherDashboard() {
             className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 flex items-center justify-center transition-all active:scale-95"
           >
             <Trophy className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSpinnerModal(true)}
+            title="Spinner Wheel"
+            aria-label="Spinner Wheel"
+            className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-500 text-white flex items-center justify-center shadow-sm transition-all active:scale-95"
+          >
+            <Disc3 className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -1110,6 +1145,15 @@ export default function TeacherDashboard() {
           onSelectStudent={(studentId) => selectStudent(studentId, students)}
         />
       )}
+
+      <SpinnerWheelModal
+        isOpen={showSpinnerModal}
+        onClose={() => setShowSpinnerModal(false)}
+        storageKey="spinner_wheel_teacher_v1"
+        settings={settings}
+        mode="teacher"
+        studentNames={students.map((s) => s.name).filter(Boolean)}
+      />
 
       {showStudentSelectModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">

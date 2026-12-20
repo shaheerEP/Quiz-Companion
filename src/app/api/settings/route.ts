@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Settings } from "@/models/Settings";
-import { getTeacherId } from "@/lib/auth-helpers";
+import { getSession, getTeacherId } from "@/lib/auth-helpers";
+import { DEFAULT_SPINNER_SETTINGS, clampInt } from "@/lib/spinner";
 
 const DEFAULT_SETTINGS = {
   "prefabs": [
@@ -689,7 +690,8 @@ const DEFAULT_SETTINGS = {
       "stars": 1,
       "points": 25
     }
-  ]
+  ],
+  ...DEFAULT_SPINNER_SETTINGS
 };
 
 export async function GET() {
@@ -752,12 +754,44 @@ export async function GET() {
         newValue.ratingTiers = DEFAULT_SETTINGS.ratingTiers;
         updated = true;
       }
+      if (newValue.spinnerEnabledForStudents === undefined) {
+        newValue.spinnerEnabledForStudents = DEFAULT_SPINNER_SETTINGS.spinnerEnabledForStudents;
+        updated = true;
+      }
+      if (newValue.spinnerMaxDuration === undefined) {
+        newValue.spinnerMaxDuration = DEFAULT_SPINNER_SETTINGS.spinnerMaxDuration;
+        updated = true;
+      }
+      if (newValue.spinnerDefaultDuration === undefined) {
+        newValue.spinnerDefaultDuration = DEFAULT_SPINNER_SETTINGS.spinnerDefaultDuration;
+        updated = true;
+      }
+      if (newValue.spinnerAllowDurationEdit === undefined) {
+        newValue.spinnerAllowDurationEdit = DEFAULT_SPINNER_SETTINGS.spinnerAllowDurationEdit;
+        updated = true;
+      }
+      if (newValue.spinnerMaxEntries === undefined) {
+        newValue.spinnerMaxEntries = DEFAULT_SPINNER_SETTINGS.spinnerMaxEntries;
+        updated = true;
+      }
+      if (newValue.spinnerDefaultRepeatCount === undefined) {
+        newValue.spinnerDefaultRepeatCount = DEFAULT_SPINNER_SETTINGS.spinnerDefaultRepeatCount;
+        updated = true;
+      }
+      if (newValue.spinnerMaxRepeatCount === undefined) {
+        newValue.spinnerMaxRepeatCount = DEFAULT_SPINNER_SETTINGS.spinnerMaxRepeatCount;
+        updated = true;
+      }
+      if (newValue.spinnerAllowRepeatEdit === undefined) {
+        newValue.spinnerAllowRepeatEdit = DEFAULT_SPINNER_SETTINGS.spinnerAllowRepeatEdit;
+        updated = true;
+      }
       if (updated) {
         config = await Settings.findOneAndUpdate({ key: "config", teacherId }, { value: newValue }, { new: true }).lean();
       }
     }
     const response = NextResponse.json(config?.value || DEFAULT_SETTINGS);
-    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=120");
+    response.headers.set("Cache-Control", "private, no-cache");
     return response;
   } catch (error: any) {
     console.error("Settings GET Error:", error);
@@ -767,10 +801,53 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
+    const session = await getSession();
     const teacherId = await getTeacherId();
-    if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!teacherId || !session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (session.role !== "teacher" && session.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-    const value = await req.json();
+    const rawValue = await req.json();
+    const maxDuration = clampInt(
+      rawValue?.spinnerMaxDuration,
+      1,
+      60,
+      DEFAULT_SPINNER_SETTINGS.spinnerMaxDuration
+    );
+    const maxRepeatCount = clampInt(
+      rawValue?.spinnerMaxRepeatCount,
+      1,
+      10,
+      DEFAULT_SPINNER_SETTINGS.spinnerMaxRepeatCount
+    );
+    const value = {
+      ...rawValue,
+      spinnerEnabledForStudents: rawValue?.spinnerEnabledForStudents !== false,
+      spinnerMaxDuration: maxDuration,
+      spinnerDefaultDuration: clampInt(
+        rawValue?.spinnerDefaultDuration,
+        1,
+        maxDuration,
+        Math.min(DEFAULT_SPINNER_SETTINGS.spinnerDefaultDuration, maxDuration)
+      ),
+      spinnerAllowDurationEdit: rawValue?.spinnerAllowDurationEdit !== false,
+      spinnerMaxEntries: clampInt(
+        rawValue?.spinnerMaxEntries,
+        2,
+        50,
+        DEFAULT_SPINNER_SETTINGS.spinnerMaxEntries
+      ),
+      spinnerMaxRepeatCount: maxRepeatCount,
+      spinnerDefaultRepeatCount: clampInt(
+        rawValue?.spinnerDefaultRepeatCount,
+        1,
+        maxRepeatCount,
+        Math.min(DEFAULT_SPINNER_SETTINGS.spinnerDefaultRepeatCount, maxRepeatCount)
+      ),
+      spinnerAllowRepeatEdit: rawValue?.spinnerAllowRepeatEdit !== false,
+    };
+
     await connectToDatabase();
     const config = await Settings.findOneAndUpdate(
       { key: "config", teacherId },
