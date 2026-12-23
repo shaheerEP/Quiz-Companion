@@ -9,7 +9,7 @@ import MysteryGiftModal from "@/components/MysteryGiftModal";
 import BundleAnimation from "@/components/BundleAnimation";
 import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
-import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Star, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3 } from "lucide-react";
+import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Star, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
 import Link from "next/link";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
 import StudentEPosterModal from "@/components/StudentEPosterModal";
@@ -54,6 +54,7 @@ export default function TeacherDashboard() {
   const [activeHistoryTab, setActiveHistoryTab] = useState<"daily" | "weekly">("daily");
   const [loadingMoreDaily, setLoadingMoreDaily] = useState(false);
   const [loadingMoreWeekly, setLoadingMoreWeekly] = useState(false);
+  const [undoingLogId, setUndoingLogId] = useState<string | null>(null);
   const dailyLimitRef = useRef(5);
   const weeklyLimitRef = useRef(4);
   const [resetTimerKey, setResetTimerKey] = useState(0);
@@ -78,7 +79,8 @@ export default function TeacherDashboard() {
   ) => {
     try {
       const historyRes = await fetch(
-        `/api/history?studentId=${studentId}&dailyLimit=${dLimit}&weeklyLimit=${wLimit}`
+        `/api/history?studentId=${studentId}&dailyLimit=${dLimit}&weeklyLimit=${wLimit}`,
+        { cache: "no-store" }
       );
       if (!historyRes.ok) return;
       const histData = await historyRes.json();
@@ -309,6 +311,67 @@ export default function TeacherDashboard() {
       .then(setQuestionLogs);
 
     fetchStudentHistory(activeStudent._id);
+  };
+
+  const handleUndoHistoryItem = async (item: any) => {
+    if (!activeStudent || !item?._id || undoingLogId) return;
+    const signedLabel = `${item.type === "deduction" ? "-" : "+"}${item.points} pts`;
+    if (!confirm(`Undo ${item.title} (${signedLabel})?`)) return;
+
+    setUndoingLogId(item._id);
+    try {
+      const res = await fetch(`/api/history?logId=${encodeURIComponent(item._id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Failed to undo points entry.");
+        return;
+      }
+
+      if (data.student) {
+        const updatedPatch = {
+          pointsBalance: data.student.pointsBalance,
+          lifetimePoints: data.student.lifetimePoints,
+          dailyPoints: data.student.dailyPoints,
+          weeklyPoints: data.student.weeklyPoints,
+        };
+        setActiveStudent((prev: any) =>
+          prev && String(prev._id) === String(data.student._id)
+            ? { ...prev, ...updatedPatch }
+            : prev
+        );
+        setStudents((prev: any[]) =>
+          prev.map((s) =>
+            String(s._id) === String(data.student._id) ? { ...s, ...updatedPatch } : s
+          )
+        );
+      }
+
+      if (data.session && activeSession && String(activeSession._id) === String(data.session._id)) {
+        setActiveSession((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                totalQuestions: data.session.totalQuestions,
+                finalScore: data.session.finalScore,
+                averageSpeed: data.session.averageSpeed,
+              }
+            : prev
+        );
+        fetch(`/api/sessions/${activeSession._id}/questions`)
+          .then((r) => r.json())
+          .then(setQuestionLogs)
+          .catch(console.error);
+      }
+
+      await fetchStudentHistory(activeStudent._id);
+    } catch (err) {
+      console.error("Failed to undo history entry:", err);
+      alert("Failed to undo history entry.");
+    } finally {
+      setUndoingLogId(null);
+    }
   };
 
   const handleTimerRunningState = async (run: boolean, teacherStopTime?: number, teacherStartTime?: number) => {
@@ -543,20 +606,32 @@ export default function TeacherDashboard() {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {dayGroup.items?.map((item: any) => (
-                    <div key={item._id} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-2xl border border-slate-100 hover:border-slate-200 transition-colors">
-                      <div className="flex items-center gap-2.5">
+                    <div key={item._id} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-2xl border border-slate-100 hover:border-slate-200 transition-colors gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {item.type === 'quiz' && <div className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center bg-emerald-100 text-emerald-700"><Trophy className="w-3.5 h-3.5" /></div>}
                         {item.type === 'bonus' && <div className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center bg-indigo-100 text-indigo-700"><PlusCircle className="w-3.5 h-3.5" /></div>}
                         {item.type === 'deduction' && <div className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center bg-rose-100 text-rose-700"><MinusCircle className="w-3.5 h-3.5" /></div>}
-                        <div>
-                          <p className="font-bold text-slate-800 text-xs sm:text-sm">{item.title}</p>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-800 text-xs sm:text-sm truncate">{item.title}</p>
                           {item.details && <p className="text-[11px] text-slate-500">{item.details}</p>}
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className={`font-black text-sm sm:text-base ${item.type === 'deduction' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <p className={`font-black text-sm sm:text-base tabular-nums ${item.type === 'deduction' ? 'text-rose-600' : 'text-emerald-600'}`}>
                           {item.type === 'deduction' ? '-' : '+'}{item.points}
                         </p>
+                        {(item.type === 'bonus' || item.type === 'deduction' || (item.type === 'quiz' && item.points > 0)) && (
+                          <button
+                            type="button"
+                            onClick={() => handleUndoHistoryItem(item)}
+                            disabled={undoingLogId === item._id}
+                            title={`Undo ${item.title}`}
+                            aria-label={`Undo ${item.title} (${item.type === 'deduction' ? '-' : '+'}${item.points} pts)`}
+                            className="w-7 h-7 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 flex items-center justify-center transition-all active:scale-95 disabled:opacity-50"
+                          >
+                            <Undo2 className={`w-3.5 h-3.5 ${undoingLogId === item._id ? 'animate-spin' : ''}`} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

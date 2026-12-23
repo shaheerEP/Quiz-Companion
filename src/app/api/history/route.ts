@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import connectToDatabase from "@/lib/db";
 import { Session } from "@/models/Session";
 import { QuestionLog } from "@/models/QuestionLog";
-import { getSession } from "@/lib/auth-helpers";
+import { Student } from "@/models/Student";
+import { getSession, getTeacherId } from "@/lib/auth-helpers";
+import { updateStudentPoints } from "@/lib/points";
 
 function getMonday(date: Date): Date {
   const d = new Date(date);
@@ -289,5 +292,112 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("Failed to fetch history:", error);
     return NextResponse.json({ error: "Failed to fetch history" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const teacherId = await getTeacherId();
+    if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { searchParams } = new URL(req.url);
+    let logId = searchParams.get("logId");
+    if (!logId) {
+      try {
+        const body = await req.json();
+        logId = body?.logId;
+      } catch {
+        // ignore missing/invalid body when query param was omitted
+      }
+    }
+
+    if (!logId || !mongoose.Types.ObjectId.isValid(logId)) {
+      return NextResponse.json({ error: "Valid logId is required" }, { status: 400 });
+    }
+
+    await connectToDatabase();
+
+    const existingLog = await QuestionLog.findById(logId)
+      .select("_id sessionId logType points date createdAt")
+      .lean();
+    if (!existingLog) {
+      return NextResponse.json({ error: "History entry not found" }, { status: 404 });
+    }
+
+    const session = await Session.findOne({ _id: existingLog.sessionId, teacherId });
+    if (!session) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    const student = await Student.findOne({ _id: session.studentId, teacherId }).select("-worldBlocks");
+    if (!student) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    }
+
+    const deletedLog = await QuestionLog.findOneAndDelete({
+      _id: existingLog._id,
+      sessionId: session._id,
+    });
+    if (!deletedLog) {
+      return NextResponse.json({ error: "History entry already removed" }, { status: 404 });
+    }
+
+    // Recompute session score and question metrics from remaining logs
+    const remainingLogs = await QuestionLog.find({ sessionId: session._id })
+      .select("logType points responseTime")
+      .lean();
+
+    const netScore = remainingLogs.reduce(
+      (sum: number, entry: any) =>
+        sum + (entry.logType === "deduction" ? -entry.points : entry.points),
+      0
+    );
+    const remainingQuestions = remainingLogs.filter(
+      (entry: any) => entry.logType !== "bonus" && entry.logType !== "deduction"
+    );
+
+    session.finalScore = Math.max(0, netScore);
+    session.totalQuestions = remainingQuestions.length;
+    session.averageSpeed =
+      remainingQuestions.length > 0
+        ? remainingQuestions.reduce((sum: number, q: any) => sum + (q.responseTime || 0), 0) /
+          remainingQuestions.length
+        : 0;
+    await session.save();
+
+    const originalDelta =
+      deletedLog.logType === "deduction" ? -deletedLog.points : deletedLog.points;
+    const reverseDelta = -originalDelta;
+    const logDate = deletedLog.date || (deletedLog as any).createdAt;
+
+    updateStudentPoints(student, reverseDelta, logDate ? new Date(logDate) : undefined);
+    await student.save();
+
+    return NextResponse.json(
+      {
+        success: true,
+        deletedLogId: String(deletedLog._id),
+        student: {
+          _id: String(student._id),
+          pointsBalance: student.pointsBalance,
+          lifetimePoints: student.lifetimePoints,
+          dailyPoints: student.dailyPoints || 0,
+          weeklyPoints: student.weeklyPoints || 0,
+        },
+        session: {
+          _id: String(session._id),
+          totalQuestions: session.totalQuestions,
+          finalScore: session.finalScore,
+          averageSpeed: session.averageSpeed,
+        },
+      },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    console.error("Failed to undo history entry:", error);
+    return NextResponse.json(
+      { error: "Failed to undo history entry", details: error.message },
+      { status: 500 }
+    );
   }
 }
