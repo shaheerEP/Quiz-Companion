@@ -8,6 +8,7 @@ export interface IQuestionLog extends Document {
   responseTime?: number;
   starsAwarded?: number;
   points: number;
+  description?: string;
   isCorrect?: boolean;
   date?: Date;
 }
@@ -21,6 +22,7 @@ const QuestionLogSchema = new Schema<IQuestionLog>(
     responseTime: { type: Number, default: 0 }, // in seconds
     starsAwarded: { type: Number, default: 0 },
     points: { type: Number, required: true },
+    description: { type: String },
     isCorrect: { type: Boolean, default: true },
     date: { type: Date },
   },

@@ -85,6 +85,7 @@ export async function POST(req: Request) {
       teacherId: student.teacherId,
       logType: "bonus",
       points: pointsAwarded,
+      description: task.title,
       isCorrect: true,
       date: new Date(),
     });

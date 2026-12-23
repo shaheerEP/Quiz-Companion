@@ -71,7 +71,7 @@ export async function GET(req: Request) {
     const allLogs = await QuestionLog.find({
       sessionId: { $in: allSessionIds }
     })
-      .select("sessionId logType date createdAt points questionNumber isCorrect responseTime")
+      .select("sessionId logType date createdAt points questionNumber isCorrect responseTime description")
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
@@ -79,13 +79,17 @@ export async function GET(req: Request) {
     for (const log of allLogs) {
       const logDate = log.date || (log as any).createdAt || new Date();
       if (log.logType === "bonus") {
+        const taskName =
+          typeof log.description === "string" && log.description.trim()
+            ? log.description.trim()
+            : "";
         historyItems.push({
           _id: log._id.toString(),
           type: "bonus",
           date: logDate,
           points: log.points,
-          title: "Manual Bonus",
-          details: ""
+          title: taskName || "Manual Bonus",
+          details: taskName ? "Task Completed" : ""
         });
       } else if (log.logType === "deduction") {
         historyItems.push({
