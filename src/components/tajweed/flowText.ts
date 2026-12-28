@@ -76,9 +76,9 @@ export const labels = {
   qalqalah: words("Listen for one quick release after the stop. Keep it free of an extra vowel.",
     "اسمع القلقلة عند انفراج المخرج، دون إضافة حركة.", "തടസ്സം നീങ്ങുമ്പോഴുള്ള ഖൽഖല കേൾക്കൂ. ഹറകത്ത് ചേർക്കരുത്."),
   hiss: words("Breathy sound", "صوت النَّفَس", "ശ്വാസത്തിന്റെ ശബ്ദം"),
-  note: words("Blue dots show air. Gold waves show what you hear. Drag the marker to compare relative lengths at one pace. The recording plays separately.",
-    "النقاط الزرقاء للهواء والموجات الذهبية للصوت. حرّك المؤشر لمقارنة الأزمنة النسبية عند سرعة واحدة. التسجيل منفصل.",
-    "നീല പുള്ളികൾ വായു, സ്വർണ തരംഗങ്ങൾ ശബ്ദം. ഒരേ വേഗത്തിലെ ആപേക്ഷിക ദൈർഘ്യം താരതമ്യം ചെയ്യാൻ സൂചിക നീക്കൂ. റെക്കോർഡിങ് വേറെയാണ്."),
+  note: words("Blue dots show air. Gold waves show what you hear. Drag the marker to compare relative lengths at one pace. Choose a speed to slow the sound and movement together.",
+    "النقاط الزرقاء للهواء والموجات الذهبية للصوت. حرّك المؤشر لمقارنة الأزمنة النسبية عند سرعة واحدة. يتغيّر الصوت والحركة معًا حسب السرعة المختارة.",
+    "നീല പുള്ളികൾ വായു, സ്വർണ തരംഗങ്ങൾ ശബ്ദം. ഒരേ വേഗത്തിലെ ആപേക്ഷിക ദൈർഘ്യം താരതമ്യം ചെയ്യാൻ സൂചിക നീക്കൂ. ശബ്ദവും ചലനവും ഒരുമിച്ച് വേഗം മാറും."),
   audioError: words("Audio unavailable. Drag the time marker to explore.", "تعذّر تشغيل الصوت. حرّك مؤشّر الوقت.", "ഓഡിയോ ലഭ്യമല്ല. സമയസൂചിക നീക്കൂ."),
   webglError: words("3D needs WebGL. You can still follow the recording below.", "العرض الثلاثي يحتاج إلى WebGL. تابع التسجيل أدناه.", "3D ദൃശ്യത്തിന് WebGL വേണം. താഴെ ശബ്ദം കേൾക്കാം."),
 };

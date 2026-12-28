@@ -10,7 +10,8 @@ import {
 } from "react";
 import * as THREE from "three";
 import { ChevronUp, ChevronDown, Compass, Check } from "lucide-react";
-import { useTheme } from "@/context/ThemeContext";
+import type { LessonFrame } from "./PlaybackControls";
+import { defaultOpacity, type MouthOpacity, makeTongueSurface, setOpacity } from "./mouthSurface";
 import { flowFrame, sukoonProfile, type Profile } from "./sukoon";
 import {
   BIO_HARD_PALATE_RATIO,
@@ -80,6 +81,7 @@ export const MAKHRAJ_3D_SPOTS: Makhraj3DSpotDef[] = [
 ];
 
 export interface VocalTractViewerHandle {
+  showFrame: (sample: LessonFrame) => void;
   triggerSimulation: (playAudio?: boolean) => void;
   resetToMakhraj: () => void;
   resetCamera: (smooth?: boolean) => void;
@@ -101,6 +103,8 @@ export interface VocalTractViewerProps {
   showUpperTeeth?: boolean;
   showLowerTeeth?: boolean;
   upperTeethOpacity?: number;
+  mouthOpacity?: MouthOpacity;
+  cutaway?: boolean;
   dhaadMode?: "right" | "left" | "both";
   gearsOverride?: Record<string, number> | null;
   paused?: boolean;
@@ -140,6 +144,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       showUpperTeeth = true,
       showLowerTeeth = true,
       upperTeethOpacity = 56,
+      mouthOpacity = defaultOpacity,
+      cutaway = false,
       dhaadMode = "right",
       gearsOverride = null,
       paused = false,
@@ -157,7 +163,14 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     },
     ref
   ) {
-    const { resolvedTheme } = useTheme();
+    const lessonRef = useRef<LessonFrame | null>(null);
+    const opacityRef = useRef(mouthOpacity);
+    const cutawayRef = useRef(cutaway);
+    useEffect(() => {
+      opacityRef.current = mouthOpacity;
+      cutawayRef.current = cutaway;
+      forceDeformRef.current = true;
+    }, [mouthOpacity, cutaway]);
     const containerRef = useRef<HTMLDivElement | null>(null);
 
     const initialGears = neutralPreview
@@ -201,19 +214,19 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const DEFAULT_CAM = useMemo(
       () => ({
-        radius: 3.28,
-        theta: -1.36,
-        phi: 1.48,
-        target: new THREE.Vector3(0.0, -0.04, 0.06),
+        radius: 3.60,
+        theta: -1.26,
+        phi: 1.52,
+        target: new THREE.Vector3(0.0, -0.145, 0.16),
       }),
       []
     );
 
     const camPoseRef = useRef({
-      radius: 3.28,
-      theta: -1.36,
-      phi: 1.48,
-      target: new THREE.Vector3(0.0, -0.04, 0.06),
+      radius: 3.60,
+      theta: -1.26,
+      phi: 1.52,
+      target: new THREE.Vector3(0.0, -0.145, 0.16),
     });
 
     const camAnimRef = useRef<{
@@ -252,7 +265,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       rightVocalCord?: THREE.Mesh;
       airwayParticles?: THREE.Points;
       particlePointsData?: { t: number; laneX: number; laneZ: number; speedOffset: number }[];
-      upperToothMaterial?: THREE.MeshLambertMaterial;
+      upperToothMaterial?: THREE.MeshStandardMaterial;
       markDirty: (frames?: number) => void;
     } | null>(null);
 
@@ -328,13 +341,14 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     useEffect(() => {
       if (!gearsOverride || neutralPreview) return;
+      lessonRef.current = null;
       isSimulatingRef.current = false;
       isRestingAtAlifRef.current = false;
       morphProgressRef.current = 1.0;
-      targetGearsRef.current = { ...gearsOverride, upperOpacity: upperTeethOpacity };
+      targetGearsRef.current = { ...gearsOverride, upperOpacity: currentGearsRef.current.upperOpacity };
       forceDeformRef.current = true;
       sceneElementsRef.current?.markDirty(3);
-    }, [gearsOverride, neutralPreview, upperTeethOpacity]);
+    }, [gearsOverride, neutralPreview]);
 
     const [joystickKnob, setJoystickKnob] = useState({ x: 0, y: 0 });
     const [isJoystickActive, setIsJoystickActive] = useState(false);
@@ -596,10 +610,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       if (sceneElementsRef.current) {
         const { upperToothMaterial, scene, camera, renderer, markDirty } = sceneElementsRef.current;
         if (upperToothMaterial) {
-          const op = val / 100;
-          upperToothMaterial.opacity = Math.max(0.0, Math.min(1.0, op));
-          upperToothMaterial.transparent = upperToothMaterial.opacity < 0.995;
-          upperToothMaterial.needsUpdate = true;
+          setOpacity(upperToothMaterial, val);
         }
         markDirty(2);
         renderer.render(scene, camera);
@@ -607,6 +618,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
 
     useImperativeHandle(ref, () => ({
+      showFrame: sample => {
+        lessonRef.current = sample;
+        forceDeformRef.current = true;
+      },
       triggerSimulation,
       resetToMakhraj,
       resetCamera,
@@ -624,7 +639,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const height = container.clientHeight || 420;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(resolvedTheme === 'dark' ? 0x070c18 : 0xebedf1);
+
 
     const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 100);
     const spherical = {
@@ -645,28 +660,29 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
     updateCamPos();
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.localClippingEnabled = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     container.appendChild(renderer.domElement);
 
-    // Lights (Brightened for clear anatomical visualization)
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
+    // Warm key light and cool rim light separate the layers against navy.
+    const ambientLight = new THREE.AmbientLight(0xffe6e1, 0.40);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9ca3af, 0.52);
+    const hemiLight = new THREE.HemisphereLight(0xfff7f1, 0xb7d6ff, 0.74);
     hemiLight.position.set(0, 2.4, 0.8);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff8f5, 0.68);
-    dirLight.position.set(-2.2, 1.2, 1.4);
+    const dirLight = new THREE.DirectionalLight(0xfffaf0, 2.15);
+    dirLight.position.set(-2.2, 3.3, 2.7);
     scene.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight(0xffffff, 0.38);
-    fillLight.position.set(2.2, 1.0, 1.6);
+    const fillLight = new THREE.DirectionalLight(0xcceaff, 1.45);
+    fillLight.position.set(2.2, 1.0, -1.6);
     scene.add(fillLight);
 
-    const bounceLight = new THREE.DirectionalLight(0xfff1e6, 0.24);
+    const bounceLight = new THREE.DirectionalLight(0xffe0d9, 0.68);
     bounceLight.position.set(0.0, -1.8, 0.8);
     scene.add(bounceLight);
 
@@ -719,7 +735,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       }
       const crossExp = (!isSoft && u <= BIO_ALVEOLAR_SHELF_U) ? 0.72 : 1.15;
       const domeProfile = Math.pow(Math.cos(tx * Math.PI * 0.48), crossExp);
-      return edgeY + domeProfile * (domePeakY - edgeY);
+      // Curved transverse folds behind the shelf, and a fine midline seam.
+      const foldZone = Math.exp(-(((u - 0.30) / 0.15) ** 2)) * (1 - tx * tx);
+      const folds = 0.009 * foldZone * Math.cos(82 * (u - 0.065 * tx ** 1.4));
+      const seam = 0.008 * Math.exp(-((tx / 0.045) ** 2)) * Math.sin(u * Math.PI);
+      return edgeY + domeProfile * (domePeakY - edgeY) - folds - seam;
     };
 
     const createPalateSectionGeometry = (tzStart: number, tzEnd: number, segsZ = 44, segsX = 44) => {
@@ -761,16 +781,16 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             const boundaryGlow = Math.exp(-Math.pow((u - BIO_ALVEOLAR_SHELF_U) / 0.012, 2)) * 0.12;
             const archEdgeShade = Math.pow(Math.abs(signedTx), 2.2) * 0.10;
             rCol = Math.min(1.0, 0.92 + fineStriation + boundaryGlow - archEdgeShade * 0.4);
-            gCol = Math.min(1.0, 0.72 + fineStriation * 0.8 + boundaryGlow - archEdgeShade * 0.35);
-            bCol = Math.min(1.0, 0.42 + fineStriation * 0.5 + boundaryGlow * 1.2 - archEdgeShade * 0.25);
+            gCol = Math.min(1.0, 0.43 + fineStriation * 0.8 + boundaryGlow - archEdgeShade * 0.35);
+            bCol = Math.min(1.0, 0.22 + fineStriation * 0.5 + boundaryGlow * 1.2 - archEdgeShade * 0.25);
           } else {
             const domeCrestShade = Math.pow(Math.max(0.0, Math.min(1.0, (y - 0.24) / 0.22)), 1.5) * 0.18;
             const endEdgeShade = Math.pow(Math.max(0.0, (tz - 0.86) / 0.14), 1.5) * 0.18;
             const archRimShade = Math.pow(Math.abs(signedTx), 2.2) * 0.12;
             const rimShade = Math.min(0.36, domeCrestShade + endEdgeShade + archRimShade);
-            rCol = 0.78 - 0.16 * rimShade;
-            gCol = 0.40 - 0.08 * rimShade;
-            bCol = 0.46 - 0.10 * rimShade;
+            rCol = 0.72 - 0.40 * rimShade;
+            gCol = 0.245 - 0.24 * rimShade;
+            bCol = 0.265 - 0.22 * rimShade;
           }
           colors.push(rCol, gCol, bCol);
         }
@@ -863,8 +883,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     }
 
     const createToothMesh = (spec: ToothSpec, side: number, isUpper: boolean, mat: THREE.Material) => {
-      const segsU = 26;
-      const segsV = 16;
+      const segsU = 32;
+      const segsV = 20;
       const geom = new THREE.BufferGeometry();
       const positions: number[] = [];
       const colors: number[] = [];
@@ -943,7 +963,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const buccalHighlight = (sinT > 0.15) ? (Math.pow(sinT, 1.4) * (1.0 - cosT * cosT) * 0.06) : 0.0;
           const baseBrightness = isUpper ? 0.84 : 0.88;
           const shade = Math.max(0.40, Math.min(0.92, baseBrightness + buccalHighlight - interdentalCrevice - cervicalShadow - anteriorCurveShadow - lingualShadow));
-          colors.push(shade * 0.98, shade * 0.99, shade * 1.01);
+          colors.push(shade * 1.10, shade * (0.96 + v * 0.07), shade * (0.77 + v * 0.16));
         }
       }
 
@@ -953,7 +973,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const b = a + 1;
           const c = (iv + 1) * (segsU + 1) + iu;
           const d = c + 1;
-          indices.push(a, b, c, b, d, c);
+          if ((side > 0) === isUpper) indices.push(a, b, c, b, d, c);
+          else indices.push(a, c, b, b, c, d);
         }
       }
 
@@ -968,9 +989,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       return mesh;
     };
 
-    const buildDentalArch = (isUpper: boolean, mat: THREE.Material) => {
-      const group = new THREE.Group();
-      const intervals = [
+    const intervals = [
         { index: 0, fStart: 0.000, fEnd: 0.102, height: 0.24, depth: 0.100, type: 'incisor' },
         { index: 1, fStart: 0.100, fEnd: 0.196, height: 0.23, depth: 0.102, type: 'incisor' },
         { index: 2, fStart: 0.194, fEnd: 0.298, height: 0.25, depth: 0.122, type: 'canine' },
@@ -980,14 +999,16 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         { index: 6, fStart: 0.684, fEnd: 0.840, height: 0.195, depth: 0.196, type: 'molar' },
         { index: 7, fStart: 0.838, fEnd: 0.988, height: 0.188, depth: 0.190, type: 'molar' }
       ];
+    const buildDentalArch = (isUpper: boolean, mat: THREE.Material) => {
+      const group = new THREE.Group();
       [-1, 1].forEach(side => {
         intervals.forEach(spec => group.add(createToothMesh(spec, side, isUpper, mat)));
       });
       return group;
     };
 
-    const createLowerMandibleGumGeometry = () => {
-      const segsArc = 64;
+    const createGumGeometry = (upper: boolean) => {
+      const segsArc = 160;
       const segsCross = 20;
       const geom = new THREE.BufferGeometry();
       const positions: number[] = [];
@@ -998,8 +1019,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         const s = (ia / segsArc) * 2 - 1;
         const f = Math.abs(s);
         const side = s >= 0 ? 1 : -1;
-        const archPt = sampleArchByArcFraction(f, side, false);
-        const toothWave = Math.cos(f * 7.0 * Math.PI * 2);
+        const archPt = sampleArchByArcFraction(f, side, upper);
+        const tooth = intervals.find(t => f <= t.fEnd) ?? intervals[intervals.length - 1];
+        const toothWave = Math.cos(2 * Math.PI * (f - tooth.fStart) / (tooth.fEnd - tooth.fStart));
         const jawBottomY = -0.58 + Math.pow(f, 2.0) * 0.18;
         const jawCrestY = -0.15 + archPt.speeLift;
 
@@ -1019,7 +1041,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
           const px = archPt.x + archPt.nx * (normalOffset + rootBulge);
           const pz = archPt.z + archPt.nz * (normalOffset + rootBulge);
-          positions.push(px, y, pz);
+          // Scallop the free gingival margin around each crown on both arches.
+          const upperY = 0.364 + archPt.speeLift - Math.max(0, sinC) * 0.166
+            - neckScallop * 0.68 - Math.min(0, sinC) * 0.04;
+          positions.push(px, upper ? upperY : y, pz);
 
           const buccalFacing = Math.max(0.0, -cosC);
           const verticalLight = (sinC >= 0) ? (0.48 + 0.52 * Math.sin(sinC * Math.PI * 0.78)) : Math.max(0.22, 0.45 + sinC * 0.35);
@@ -1028,7 +1053,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const lingualDarken = 0.36 + 0.64 * Math.pow(buccalFacing, 0.65);
           const waveHighlight = isLabialWall ? (0.04 * toothWave) : 0.0;
           const gShade = Math.max(0.22, Math.min(1.0, verticalLight * antCurveShadow * backEndShadow * lingualDarken + waveHighlight));
-          colors.push(0.75 * gShade, 0.19 * gShade, 0.24 * gShade);
+          colors.push(0.86 * gShade + 0.08, 0.22 * gShade, 0.21 * gShade);
         }
       }
 
@@ -1050,31 +1075,37 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       return geom;
     };
 
-    // Materials
-    const hardPalateMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.54, side: THREE.DoubleSide, depthWrite: false
+    const tissue = (roughness: number) => new THREE.MeshStandardMaterial({
+      vertexColors: true, side: THREE.DoubleSide, roughness,
     });
-    const softPalateMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.54, side: THREE.DoubleSide, depthWrite: false
-    });
-    const upperToothMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: true
-    });
-    const lowerGumMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, depthWrite: true
-    });
-    const lowerToothMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, depthWrite: true
-    });
-    const tongueMaterial = new THREE.MeshLambertMaterial({
-      color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, depthWrite: true
-    });
+    const hardPalateMaterial = tissue(0.47);
+    const softPalateMaterial = tissue(0.54);
+    const shelfMaterial = tissue(0.43);
+    const upperToothMaterial = tissue(0.26);
+    const gumMaterial = tissue(0.42);
+    const lowerToothMaterial = tissue(0.26);
+    upperToothMaterial.side = lowerToothMaterial.side = THREE.FrontSide;
+    const tongueMaterial = tissue(0.50);
+    // Only section the dental arches. Keep both edges of the tongue and
+    // the contact surface of the palate intact when looking from the side.
+    const dentalPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 2);
+    for (const material of [gumMaterial, upperToothMaterial, lowerToothMaterial]) {
+      material.clippingPlanes = [dentalPlane];
+      material.forceSinglePass = true;
+    }
 
-    // Upper jaw assembly
     const upperJawGroup = new THREE.Group();
     mouthRoot.add(upperJawGroup);
 
-    const hardPalateMesh = new THREE.Mesh(createPalateSectionGeometry(0.00, BIO_HARD_PALATE_RATIO, 44, 44), hardPalateMaterial);
+    const rows = 96, columns = 64;
+    const hardGeometry = createPalateSectionGeometry(0, BIO_HARD_PALATE_RATIO, rows, columns);
+    const shelfCount = Math.round(BIO_ALVEOLAR_SHELF_U * rows) * columns * 6;
+    hardGeometry.addGroup(0, shelfCount, 0);
+    hardGeometry.addGroup(shelfCount, rows * columns * 6 - shelfCount, 1);
+    const hardPalateMesh = new THREE.Mesh(hardGeometry, [shelfMaterial, hardPalateMaterial]);
+    const upperGum = new THREE.Mesh(createGumGeometry(true), gumMaterial);
+    upperGum.renderOrder = 3;
+    upperJawGroup.add(upperGum);
     hardPalateMesh.renderOrder = 1;
     upperJawGroup.add(hardPalateMesh);
 
@@ -1097,8 +1128,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         curvePts.push(new THREE.Vector3(x, y, z));
       }
       const path = new THREE.CatmullRomCurve3(curvePts);
-      const tubeGeom = new THREE.TubeGeometry(path, 48, 0.0065, 8, false);
-      const tubeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+      const tubeGeom = new THREE.TubeGeometry(path, 48, 0.0035, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: 0xffbc80, transparent: true, opacity: 0.92 });
       const mesh = new THREE.Mesh(tubeGeom, tubeMat);
       mesh.renderOrder = 2;
       return mesh;
@@ -1119,15 +1150,27 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     lowerJawContent.position.set(0, 0.0, 0.68);
     lowerJawPivot.add(lowerJawContent);
 
-    const lowerGumMesh = new THREE.Mesh(createLowerMandibleGumGeometry(), lowerGumMaterial);
+    const lowerGumMesh = new THREE.Mesh(createGumGeometry(false), gumMaterial);
     lowerJawContent.add(lowerGumMesh);
+
+    // The sublingual floor is anchored inside the mandible, below the free tip.
+    const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xb25561, roughness: 0.6 });
+    const floorGeometry = new THREE.SphereGeometry(1, 48, 32);
+    const floorPositions = floorGeometry.getAttribute('position');
+    for (let i = 0; i < floorPositions.count; i++) {
+      const x = floorPositions.getX(i), y = floorPositions.getY(i), z = floorPositions.getZ(i);
+      const taper = 1 - 0.35 * z * z;
+      floorPositions.setXYZ(i, x * 0.55 * taper, -0.38 + y * 0.217 - 0.034 * z, 0.23 + z * 0.64);
+    }
+    floorGeometry.computeVertexNormals();
+    lowerJawContent.add(new THREE.Mesh(floorGeometry, floorMaterial));
 
     const lowerTeethGroup = buildDentalArch(false, lowerToothMaterial);
     lowerJawContent.add(lowerTeethGroup);
 
     // Tongue mesh
     const TONGUE_SEGS_Z = 56;
-    const TONGUE_SEGS_U = 36;
+    const TONGUE_SEGS_U = 64;
     const tongueGeom = new THREE.BufferGeometry();
     const tonguePositions = new Float32Array((TONGUE_SEGS_Z + 1) * (TONGUE_SEGS_U + 1) * 3);
     const tongueColors = new Float32Array((TONGUE_SEGS_Z + 1) * (TONGUE_SEGS_U + 1) * 3);
@@ -1146,7 +1189,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     tongueGeom.setAttribute('color', new THREE.BufferAttribute(tongueColors, 3));
     tongueGeom.setIndex(tongueIndices);
 
+    tongueMaterial.bumpMap = makeTongueSurface(tongueGeom, TONGUE_SEGS_U, TONGUE_SEGS_Z);
+    tongueMaterial.bumpScale = 0.009;
     const tongueMesh = new THREE.Mesh(tongueGeom, tongueMaterial);
+    tongueMesh.frustumCulled = false;
     mouthRoot.add(tongueMesh);
 
     const tongueSmoothTmp = new Float32Array(tonguePositions.length);
@@ -1186,7 +1232,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const LIP_SEGS_U = 44;
     const LIP_SEGS_V = 20;
-    const realLipMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, depthWrite: true });
+    const realLipMaterial = tissue(0.39);
 
     const createLipMesh = () => {
       const geom = new THREE.BufferGeometry();
@@ -1314,9 +1360,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             posArr[pPtr++] = curCenterY + localY;
             posArr[pPtr++] = curCenterZ + localZ;
 
-            let rL = 0.72;
-            let gL = 0.25;
-            let bL = 0.30;
+            let rL = 0.60 + 0.06 * Math.cos(65 * u);
+            let gL = 0.093;
+            let bL = 0.135;
             if (showMarker && activeLetter) {
               const lid = activeLetter.id;
               let pW = 0.0, sW = 0.0;
@@ -1391,8 +1437,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       for (let iy = 0; iy <= segsY; iy++) {
         const v = iy / segsY;
-        // Y extends smoothly from behind soft palate (+0.08) down to larynx (-0.88)
-        const y = 0.08 - v * 0.96;
+        // From the soft palate down to the larynx.
+        const y = 0.25 - v * 1.13;
         // Smooth anatomical curvature of posterior wall
         const zCenter = -0.58 - Math.sin(v * Math.PI * 0.9) * 0.08;
         // Half-width: wider at oropharynx (0.33), tapering gently to larynx (0.19)
@@ -1404,7 +1450,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const theta = u * (Math.PI * 0.48);
 
           const x = Math.sin(theta) * halfWidth;
-          const z = zCenter + (1.0 - Math.cos(theta)) * archDepth;
+          const z = zCenter + (1.0 - Math.cos(theta)) * archDepth - 0.08;
           positions.push(x, y, z);
 
           // Natural mucosal tissue tone matching oral cavity
@@ -1435,7 +1481,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       return geom;
     };
 
-    const pharynxMaterial = new THREE.MeshLambertMaterial({
+    const pharynxMaterial = new THREE.MeshStandardMaterial({
+      roughness: 0.52,
       color: 0xffffff,
       vertexColors: true,
       transparent: true,
@@ -1446,6 +1493,22 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const pharynxMesh = new THREE.Mesh(createPharyngealWallGeometry(), pharynxMaterial);
     pharynxMesh.renderOrder = 0;
     throatRoot.add(pharynxMesh);
+
+    // The front wall of the larynx curves up toward the tongue root.
+    const larynxGeometry = new THREE.CylinderGeometry(1, 1, 1, 40, 20, true, -1.65, 3.3);
+    const wall = larynxGeometry.getAttribute("position");
+    for (let i = 0; i < wall.count; i++) {
+      const h = wall.getY(i) + 0.5;
+      const radius = 0.17 + 0.075 * h - 0.04 * Math.exp(-(((h - 0.38) / 0.22) ** 2));
+      wall.setXYZ(i, wall.getX(i) * radius, -0.88 + h * 0.5,
+        -0.56 + 0.11 * h * h + wall.getZ(i) * radius * 0.76);
+    }
+    larynxGeometry.computeVertexNormals();
+    const larynx = new THREE.Mesh(larynxGeometry, new THREE.MeshStandardMaterial({
+      color: 0xd28387, roughness: 0.5, transparent: true, opacity: 0.46,
+      side: THREE.DoubleSide, depthWrite: false
+    }));
+    throatRoot.add(larynx);
 
     // 2. Anatomical Epiglottis Leaf Valve (لسان المزمار - Station 2: Middle Throat)
     const epiglottisPivot = new THREE.Group();
@@ -1602,7 +1665,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     particleGeom.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
 
     const particleMat = new THREE.PointsMaterial({
-      size: 0.038,
+      size: 0.055,
       color: 0x58e5ff,
       transparent: true,
       opacity: 0.90,
@@ -1612,7 +1675,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     particleMat.depthTest = false;
     airwayParticles.frustumCulled = false;
     airwayParticles.renderOrder = 20;
-    const ring = new THREE.TorusGeometry(0.044, 0.006, 6, 28);
+    const ring = new THREE.TorusGeometry(0.045, 0.008, 8, 32);
     const gold = new THREE.MeshBasicMaterial({
       color: 0xffc443, transparent: true, depthWrite: false, depthTest: false,
     });
@@ -1666,8 +1729,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      // Touch events on mobile shouldn't change viewpoint outside the joystick button
-      if (e.pointerType === 'touch') return;
+      if (!e.isPrimary) {
+        isDragging = false;
+        return;
+      }
+      renderer.domElement.setPointerCapture(e.pointerId);
       camAnimRef.current = null;
       isDragging = true;
       prevPointer = { x: e.clientX, y: e.clientY };
@@ -1695,6 +1761,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
 
     const domEl = renderer.domElement;
+    domEl.style.touchAction = 'none';
+    domEl.addEventListener('pointercancel', onPointerUp);
     domEl.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -1726,6 +1794,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       const h = containerRef.current.clientHeight || 420;
       if (w > 0 && h > 0) {
         camera.aspect = w / h;
+        camera.zoom = Math.min(1, camera.aspect / 1.31);
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
         forceDeformRef.current = true;
@@ -1802,9 +1871,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       lastPalateKey = stateKey;
       lastPalateProg = targetProg;
 
-      const palateOp = isAnat ? 0.68 : 0.54;
-      hardPalateMaterial.opacity = palateOp;
-      softPalateMaterial.opacity = palateOp;
 
       if (isAnat) {
         [hardPalateMesh, softPalateMesh].forEach(pMesh => {
@@ -1975,11 +2041,22 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       let gearDelta = 0;
 
-      // Slow teaching clock, independent of pauses in individual recordings.
-      const clip = isSimulatingRef.current ? simulationClipRef.current : null;
-      const elapsed = (now - simulationStartTimeRef.current) / 3;
+      const sample = lessonRef.current?.profile.letter === currentLetterRef.current.letter ? lessonRef.current : null;
+      const clip = sample?.profile ?? (isSimulatingRef.current ? simulationClipRef.current : null);
+      const elapsed = sample?.ms ?? (now - simulationStartTimeRef.current) / 3;
       const frame = clip ? flowFrame(clip, elapsed) : null;
-      if (isSimulatingRef.current) {
+      if (sample && frame) {
+        if (forceDeformRef.current) {
+          const pose = frame.phase === "end" ? 1 : frame.pose;
+          morphProgressRef.current = pose;
+          const gears = currentLetterRef.current.gears;
+          for (const key of Object.keys(gears)) {
+            if (key === 'upperOpacity') continue;
+            const base = ALIF_MAKHRAJ_GEARS[key] ?? 0;
+            currentGearsRef.current[key] = base + (gears[key] - base) * pose;
+          }
+        }
+      } else if (isSimulatingRef.current) {
         const done = !clip || elapsed >= clip.end;
         if (done) {
           isSimulatingRef.current = false;
@@ -2052,10 +2129,17 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       const istilaFactor = currentGearsRef.current.backIstila / 100;
       const midArchFactor = currentGearsRef.current.middleArch / 100;
       const spreadFactor = currentGearsRef.current.lateralSpread / 100;
-      const opacityVal = currentGearsRef.current.upperOpacity / 100;
-
-      upperToothMaterial.opacity = Math.max(0.0, Math.min(1.0, opacityVal));
-      upperToothMaterial.transparent = upperToothMaterial.opacity < 0.995;
+      const opacity = opacityRef.current;
+      setOpacity(upperToothMaterial, currentGearsRef.current.upperOpacity);
+      setOpacity(lowerToothMaterial, opacity.lower);
+      setOpacity(gumMaterial, opacity.gums);
+      setOpacity(floorMaterial, opacity.gums);
+      setOpacity(shelfMaterial, opacity.gums);
+      setOpacity(alveolarArcMesh.material, opacity.gums);
+      setOpacity(hardPalateMaterial, opacity.palate);
+      setOpacity(softPalateMaterial, opacity.palate);
+      setOpacity(tongueMaterial, opacity.tongue);
+      setOpacity(realLipMaterial, opacity.lips);
 
       lowerJawPivot.rotation.x = jawOpenFactor * 0.30;
       lowerJawPivot.position.y = -jawOpenFactor * 0.04;
@@ -2064,9 +2148,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       lipsGroup.visible =
         Boolean(activeLetter.showLips) &&
         !(neutralPreviewRef.current && !isSimulatingRef.current && morphProgressRef.current < 0.05);
-      realLipMaterial.transparent = false;
-      realLipMaterial.opacity = 1.0;
-      realLipMaterial.depthWrite = true;
+
       if (lipsGroup.visible) {
         updateRealLipsGeometry(activeLetter.lipMode || 'bilabial_closed');
       }
@@ -2358,6 +2440,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           wz = zAlif + (wz - zAlif) * mProg;
           targetWy = wyAlif + (targetWy - wyAlif) * mProg;
 
+          // Blend the lower surface into a muscular root, leaving the tip free.
+          const root = 1 - THREE.MathUtils.smoothstep(s, 0.28, 0.82);
+          const underside = Math.max(0, -sinT) ** 1.35 * root * capBack;
+          const floorY = -0.47 - jawOpenFactor * 0.13 + 0.12 * s;
+          targetWy += Math.min(0, floorY - targetWy) * underside;
+
           const tipEdgeRoundOff = (s > 0.88 && sinT > 0.0) ? (0.010 * Math.pow((s - 0.88) / 0.12, 1.6) * sinT) : 0.0;
           const palateClearance = (dorsalMode === 'jeem_touch')
             ? 0.001
@@ -2402,9 +2490,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const backSlopeShadow = Math.pow(Math.max(0.0, (0.28 - s) / 0.28), 1.4) * 0.15;
           const shadeT = Math.max(0.30, Math.min(1.06, dorsalLight - sublingualArchShadow - backSlopeShadow + molarCushionWave + pressMeatFactor * 0.05));
 
-          let rT = 0.80 * shadeT;
-          let gT = 0.26 * shadeT;
-          let bT = 0.30 * shadeT;
+          const midline = Math.exp(-((cosT / 0.12) ** 2)) * Math.max(0, sinT) * Math.sin(Math.PI * s);
+          const blush = 0.03 * Math.sin(39 * s + 7 * cosT) * Math.cos(11 * cosT);
+          const tissueShade = shadeT * (1 - 0.20 * midline + blush);
+          let rT = 0.75 * tissueShade;
+          let gT = (0.089 + 0.064 * Math.max(0, sinT)) * tissueShade;
+          let bT = (0.143 + 0.073 * Math.max(0, sinT)) * tissueShade;
 
           if (showAnatomyRef.current) {
             const absC = Math.abs(cosT);
@@ -2554,7 +2645,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       const mProg = morphProgressRef.current;
 
       if (epiglottisPivot && epiglottisMesh && pharynxMesh && leftVocalCord && rightVocalCord && airwayParticles && particlePointsData) {
-        airwayParticles.visible = isSimulatingRef.current && frame?.air !== "rest" && !frame?.stopped;
+        const flowing = !!frame && frame.air !== "rest" && !frame.stopped;
+        const airVisible = sample?.layers.air ?? true;
+        const soundVisible = sample?.layers.sound ?? true;
+        airwayParticles.visible = flowing && airVisible;
+        vocalCordsPivot.visible = sample?.layers.folds ?? true;
         const epiTilt = (currentGearsRef.current.epiglottisTilt || 0) / 100;
         epiglottisPivot.rotation.x = -0.16 - epiTilt * 0.84;
 
@@ -2708,28 +2803,27 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           colAttr.needsUpdate = true;
         }
 
-        for (const wave of waves) wave.visible = false;
-        if (airwayParticles.visible && frame && clip) {
-          cameraDirty = true;
+        if (cameraDirty) for (const wave of waves) wave.visible = false;
+        if (flowing && (airVisible || soundVisible) && frame && clip && cameraDirty) {
           const nasal = frame.air === "throughNose";
           const lateral = frame.active && clip.letter === "ل";
           const narrow = frame.active && "صسز".includes(clip.letter);
           const restricted = frame.air === "gentle" || nasal;
           const V = THREE.Vector3;
-          const path = [new V(0,-0.88,-0.62), vocalCordsPivot.position.clone(), new V(0,-0.23,-0.49)];
+          const path = [new V(0,-0.88,-0.62), vocalCordsPivot.position.clone(), new V(0,-0.29,-0.64), new V(0,-0.055,-0.62)];
           if (nasal) {
             path.push(new V(0,0.28,-0.37), new V(0,0.61,0.04), new V(0,0.56,0.78), new V(0,0.36,1.23));
           } else {
             // Sample the deformed dorsal surface. The upper midline is at theta = π/2.
-            for (let row = 6; row <= 54; row += 4) {
-              const u = lateral && row >= 34 ? 4 : TONGUE_SEGS_U / 4;
+            for (let row = 2; row <= 54; row += 4) {
+              const u = lateral && row >= 34 ? 7 : TONGUE_SEGS_U / 4;
               const index = 3 * (row * (TONGUE_SEGS_U + 1) + u);
               const v = new V().fromArray(tonguePositions, index);
               const gap = getPalateCeilingY(v.x, v.z) - v.y;
               v.y += Math.max(0.004, Math.min(narrow ? 0.035 : 0.09, gap / 2));
               path.push(v);
             }
-            path.push(new V(0,0,0.94), new V(0,0,1.1), new V(0,0,1.42));
+            path.push(new V(0,0,0.94), new V(0,0,1.1), new V(0,0,1.32));
           }
           const route = new THREE.CatmullRomCurve3(path);
           const count = restricted ? PARTICLE_COUNT / 2 : PARTICLE_COUNT;
@@ -2752,7 +2846,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             : clip.letter === "ش" ? 0.66 : "خغ".includes(clip.letter) ? 0.36
             : clip.letter === "ح" ? 0.2 : 0.06;
           const n = frame.released ? 2 : source > 0.6 ? 4 : waves.length;
-          for (let i = 0; i < n && frame.sound !== "breathOnly"; i++) {
+          for (let i = 0; i < n && soundVisible && frame.sound !== "breathOnly"; i++) {
             const wave = waves[i];
             const t = source + ((i / n + elapsed * 0.004) % 1) * (1 - source);
             wave.visible = true;
@@ -2783,6 +2877,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       // Only render when scene is dirty (during morphing, dragging, settling, or camera animation)
       if (cameraDirty) {
+        const side = Math.sin(spherical.theta) * Math.sin(spherical.phi);
+        const opening = cutawayRef.current ? THREE.MathUtils.smoothstep(Math.abs(side), 0.25, 0.72) : 0;
+        dentalPlane.normal.x = side < 0 ? 1 : -1;
+        dentalPlane.constant = 1.05 - 1.05 * opening;
         renderer.render(scene, camera);
         if (interactiveSpotsRef.current) {
           const pv = projVecRef.current;
@@ -2806,6 +2904,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     return () => {
       stopLetterAudio();
       cancelAnimationFrame(animId);
+      domEl.removeEventListener('pointercancel', onPointerUp);
       domEl.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -2848,7 +2947,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       sceneElementsRef.current = null;
       renderer.dispose();
     };
-  }, [resolvedTheme, DEFAULT_CAM]);
+  }, [DEFAULT_CAM]);
 
     useEffect(() => {
       if (!sceneElementsRef.current) return;
@@ -2870,7 +2969,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       <div className={`relative ${className}`}>
         <div
           ref={containerRef}
-          className="w-full h-full relative cursor-grab active:cursor-grabbing overflow-hidden"
+          className="w-full h-full relative cursor-grab active:cursor-grabbing overflow-hidden bg-[radial-gradient(ellipse_at_center,#274659,#101d30_76%)]"
         />
 
         {interactiveSpots && (

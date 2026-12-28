@@ -9,7 +9,10 @@ import { useTeacherMode } from "@/context/TeacherModeContext";
 import MakhrajPractice from "@/components/practice/MakhrajPractice";
 import { stopLetterAudio } from "@/components/tajweed/CleanLetterAudio";
 import VocalTractViewer, { type VocalTractViewerHandle } from "@/components/tajweed/VocalTractViewer";
-import { flowTitle } from "@/components/tajweed/flowText";
+import PlaybackControls, { type LessonFrame } from "@/components/tajweed/PlaybackControls";
+import { sukoonProfile } from "@/components/tajweed/sukoon";
+import { defaultOpacity } from "@/components/tajweed/mouthSurface";
+import { flowTitle, labels } from "@/components/tajweed/flowText";
 import {
   GEAR_DEFINITIONS,
   LETTER_PRESETS,
@@ -24,11 +27,7 @@ import {
   subscribeMasteryStore,
 } from "@/data/masteryData";
 import {
-  Play,
-  Volume2,
-  Loader2,
   RotateCcw,
-  Eye,
   Palette,
   Layers,
   BookOpen,
@@ -135,60 +134,32 @@ export default function TajweedStudioPage() {
   }, []);
 
   const [showMakhrajColors, setShowMakhrajColors] = useState<boolean>(true);
-  const [showPalate, setShowPalate] = useState<boolean>(true);
-  const [showUpperTeeth, setShowUpperTeeth] = useState<boolean>(true);
-  const [upperTeethOpacity, setUpperTeethOpacity] = useState<number>(56);
-  const [showLowerTeeth, setShowLowerTeeth] = useState<boolean>(true);
+  const [upperTeethOpacity, setUpperTeethOpacity] = useState(56);
+  const [opacity, setOpacity] = useState(defaultOpacity);
+  const [cutaway, setCutaway] = useState(true);
   const [gears, setGears] = useState<Record<string, number>>(() => ({ ...LETTER_PRESETS[0].gears }));
   const [gearsOverride, setGearsOverride] = useState<Record<string, number> | null>(null);
 
-  const [isPlayingSimulation, setIsPlayingSimulation] = useState(false);
-  const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
-  const [isAudioLoading, setIsAudioLoading] = useState(false);
-
-  const handleSimStateChange = useCallback(
-    (state: { isPlaying: boolean; isAudioLoading: boolean; hasPlayedOnce: boolean }) => {
-      setIsPlayingSimulation(state.isPlaying);
-      setIsAudioLoading(state.isAudioLoading);
-      setHasPlayedOnce(state.hasPlayedOnce);
-    },
-    []
-  );
-
-  useEffect(() => {
-    return () => {
-      stopLetterAudio();
-    };
-  }, []);
-
-  const triggerSimulation = (playAudioOption: boolean | React.MouseEvent = true) => {
-    const playAudio = typeof playAudioOption === "boolean" ? playAudioOption : true;
-    viewerRef.current?.triggerSimulation(playAudio);
-  };
-
-  const handleResetToMakhraj = () => {
-    setGearsOverride(null);
-    setGears({ ...currentLetter.gears, upperOpacity: upperTeethOpacity });
-    viewerRef.current?.resetToMakhraj();
-  };
+  const profile = useMemo(() => sukoonProfile(currentLetter), [currentLetter]);
+  const showFrame = useCallback((sample: LessonFrame) => viewerRef.current?.showFrame(sample), []);
 
   const selectLetter = (preset: LetterPreset) => {
     stopLetterAudio();
-    setIsPlayingSimulation(false);
     setCurrentLetter(preset);
     setGearsOverride(null);
     setGears({ ...preset.gears, upperOpacity: upperTeethOpacity });
   };
 
   const handleGearChange = (key: string, value: number) => {
+    if (key === "upperOpacity") {
+      setUpperTeethOpacity(value);
+      return;
+    }
     setGears((prev) => {
       const next = { ...prev, [key]: value };
       setGearsOverride(next);
       return next;
     });
-    if (key === "upperOpacity") {
-      setUpperTeethOpacity(value);
-    }
   };
 
   const handleResetGears = () => {
@@ -218,9 +189,6 @@ export default function TajweedStudioPage() {
         anatomyPartCol: 'العضو',
         anatomyLettersCol: 'حروف المخرج',
         selectLetter: 'اختر الحرف:',
-        simulate: 'تشغيل',
-        simulateTitle: 'تشغيل الحركة والصوت (ألف ← المخرج)',
-        resetMakhrajTitle: 'إعادة لموضع المخرج',
         resetView: 'إعادة العرض',
         makhrajColors: 'ألوان المخرج',
         palate: 'الحنك',
@@ -269,9 +237,6 @@ export default function TajweedStudioPage() {
         anatomyPartCol: 'ക്രമം / പേര്',
         anatomyLettersCol: 'ഹർഫുകൾ',
         selectLetter: 'ഹർഫ് (الحرف):',
-        simulate: 'പ്ലേ',
-        simulateTitle: 'ഉച്ചാരണ ചലനവും ശബ്ദവും പ്ലേ ചെയ്യുക',
-        resetMakhrajTitle: 'മഖ്റജ് വീണ്ടും കാണിക്കുക',
         resetView: 'റീസെറ്റ്',
         makhrajColors: 'മഖ്റജ് അടയാളങ്ങൾ',
         palate: 'അണ്ണാക്ക്',
@@ -319,9 +284,6 @@ export default function TajweedStudioPage() {
       anatomyPartCol: 'Part',
       anatomyLettersCol: 'Letters',
       selectLetter: 'Letter (الحرف):',
-      simulate: 'Play',
-      simulateTitle: 'Play Motion & Sound (ألف ← المخرج)',
-      resetMakhrajTitle: 'Show Makhraj Position',
       resetView: 'Reset View',
       makhrajColors: 'Makhraj Marks',
       palate: 'Palate',
@@ -601,15 +563,15 @@ export default function TajweedStudioPage() {
             {/* 3D Viewport Section */}
             <section className="flex flex-col gap-2">
               {/* 3D Canvas Container */}
-              <div className="bg-slate-100 dark:bg-gray-950 overflow-hidden shadow-inner relative w-full rounded-3xl border border-slate-200/80 dark:border-gray-800 h-[360px] sm:h-[420px] lg:h-[460px]">
+              <div className="rounded-3xl overflow-hidden bg-[#101d30] shadow-sm">
+                <div className="relative w-full h-[310px] sm:h-[400px] lg:h-[440px]">
                 <VocalTractViewer
                   ref={viewerRef}
                   letter={currentLetter}
                   showMakhrajColors={showMakhrajColors}
                   showAnatomy={showAnatomy}
-                  showPalate={showPalate}
-                  showUpperTeeth={showUpperTeeth}
-                  showLowerTeeth={showLowerTeeth}
+                  mouthOpacity={opacity}
+                  cutaway={cutaway}
                   upperTeethOpacity={upperTeethOpacity}
                   dhaadMode={dhaadMode}
                   gearsOverride={gearsOverride}
@@ -617,18 +579,22 @@ export default function TajweedStudioPage() {
                   showControls
                   lang={lang}
                   className="w-full h-full"
-                  onSimStateChange={handleSimStateChange}
                 />
+                <div className="absolute top-3 left-4 text-white pointer-events-none">
+                  <span className="arabic-font text-3xl font-bold">{currentLetter.phoneticSound}</span>
+                  <div className="text-xs font-semibold text-slate-200">{labels[profile.breath][lang]} · {labels[profile.sound][lang]}</div>
+                </div>
+                <button type="button" aria-pressed={cutaway} onClick={() => setCutaway(value => !value)}
+                  className="absolute top-3 right-3 rounded-xl border px-3 py-2 text-xs font-semibold text-slate-200 border-white/20 bg-slate-900/65 aria-pressed:border-emerald-300/60 aria-pressed:text-emerald-200 aria-pressed:bg-emerald-900/65 cursor-pointer">
+                  {lang === "ar" ? "مقطع جانبي" : lang === "ml" ? "അകക്കാഴ്ച" : "Side cutaway"}
+                </button>
+                <span className="absolute bottom-3 left-4 text-slate-300 text-xs pointer-events-none">{labels.rotate[lang]}</span>
+                </div>
+                <PlaybackControls profile={profile} lang={lang} onFrame={showFrame} />
               </div>
 
                   {/* Div 1 under 3D Section: Viewport Toggles Toolbar */}
                   <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-sm flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                    <button type="button" disabled={isPlayingSimulation}
-                      onClick={() => viewerRef.current?.triggerSimulation(false)}
-                      className="rounded-xl bg-slate-900 px-3 py-1.5 font-bold disabled:opacity-60 cursor-pointer">
-                      <span className="text-cyan-300">▶ • {lang === "ar" ? "الهواء" : lang === "ml" ? "വായു" : "Air"}</span>
-                      <span className="text-amber-300"> ◎ {lang === "ar" ? "الصوت" : lang === "ml" ? "ശബ്ദം" : "Sound"}</span>
-                    </button>
                     {/* Anatomy Parts Toggle Button */}
                     <button
                       type="button"
@@ -675,103 +641,43 @@ export default function TajweedStudioPage() {
                       <span>{t.makhrajColors}</span>
                     </button>
 
-                    <button
-                      type="button"
+                    <button type="button" className="ms-auto inline-flex items-center gap-1 rounded-xl px-2 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                       onClick={() => {
-                        const next = !showPalate;
-                        setShowPalate(next);
-                        viewerRef.current?.applyVisibility({ showPalate: next });
-                      }}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl sm:rounded-2xl font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap select-none shrink-0 ${
-                        showPalate
-                          ? 'bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-white border-slate-300 dark:border-gray-700 shadow-sm'
-                          : 'opacity-50 border-transparent text-slate-400 hover:opacity-80'
-                      }`}
-                      title={t.palate}
-                    >
-                      <span>{t.palate}</span>
+                        setOpacity(defaultOpacity);
+                        setCutaway(true);
+                        setUpperTeethOpacity(56);
+                        viewerRef.current?.resetCamera();
+                      }}>
+                      <RotateCcw size={14} />{labels.reset[lang]}
                     </button>
-
-                    <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100 dark:bg-gray-800 px-2 sm:px-2.5 py-1 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-gray-700 shrink-0 select-none">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = !showUpperTeeth;
-                          setShowUpperTeeth(next);
-                          viewerRef.current?.applyVisibility({ showUpperTeeth: next });
-                        }}
-                        className="font-bold flex items-center gap-1 text-slate-700 dark:text-gray-300 whitespace-nowrap cursor-pointer"
-                        title={t.upperTeeth}
-                      >
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
-                        <span className="hidden sm:inline">{t.upperTeeth}</span>
-                      </button>
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={upperTeethOpacity}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          setUpperTeethOpacity(val);
-                          viewerRef.current?.applyUpperOpacity(val);
-                        }}
-                        className="w-12 sm:w-16 accent-emerald-500 cursor-pointer"
-                        title={`${t.upperTeeth} Opacity`}
-                      />
-                      <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 min-w-[26px] text-end">{upperTeethOpacity}%</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !showLowerTeeth;
-                        setShowLowerTeeth(next);
-                        viewerRef.current?.applyVisibility({ showLowerTeeth: next });
-                      }}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl sm:rounded-2xl font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap select-none shrink-0 ${
-                        showLowerTeeth
-                          ? 'bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-white border-slate-300 dark:border-gray-700 shadow-sm'
-                          : 'opacity-50 border-transparent text-slate-400 hover:opacity-80'
-                      }`}
-                      title={t.lowerTeeth}
-                    >
-                      <span>{t.lowerTeeth}</span>
-                    </button>
-
-                    {/* Viewport Actions: Reset to Makhraj (after Play) & Play */}
-                    <div className="ms-auto flex items-center gap-1.5 shrink-0">
-                      {hasPlayedOnce && (
-                        <button
-                          type="button"
-                          onClick={handleResetToMakhraj}
-                          title={t.resetMakhrajTitle}
-                          aria-label={t.resetMakhrajTitle}
-                          className="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl font-bold shadow-md transition-all flex items-center justify-center select-none shrink-0 bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-200 border border-slate-200 dark:border-gray-700 active:scale-95 cursor-pointer"
-                        >
-                          <RotateCcw className="w-4 h-4 shrink-0" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => triggerSimulation(true)}
-                        disabled={isPlayingSimulation || isAudioLoading}
-                        title={t.simulateTitle}
-                        aria-label={t.simulateTitle}
-                        className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl font-bold shadow-md transition-all flex items-center justify-center select-none shrink-0 ${
-                          isPlayingSimulation || isAudioLoading
-                            ? 'bg-emerald-700/80 text-white shadow-emerald-700/20 cursor-not-allowed opacity-90'
-                            : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 active:scale-95 cursor-pointer'
-                        }`}
-                      >
-                        {isPlayingSimulation ? (
-                          <Volume2 className="w-4 h-4 shrink-0 animate-pulse" />
-                        ) : isAudioLoading ? (
-                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-                        ) : (
-                          <Play className="w-4 h-4 fill-current shrink-0" />
-                        )}
-                      </button>
+                    <div className="grid w-full grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2 p-2">
+                      {([
+                        ["gums", t.gumShelfBadge, "#ffb181"],
+                        ["palate", t.palate, "#cc7885"],
+                        ["tongue", t.tongueBadge, "#e25370"],
+                        ["upper", t.upperTeeth, "#e5caa3"],
+                        ["lower", t.lowerTeeth, "#e5caa3"],
+                        ["lips", lang === "ar" ? "الشفتان" : lang === "ml" ? "ചുണ്ടുകൾ" : "Lips", "#bb475f"],
+                      ] as const).map(([part, name, color]) => {
+                        const value = part === "upper" ? upperTeethOpacity : opacity[part];
+                        if (part === "lips" && !currentLetter.showLips) return null;
+                        return (
+                          <label key={part} className="flex flex-col gap-1 min-w-0 text-slate-700 dark:text-slate-200 font-semibold">
+                            <span className="flex items-center gap-1.5">
+                              <span className="size-2.5 rounded-full shrink-0 ring-1 ring-black/10" style={{ background: color }} />
+                              {name}
+                              <span className="ms-auto text-[11px] font-normal tabular-nums">{value}%</span>
+                            </span>
+                            <input type="range" min="0" max="100" value={value} aria-label={name} aria-valuetext={value + "%"}
+                              className="w-full h-4 cursor-pointer accent-emerald-600 dark:accent-emerald-400"
+                              onChange={event => {
+                                const next = event.target.valueAsNumber;
+                                if (part === "upper") setUpperTeethOpacity(next);
+                                else setOpacity(prev => ({ ...prev, [part]: next }));
+                              }} />
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -821,18 +727,7 @@ export default function TajweedStudioPage() {
                           <span className="w-2.5 h-2.5 rounded-md bg-[#7be89a] border border-emerald-200"></span>
                           <span>{t.gentleTouch}</span>
                         </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-md bg-[#eab368] border border-yellow-200"></span>
-                          <span>{t.gumShelfBadge}</span>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-md bg-[#8c3246]"></span>
-                          <span>{t.palate}</span>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-md bg-[#b83b44]"></span>
-                          <span>{t.tongueBadge}</span>
-                        </span>
+
                       </div>
                       <span className="text-[11px] text-slate-400">
                         {lang === 'ar' ? 'سحب للتدوير • عجلة للتقريب' : lang === 'ml' ? 'തിരിക്കാൻ ഡ്രാഗ് ചെയ്യുക • സൂം ചെയ്യാൻ വീൽ തിരിക്കുക' : 'Drag to rotate • Wheel to zoom'}
@@ -1040,7 +935,7 @@ export default function TajweedStudioPage() {
               {isGearsOpen && (
                 <div className="p-4 pt-1 border-t border-slate-100 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {GEAR_DEFINITIONS.map(def => {
-                    const val = Math.round(gears[def.key] ?? 0);
+                    const val = def.key === "upperOpacity" ? upperTeethOpacity : Math.round(gears[def.key] ?? 0);
                     return (
                       <div key={def.key} className="bg-slate-50 dark:bg-gray-800/60 border border-slate-200/60 dark:border-gray-700 p-2.5 rounded-2xl flex flex-col justify-between gap-1.5 shadow-sm">
                         <div className="flex items-center justify-between gap-2">
