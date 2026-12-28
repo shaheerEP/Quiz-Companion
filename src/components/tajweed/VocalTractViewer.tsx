@@ -11,11 +11,11 @@ import {
 import * as THREE from "three";
 import { ChevronUp, ChevronDown, Compass, Check } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import { flowFrame, sukoonProfile, type Profile } from "./sukoon";
 import {
   BIO_HARD_PALATE_RATIO,
   BIO_ALVEOLAR_SHELF_U,
   ALIF_MAKHRAJ_GEARS,
-  ANATOMY_LABELS_DATA,
   type LetterPreset,
 } from "@/data/tajweedData";
 import {
@@ -181,6 +181,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const isSimulatingRef = useRef(false);
     const simulationStartTimeRef = useRef(0);
+    const simulationClipRef = useRef<{ profile: Profile; audio: HTMLAudioElement | null } | null>(null);
     const simRunIdRef = useRef(0);
     const morphProgressRef = useRef(neutralPreview ? 0.0 : 1.0);
     const isRestingAtAlifRef = useRef(neutralPreview);
@@ -252,7 +253,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       rightVocalCord?: THREE.Mesh;
       airwayParticles?: THREE.Points;
       particlePointsData?: { t: number; laneX: number; laneZ: number; speedOffset: number }[];
-      animFrameId: number;
       upperToothMaterial?: THREE.MeshLambertMaterial;
       markDirty: (frames?: number) => void;
     } | null>(null);
@@ -489,16 +489,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       return () => stopElevation();
     }, []);
 
-    const simTimerRef = useRef<number | null>(null);
-    useEffect(() => {
-      return () => {
-        if (simTimerRef.current !== null) {
-          window.clearTimeout(simTimerRef.current);
-          simTimerRef.current = null;
-        }
-      };
-    }, []);
-
     const triggerSimulation = (playAudio = true) => {
       const ltr = currentLetterRef.current;
       if (
@@ -522,26 +512,14 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       sceneElementsRef.current?.markDirty(4);
 
       const runId = ++simRunIdRef.current;
-      let audioDone = !playAudio;
-      let animDone = false;
-      const finishIfReady = () => {
-        if (simRunIdRef.current === runId && audioDone && animDone) {
-          isPlayingSimRef.current = false;
-          emitSimState();
-        }
-      };
-      if (simTimerRef.current !== null) {
-        window.clearTimeout(simTimerRef.current);
-      }
-      simTimerRef.current = window.setTimeout(() => {
-        animDone = true;
-        finishIfReady();
-      }, 1000);
-
+      simulationClipRef.current = null;
       if (playAudio) {
-        playLetterAudio(ltr.letter, () => {
-          audioDone = true;
-          finishIfReady();
+        const clip = { profile: sukoonProfile(ltr), audio: null as HTMLAudioElement | null };
+        simulationClipRef.current = clip;
+        playLetterAudio(ltr.letter).then(audio => {
+          if (simRunIdRef.current !== runId) return;
+          if (audio && !audio.paused) clip.audio = audio;
+          else simulationClipRef.current = null;
         });
       }
     };
@@ -888,7 +866,16 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       return { x, z, nx, nz, speeLift };
     };
 
-    const createToothMesh = (spec: any, side: number, isUpper: boolean, mat: THREE.Material) => {
+    interface ToothSpec {
+      index: number;
+      fStart: number;
+      fEnd: number;
+      height: number;
+      depth: number;
+      type: string;
+    }
+
+    const createToothMesh = (spec: ToothSpec, side: number, isUpper: boolean, mat: THREE.Material) => {
       const segsU = 26;
       const segsV = 16;
       const geom = new THREE.BufferGeometry();
@@ -1610,11 +1597,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const rightVocalCord = new THREE.Mesh(createVocalCordGeometry(false), vocalCordMat);
     vocalCordsPivot.add(rightVocalCord);
 
-    // 4. Acoustic Airflow Particles (Flowing 3D stream showing where air touches)
+    // Air in the throat. The cutaway lesson shows the complete path and sound waves.
     const PARTICLE_COUNT = 64;
     const particlePointsData: { t: number; laneX: number; laneZ: number; speedOffset: number }[] = [];
     const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
-    const particleColors = new Float32Array(PARTICLE_COUNT * 3);
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       particlePointsData.push({
@@ -1627,11 +1613,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const particleGeom = new THREE.BufferGeometry();
     particleGeom.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
-    particleGeom.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
 
     const particleMat = new THREE.PointsMaterial({
       size: 0.038,
-      vertexColors: true,
+      color: 0x58e5ff,
       transparent: true,
       opacity: 0.90,
       depthWrite: false
@@ -1675,7 +1660,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       rightVocalCord,
       airwayParticles,
       particlePointsData,
-      animFrameId: 0,
       upperToothMaterial,
       markDirty
     };
@@ -1976,11 +1960,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     // ------------------------------------------------------------------------
     let lastTime = performance.now();
 
+    let animId: number;
     const animate = (now: number) => {
-      const animId = requestAnimationFrame(animate);
-      if (sceneElementsRef.current) {
-        sceneElementsRef.current.animFrameId = animId;
-      }
+      animId = requestAnimationFrame(animate);
 
       // When on Sifaat tab and 3D preview is closed, skip render calculations completely (0% CPU)
       if (pausedRef.current) {
@@ -1992,12 +1974,19 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       let gearDelta = 0;
 
-      // Simulation interpolation
+      // Match the cutaway's recording clock. Silent previews keep their
+      // original one-second movement, including when playback is unavailable.
+      const clip = isSimulatingRef.current ? simulationClipRef.current : null;
+      const elapsed = clip ? (clip.audio?.currentTime ?? 0) * 1000 : now - simulationStartTimeRef.current;
+      const frame = clip ? flowFrame(clip.profile, elapsed) : null;
       if (isSimulatingRef.current) {
-        const elapsed = (now - simulationStartTimeRef.current) / 1000;
-        const duration = 1.0;
-        if (elapsed >= duration) {
+        const done = clip ? clip.audio?.paused : elapsed >= 1000;
+        if (done) {
           isSimulatingRef.current = false;
+          isPlayingSimRef.current = false;
+          simulationClipRef.current = null;
+          emitSimState();
+          settleFrames = 3;
           if (holdAfterSimulationRef.current) {
             isRestingAtAlifRef.current = false;
             morphProgressRef.current = 1.0;
@@ -2016,8 +2005,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             });
           }
         } else {
-          const tNorm = Math.max(0.0, Math.min(1.0, elapsed / duration));
-          const env = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * tNorm));
+          const env = frame?.pose ?? 0.5 * (1.0 - Math.cos(2.0 * Math.PI * elapsed / 1000));
           morphProgressRef.current = env;
           const simGears = currentLetterRef.current.gears;
           Object.keys(simGears).forEach(k => {
@@ -2363,7 +2351,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             const tipRoundReleaseAlif = Math.pow(Math.max(0.0, (s - 0.76) / 0.24), 1.4);
             xAlif *= (1.0 - (0.20 + 0.16 * midSubRecessAlif) * (1.0 - 0.72 * tipRoundReleaseAlif) * Math.pow(-sinT, 0.75));
           }
-          let wyAlif = yCenterAlif + sinT * halfThickAlif;
+          const wyAlif = yCenterAlif + sinT * halfThickAlif;
 
           const mProg = morphProgressRef.current;
           x = xAlif + (x - xAlif) * mProg;
@@ -2563,12 +2551,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       const airwayParticles = sceneElementsRef.current?.airwayParticles;
       const particlePointsData = sceneElementsRef.current?.particlePointsData;
       const curPreset = currentLetterRef.current;
-      const isThroatActive =
-        Boolean(curPreset.isThroat) && !(neutralPreviewRef.current && !isSimulatingRef.current);
       const mProg = morphProgressRef.current;
 
       if (epiglottisPivot && epiglottisMesh && pharynxMesh && leftVocalCord && rightVocalCord && airwayParticles && particlePointsData) {
-        airwayParticles.visible = isThroatActive || isSimulatingRef.current;
+        airwayParticles.visible = isSimulatingRef.current && frame?.air !== "rest" && !frame?.stopped;
         const epiTilt = (currentGearsRef.current.epiglottisTilt || 0) / 100;
         epiglottisPivot.rotation.x = -0.16 - epiTilt * 0.84;
 
@@ -2578,12 +2564,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         const isAyn = curPreset.id === 'ayn';
         const isHaaPharyngeal = curPreset.id === 'haa_pharyngeal';
         const isGhayn = curPreset.id === 'ghayn';
-        const isKhaa = curPreset.id === 'khaa';
         const isVoicedThroat = isAyn || isGhayn;
-        const isHamzahShut = isHamzah && cordConstrict > 0.82;
 
         const cordGap = (1.0 - cordConstrict) * 0.045;
-        const cordFlutter = isVoicedThroat ? Math.sin(now * 0.05) * 0.003 : 0;
+        const cordFlutter = frame?.folds === "buzz" ? Math.sin(elapsed * 0.052) * 0.003 : 0;
         leftVocalCord.position.x = -cordGap + cordFlutter;
         rightVocalCord.position.x = cordGap - cordFlutter;
 
@@ -2724,23 +2708,16 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           colAttr.needsUpdate = true;
         }
 
-        // 4. ACOUSTIC AIRFLOW STREAM (Where the Air Touches)
-        if (isSimulatingRef.current || isThroatActive) {
+        if (airwayParticles.visible) {
           cameraDirty = true;
           const posAttr = airwayParticles.geometry.attributes.position as THREE.BufferAttribute;
-          const colAttr = airwayParticles.geometry.attributes.color as THREE.BufferAttribute;
           const posArray = posAttr.array as Float32Array;
-          const colArray = colAttr.array as Float32Array;
+          const restricted = frame?.air === "gentle" || frame?.air === "throughNose";
+          airwayParticles.geometry.setDrawRange(0, restricted ? PARTICLE_COUNT / 2 : PARTICLE_COUNT);
 
           for (let pi = 0; pi < particlePointsData.length; pi++) {
             const p = particlePointsData[pi];
-            p.t = (p.t + delta * 0.36 * p.speedOffset) % 1.0;
-
-            let activeT = p.t;
-            if (isHamzahShut) {
-              // Air trapped completely below closed vocal cords (شدة وانحباس)
-              activeT = p.t * 0.18;
-            }
+            const activeT = (p.t + elapsed * (restricted ? 0.00084 : 0.00165) * p.speedOffset) % 1;
 
             // Continuous curved airway from trachea (-0.88) through throat into mouth (+0.02)
             const py = -0.88 + activeT * 0.90;
@@ -2752,25 +2729,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             posArray[pIdx + 1] = py;
             posArray[pIdx + 2] = pz + p.laneZ;
 
-            if (isHamzahShut) {
-              // Crimson/amber pooling below closed vocal cords
-              colArray[pIdx] = 0.96;
-              colArray[pIdx + 1] = 0.25;
-              colArray[pIdx + 2] = 0.22;
-            } else if (isVoicedThroat || isAyn) {
-              // Golden buzzing acoustic waves for Voiced letters (جهر)
-              colArray[pIdx] = 0.98;
-              colArray[pIdx + 1] = 0.78;
-              colArray[pIdx + 2] = 0.16;
-            } else {
-              // Sky-blue smooth breath flow for Unvoiced letters (همس)
-              colArray[pIdx] = 0.26;
-              colArray[pIdx + 1] = 0.78;
-              colArray[pIdx + 2] = 0.98;
-            }
           }
           posAttr.needsUpdate = true;
-          colAttr.needsUpdate = true;
         }
       }
 
@@ -2806,7 +2766,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       }
     };
 
-    const animId = requestAnimationFrame(animate);
+    animId = requestAnimationFrame(animate);
     const activeSimRunRef = simRunIdRef;
 
     // Cleanup
@@ -2856,7 +2816,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       sceneElementsRef.current = null;
       renderer.dispose();
     };
-  }, [resolvedTheme]);
+  }, [resolvedTheme, DEFAULT_CAM]);
 
     useEffect(() => {
       if (!sceneElementsRef.current) return;

@@ -2,12 +2,14 @@
 
 import { useEffect, useState, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { useTeacherMode } from "@/context/TeacherModeContext";
 import MakhrajPractice from "@/components/practice/MakhrajPractice";
 import { stopLetterAudio } from "@/components/tajweed/CleanLetterAudio";
 import VocalTractViewer, { type VocalTractViewerHandle } from "@/components/tajweed/VocalTractViewer";
+import { flowTitle } from "@/components/tajweed/flowText";
 import {
   GEAR_DEFINITIONS,
   LETTER_PRESETS,
@@ -37,7 +39,10 @@ import {
   GraduationCap,
   ArrowRight,
   Check,
+  Wind,
 } from "lucide-react";
+
+const FlowLesson = dynamic(() => import("@/components/tajweed/FlowLesson"));
 
 type StudioLang = "en" | "ar" | "ml";
 const langListeners = new Set<() => void>();
@@ -88,7 +93,7 @@ export default function TajweedStudioPage() {
         .map((item) => item.letterId),
     [masteryStore]
   );
-  const [makhrajMode, setMakhrajMode] = useState<"learn" | "practice">("learn");
+  const [makhrajMode, setMakhrajMode] = useState<"learn" | "practice" | "flow">("learn");
 
   useEffect(() => {
     try {
@@ -115,7 +120,7 @@ export default function TajweedStudioPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+      if (!viewerRef.current || target?.matches("input, textarea, button, select, [contenteditable]")) {
         return;
       }
       if (e.code === "Space") {
@@ -380,8 +385,7 @@ export default function TajweedStudioPage() {
               <span>{t.studioTitle}</span>
             </h1>
 
-            {/* Mode Toggle: Learn Makhraj | Practice Makharij */}
-            <div className="flex items-center p-1 bg-slate-100/90 dark:bg-gray-800/90 rounded-2xl border border-slate-200/80 dark:border-gray-700/80 text-xs font-bold shadow-inner">
+            <div className="flex flex-wrap items-center p-1 bg-slate-100/90 dark:bg-gray-800/90 rounded-2xl border border-slate-200/80 dark:border-gray-700/80 text-xs font-bold shadow-inner">
               <button
                 type="button"
                 onClick={() => {
@@ -396,6 +400,15 @@ export default function TajweedStudioPage() {
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>{t.makharijTab}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { stopLetterAudio(); setMakhrajMode("flow"); }}
+                aria-pressed={makhrajMode === "flow"}
+                className="px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer text-sky-700 dark:text-sky-300 aria-pressed:bg-sky-700 aria-pressed:text-white"
+              >
+                <Wind className="w-4 h-4" />
+                {flowTitle[lang]}
               </button>
               <button
                 type="button"
@@ -485,7 +498,9 @@ export default function TajweedStudioPage() {
         )}
 
                 {/* Desktop 2-Column Layout (Makharijul Huroof: 3D Simulator & Letter Controls) */}
-        {makhrajMode === 'learn' ? (
+        {makhrajMode === "flow" ? (
+          <FlowLesson letter={currentLetter} selectLetter={selectLetter} lang={lang} />
+        ) : makhrajMode === 'learn' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
 
           {/* Left Column (Desktop): Letter Selection + 3D Viewport + 2 Divs under 3D */}

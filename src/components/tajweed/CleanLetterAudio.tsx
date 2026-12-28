@@ -70,6 +70,7 @@ const playQueuedForLetter = new Set<string>();
 // Global playback tracking
 let activeAudioElement: HTMLAudioElement | null = null;
 let currentlyPlayingLetter: string | null = null;
+let playbackGeneration = 0;
 const activeEndCallbacks = new Set<() => void>();
 
 /**
@@ -153,6 +154,8 @@ export function isLetterAudioPlaying(letter?: string): boolean {
  * Stop any currently playing letter audio immediately
  */
 export function stopLetterAudio(): void {
+  // An earlier chip tap may still be loading when the student opens the 3D lesson.
+  playbackGeneration++;
   if (activeAudioElement) {
     try {
       activeAudioElement.pause();
@@ -201,7 +204,12 @@ export async function playLetterAudio(
     // If not in blob cache, wait for existing pending fetch or start single fetch
     let blobUrl = audioBlobCache.get(src);
     if (!blobUrl) {
+      const generation = playbackGeneration;
       blobUrl = await preloadLetterAudio(letter);
+      if (generation !== playbackGeneration) {
+        onEnd?.();
+        return null;
+      }
     }
 
     // Stop another letter if it was playing
@@ -265,18 +273,20 @@ export default function CleanLetterAudio({
   lang = 'en',
   className = "",
 }: CleanLetterAudioProps) {
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [playingLetter, setPlayingLetter] = useState<string | null>(null);
+  const [loadedLetter, setLoadedLetter] = useState<string | null>(null);
+  const isPlaying = playingLetter === letter;
+  const isLoading = loadedLetter !== letter;
 
   // Preload audio blob into memory on mount or when letter changes
   useEffect(() => {
-    setIsLoading(true);
+    let active = true;
     preloadLetterAudio(letter)
       .catch(() => {})
       .finally(() => {
-        setIsLoading(false);
+        if (active) setLoadedLetter(letter);
       });
-    setIsPlaying(false);
+    return () => { active = false; };
   }, [letter]);
 
   // Clean up on component unmount
@@ -290,9 +300,9 @@ export default function CleanLetterAudio({
     // If already playing or fetch is pending, ignore extra clicks completely
     if (isLetterAudioPlaying(letter) || isAudioFetchPending(letter)) return;
 
-    setIsPlaying(true);
+    setPlayingLetter(letter);
     await playLetterAudio(letter, () => {
-      setIsPlaying(false);
+      setPlayingLetter(null);
     });
   }, [letter]);
 

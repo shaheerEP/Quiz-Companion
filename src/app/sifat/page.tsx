@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { GraduationCap, Play, Sparkles, Volume2, BookOpen } from "lucide-react";
+import dynamic from "next/dynamic";
+import { GraduationCap, Play, Sparkles, Volume2, BookOpen, Wind } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import SifatPractice from "@/components/practice/SifatPractice";
-import { playLetterAudio } from "@/components/tajweed/CleanLetterAudio";
+import { playLetterAudio, stopLetterAudio } from "@/components/tajweed/CleanLetterAudio";
+import { flowTitle } from "@/components/tajweed/flowText";
 import {
   LETTER_PRESETS,
   OPPOSITE_PAIRS,
@@ -16,7 +18,8 @@ import { SIFAH_SENSORY_MAP } from "@/data/masteryData";
 import { SifahIcon } from "@/components/learn/learnHelpers";
 import { useTeacherMode } from "@/context/TeacherModeContext";
 
-type SifatViewMode = "learn" | "practice";
+const FlowLesson = dynamic(() => import("@/components/tajweed/FlowLesson"));
+type SifatViewMode = "learn" | "practice" | "flow";
 
 export default function SifatPage() {
   const { teacherMode } = useTeacherMode();
@@ -25,6 +28,7 @@ export default function SifatPage() {
     () => findPresetByLetter("ب")?.id ?? LETTER_PRESETS[0]?.id ?? ""
   );
   const [activeChipKey, setActiveChipKey] = useState<string | null>(null);
+  const [flowLetter, setFlowLetter] = useState(() => findPresetByLetter("س")!);
 
   const nonOppositeSifaat = SIFAAT_DATA.filter(
     (s) => s.category === "non_opposite"
@@ -43,6 +47,7 @@ export default function SifatPage() {
     setActiveChipKey(`${chipId}-${rawChar}`);
     if (preset) {
       setPracticeLetterId(preset.id);
+      setFlowLetter(preset);
     }
   };
 
@@ -78,7 +83,7 @@ export default function SifatPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Learn vs Practice Toggle */}
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 text-xs font-bold">
+            <div className="flex flex-wrap items-center p-1 bg-slate-100 dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setMode("learn")}
@@ -90,6 +95,15 @@ export default function SifatPage() {
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Learn Sifat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { stopLetterAudio(); setMode("flow"); }}
+                aria-pressed={mode === "flow"}
+                className="px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer text-sky-700 dark:text-sky-300 aria-pressed:bg-sky-700 aria-pressed:text-white"
+              >
+                <Wind className="w-4 h-4" />
+                {flowTitle.en}
               </button>
               <button
                 type="button"
@@ -136,7 +150,12 @@ export default function SifatPage() {
         {/* ================================================================ */}
         {/* LEARN SIFAT VIEW                                                 */}
         {/* ================================================================ */}
-        {mode === "learn" ? (
+        {mode === "flow" ? (
+          <FlowLesson letter={flowLetter} selectLetter={preset => {
+            setFlowLetter(preset);
+            setPracticeLetterId(preset.id);
+          }} />
+        ) : mode === "learn" ? (
           <div className="flex flex-col gap-6">
             {/* Group 1: Opposite Pairs */}
             <section className="flex flex-col gap-3">
