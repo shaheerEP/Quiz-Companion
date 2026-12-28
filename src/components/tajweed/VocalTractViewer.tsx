@@ -181,8 +181,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const isSimulatingRef = useRef(false);
     const simulationStartTimeRef = useRef(0);
-    const simulationClipRef = useRef<{ profile: Profile; audio: HTMLAudioElement | null } | null>(null);
-    const simRunIdRef = useRef(0);
+    const simulationClipRef = useRef<Profile | null>(null);
     const morphProgressRef = useRef(neutralPreview ? 0.0 : 1.0);
     const isRestingAtAlifRef = useRef(neutralPreview);
 
@@ -289,7 +288,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       if (prevLetterIdRef.current !== letter.id) {
         prevLetterIdRef.current = letter.id;
         prevNeutralRef.current = neutralPreview;
-        simRunIdRef.current++;
         isSimulatingRef.current = false;
         isRestingAtAlifRef.current = neutralPreview;
         isPlayingSimRef.current = false;
@@ -302,7 +300,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       } else if (prevNeutralRef.current !== neutralPreview) {
         prevNeutralRef.current = neutralPreview;
         if (neutralPreview) {
-          simRunIdRef.current++;
           isSimulatingRef.current = false;
           isRestingAtAlifRef.current = true;
           isPlayingSimRef.current = false;
@@ -511,21 +508,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       simulationStartTimeRef.current = performance.now();
       sceneElementsRef.current?.markDirty(4);
 
-      const runId = ++simRunIdRef.current;
-      simulationClipRef.current = null;
-      if (playAudio) {
-        const clip = { profile: sukoonProfile(ltr), audio: null as HTMLAudioElement | null };
-        simulationClipRef.current = clip;
-        playLetterAudio(ltr.letter).then(audio => {
-          if (simRunIdRef.current !== runId) return;
-          if (audio && !audio.paused) clip.audio = audio;
-          else simulationClipRef.current = null;
-        });
-      }
+      simulationClipRef.current = sukoonProfile(ltr);
+      if (playAudio) void playLetterAudio(ltr.letter);
     };
 
     const resetToMakhraj = () => {
-      simRunIdRef.current++;
       stopLetterAudio();
       isPlayingSimRef.current = false;
       emitSimState();
@@ -1622,7 +1609,21 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       depthWrite: false
     });
     const airwayParticles = new THREE.Points(particleGeom, particleMat);
-    airwayParticles.renderOrder = 3;
+    particleMat.depthTest = false;
+    airwayParticles.frustumCulled = false;
+    airwayParticles.renderOrder = 20;
+    const ring = new THREE.TorusGeometry(0.044, 0.006, 6, 28);
+    const gold = new THREE.MeshBasicMaterial({
+      color: 0xffc443, transparent: true, depthWrite: false, depthTest: false,
+    });
+    const waves = Array.from({ length: 8 }, () => {
+      const wave = new THREE.Mesh(ring, gold);
+      wave.renderOrder = 21;
+      throatRoot.add(wave);
+      return wave;
+    });
+    const axis = new THREE.Vector3(0, 0, 1);
+    const point = new THREE.Vector3();
     throatRoot.add(airwayParticles);
 
     // Orbit pointer events & render dirty state
@@ -1974,13 +1975,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       let gearDelta = 0;
 
-      // Match the cutaway's recording clock. Silent previews keep their
-      // original one-second movement, including when playback is unavailable.
+      // Slow teaching clock, independent of pauses in individual recordings.
       const clip = isSimulatingRef.current ? simulationClipRef.current : null;
-      const elapsed = clip ? (clip.audio?.currentTime ?? 0) * 1000 : now - simulationStartTimeRef.current;
-      const frame = clip ? flowFrame(clip.profile, elapsed) : null;
+      const elapsed = (now - simulationStartTimeRef.current) / 3;
+      const frame = clip ? flowFrame(clip, elapsed) : null;
       if (isSimulatingRef.current) {
-        const done = clip ? clip.audio?.paused : elapsed >= 1000;
+        const done = !clip || elapsed >= clip.end;
         if (done) {
           isSimulatingRef.current = false;
           isPlayingSimRef.current = false;
@@ -2708,29 +2708,63 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           colAttr.needsUpdate = true;
         }
 
-        if (airwayParticles.visible) {
+        for (const wave of waves) wave.visible = false;
+        if (airwayParticles.visible && frame && clip) {
           cameraDirty = true;
-          const posAttr = airwayParticles.geometry.attributes.position as THREE.BufferAttribute;
-          const posArray = posAttr.array as Float32Array;
-          const restricted = frame?.air === "gentle" || frame?.air === "throughNose";
-          airwayParticles.geometry.setDrawRange(0, restricted ? PARTICLE_COUNT / 2 : PARTICLE_COUNT);
-
-          for (let pi = 0; pi < particlePointsData.length; pi++) {
-            const p = particlePointsData[pi];
-            const activeT = (p.t + elapsed * (restricted ? 0.00084 : 0.00165) * p.speedOffset) % 1;
-
-            // Continuous curved airway from trachea (-0.88) through throat into mouth (+0.02)
-            const py = -0.88 + activeT * 0.90;
-            const pz = -0.62 + Math.sin(activeT * Math.PI * 0.48) * 0.36;
-            const px = p.laneX * (1.0 - activeT * 0.3);
-
-            const pIdx = pi * 3;
-            posArray[pIdx] = px;
-            posArray[pIdx + 1] = py;
-            posArray[pIdx + 2] = pz + p.laneZ;
-
+          const nasal = frame.air === "throughNose";
+          const lateral = frame.active && clip.letter === "ل";
+          const narrow = frame.active && "صسز".includes(clip.letter);
+          const restricted = frame.air === "gentle" || nasal;
+          const V = THREE.Vector3;
+          const path = [new V(0,-0.88,-0.62), vocalCordsPivot.position.clone(), new V(0,-0.23,-0.49)];
+          if (nasal) {
+            path.push(new V(0,0.28,-0.37), new V(0,0.61,0.04), new V(0,0.56,0.78), new V(0,0.36,1.23));
+          } else {
+            // Sample the deformed dorsal surface. The upper midline is at theta = π/2.
+            for (let row = 6; row <= 54; row += 4) {
+              const u = lateral && row >= 34 ? 4 : TONGUE_SEGS_U / 4;
+              const index = 3 * (row * (TONGUE_SEGS_U + 1) + u);
+              const v = new V().fromArray(tonguePositions, index);
+              const gap = getPalateCeilingY(v.x, v.z) - v.y;
+              v.y += Math.max(0.004, Math.min(narrow ? 0.035 : 0.09, gap / 2));
+              path.push(v);
+            }
+            path.push(new V(0,0,0.94), new V(0,0,1.1), new V(0,0,1.42));
           }
-          posAttr.needsUpdate = true;
+          const route = new THREE.CatmullRomCurve3(path);
+          const count = restricted ? PARTICLE_COUNT / 2 : PARTICLE_COUNT;
+          particleGeom.setDrawRange(0, count);
+          for (let i = 0; i < count; i++) {
+            const p = particlePointsData[i];
+            const t = (i / count + elapsed * (restricted ? 0.002 : 0.0035)) % 1;
+            route.getPointAt(t, point);
+            if (lateral && i % 2) point.x *= -1;
+            point.x += p.laneX * (narrow ? 0.08 : 0.35);
+            point.z += p.laneZ * 0.2;
+            point.toArray(particlePositions, i * 3);
+          }
+          particleGeom.attributes.position.needsUpdate = true;
+
+          // Gold denotes audible sound, including friction without voicing.
+          const source = !frame.active || nasal ? 0.06
+            : frame.released ? (clip.letter === "ق" ? 0.42 : clip.letter === "ب" ? 0.87 : 0.76)
+            : "ثذظسزصف".includes(clip.letter) ? 0.79
+            : clip.letter === "ش" ? 0.66 : "خغ".includes(clip.letter) ? 0.36
+            : clip.letter === "ح" ? 0.2 : 0.06;
+          const n = frame.released ? 2 : source > 0.6 ? 4 : waves.length;
+          for (let i = 0; i < n && frame.sound !== "breathOnly"; i++) {
+            const wave = waves[i];
+            const t = source + ((i / n + elapsed * 0.004) % 1) * (1 - source);
+            wave.visible = true;
+            route.getPointAt(t, wave.position);
+            const tangent = route.getTangentAt(t);
+            if (lateral && i % 2) {
+              wave.position.x *= -1;
+              tangent.x *= -1;
+            }
+            wave.quaternion.setFromUnitVectors(axis, tangent);
+            wave.scale.setScalar(1 + Math.max(0, t - 0.88) * 9);
+          }
         }
       }
 
@@ -2767,11 +2801,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
 
     animId = requestAnimationFrame(animate);
-    const activeSimRunRef = simRunIdRef;
 
     // Cleanup
     return () => {
-      activeSimRunRef.current++;
       stopLetterAudio();
       cancelAnimationFrame(animId);
       domEl.removeEventListener('pointerdown', onPointerDown);

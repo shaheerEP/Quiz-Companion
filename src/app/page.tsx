@@ -623,6 +623,12 @@ export default function TajweedStudioPage() {
 
                   {/* Div 1 under 3D Section: Viewport Toggles Toolbar */}
                   <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-sm flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                    <button type="button" disabled={isPlayingSimulation}
+                      onClick={() => viewerRef.current?.triggerSimulation(false)}
+                      className="rounded-xl bg-slate-900 px-3 py-1.5 font-bold disabled:opacity-60 cursor-pointer">
+                      <span className="text-cyan-300">▶ • {lang === "ar" ? "الهواء" : lang === "ml" ? "വായു" : "Air"}</span>
+                      <span className="text-amber-300"> ◎ {lang === "ar" ? "الصوت" : lang === "ml" ? "ശബ്ദം" : "Sound"}</span>
+                    </button>
                     {/* Anatomy Parts Toggle Button */}
                     <button
                       type="button"

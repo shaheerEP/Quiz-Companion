@@ -35,10 +35,6 @@ function examples(letter: string) {
   return Array.from(group).filter(c => c !== letter).map(c => findPresetByLetter(c)!);
 }
 
-function seconds(ms: number) {
-  return (Math.round(ms / 10) / 100).toFixed(2) + " s";
-}
-
 function FlowPlayer({ profile, lang }: { profile: Profile; lang: FlowLanguage }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pins = useRef({} as Record<Landmark, HTMLDivElement>);
@@ -57,7 +53,7 @@ function FlowPlayer({ profile, lang }: { profile: Profile; lang: FlowLanguage })
   }
 
   const { consonant, release, end } = profile;
-  const duration = clip.duration || end;
+  const duration = end;
   const ms = position ?? (consonant + (release ?? end)) / 2;
   const frame = flowFrame(profile, ms);
   const segments = useMemo(() => {
@@ -110,43 +106,34 @@ function FlowPlayer({ profile, lang }: { profile: Profile; lang: FlowLanguage })
 
   useEffect(() => {
     if (!playing) return;
-    const player = audio.current!;
+    let last = performance.now();
     let animation: number;
-    const tick = () => {
-      setPosition(player.currentTime * 1000);
-      if (!player.paused) animation = requestAnimationFrame(tick);
+    const tick = (now: number) => {
+      const delta = Math.max(0, now - last) * speed / 3;
+      last = now;
+      setPosition(previous => Math.min(end, (previous ?? 0) + delta));
+      animation = requestAnimationFrame(tick);
     };
     animation = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animation);
-  }, [playing]);
+  }, [playing, speed, end]);
+
+  if (playing && ms >= end) setPlaying(false);
 
   function seek(time: number) {
-    audio.current?.pause();
+    setPlaying(false);
     setPosition(time);
   }
 
   function play(restart = false) {
-    const player = audio.current!;
-    if (!restart && playing) {
-      seek(player.currentTime * 1000);
-      return;
-    }
-    const time = restart || ms >= end ? 0 : position ?? 0;
-    player.currentTime = time / 1000;
-    player.playbackRate = speed;
-    setPosition(time);
-    player.play().catch(error => {
-      if (error.name !== "AbortError") {
-        setClip(current => current.letter === profile.letter ? { ...current, error: true } : current);
-        setPlaying(false);
-      }
-    });
+    audio.current?.pause();
+    if (restart || ms >= end || position === null) setPosition(0);
+    setPlaying(restart || !playing);
   }
 
   return (
     <div className="overflow-hidden rounded-3xl bg-[#101d30] text-white shadow-sm">
-      <audio ref={audio} preload="auto" onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)} onEnded={() => { setPosition(duration); setPlaying(false); }} />
+
       <div className="relative h-[300px] sm:h-[395px] xl:h-[435px] bg-[radial-gradient(ellipse_at_center,#244858,#111f32_73%)]">
         <canvas ref={canvas} aria-label={flowTitle[lang]} className="block w-full h-full touch-none cursor-grab active:cursor-grabbing" />
         {sceneError ? (
@@ -181,28 +168,29 @@ function FlowPlayer({ profile, lang }: { profile: Profile; lang: FlowLanguage })
             <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold" style={{ color }}>
               <Icon size={16} />{labels[id][lang]}
             </span>
-            <span className="text-[11px] sm:text-sm">{labels[frame[id]][lang]}</span>
+            <span className="text-[11px] sm:text-sm">{labels[id === "sound" && frame.active && profile.letter === "ه" ? "hiss" : frame[id]][lang]}</span>
           </button>
         ))}
       </div>
       <div className="px-3 sm:px-5 py-3 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-3" dir="ltr">
-          <button type="button" onClick={() => play()} disabled={!clip.duration || clip.error}
+          <button type="button" onClick={() => play()}
             className="flex items-center gap-1.5 rounded-xl bg-emerald-400 text-slate-950 hover:bg-emerald-300 font-bold text-sm px-3 py-2.5 cursor-pointer disabled:opacity-50">
             {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
             {labels[playing ? "pause" : "play"][lang]}
           </button>
-          <button type="button" aria-label={labels.replay[lang]} title={labels.replay[lang]} disabled={!clip.duration || clip.error}
+          <button type="button" aria-label={labels.replay[lang]} title={labels.replay[lang]}
             onClick={() => play(true)} className="p-2 hover:bg-white/10 rounded-lg cursor-pointer disabled:opacity-50"><RotateCcw size={17} /></button>
-          <span className="text-xs tabular-nums text-slate-300">{seconds(ms)} / {seconds(duration)}</span>
+          <span className="text-xs tabular-nums text-slate-300">{Math.round(ms / duration * 100)}%</span>
           <select value={speed} onChange={e => {
             const rate = Number(e.target.value);
             setSpeed(rate);
-            audio.current!.playbackRate = rate;
+
           }} aria-label={labels.speed[lang]} className="ms-auto text-xs sm:text-sm rounded-lg bg-slate-700 px-1 py-2 cursor-pointer">
             {[1, 0.75, 0.5, 0.25].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
           </select>
         </div>
+        <audio ref={audio} controls preload="metadata" className="w-full h-9" onPlay={() => setPlaying(false)} />
         {clip.error && <p role="alert" className="text-sm text-amber-300">{labels.audioError[lang]}</p>}
         <div className="flex gap-3 items-center" dir="ltr">
           <div className="space-y-1">
@@ -225,18 +213,17 @@ function FlowPlayer({ profile, lang }: { profile: Profile; lang: FlowLanguage })
             <span className="absolute inset-y-0 w-0.5 bg-white shadow-md before:absolute before:-top-1 before:-left-1 before:w-2.5 before:h-2.5 before:bg-white before:rounded-full"
               style={{ left: `calc(${ms / duration * 100}% - 1px)` }} />
             <input type="range" min={0} max={duration} step={1} value={ms}
-              aria-label={labels.seek[lang]} aria-valuetext={seconds(ms)}
+              aria-label={labels.seek[lang]} aria-valuetext={labels[frame.phase][lang]}
               onChange={e => seek(Number(e.target.value))}
               className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize" />
           </div>
         </div>
         <div className="flex gap-2" dir="ltr">
-          {segments.map(({ from, to, midpoint, state }) => (
+          {segments.map(({ from, midpoint, state }) => (
             <button key={from} type="button" onClick={() => seek(midpoint)}
               aria-pressed={state.phase === frame.phase}
               className="flex-1 rounded-xl py-1.5 px-1 bg-white/5 border border-white/10 text-xs sm:text-sm cursor-pointer hover:bg-white/10 aria-pressed:bg-emerald-400/15 aria-pressed:border-emerald-300/60 aria-pressed:text-emerald-200">
               <strong className="block">{labels[state.phase][lang]}</strong>
-              <span className="tabular-nums text-xs">{seconds(to - from)}</span>
             </button>
           ))}
         </div>
