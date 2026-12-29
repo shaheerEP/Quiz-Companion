@@ -40,7 +40,9 @@ export function flowFrame(p: Profile, ms: number) {
   const approach = Math.max(0, Math.min(1, 1 + (ms - p.consonant) / 85));
   const relax = Math.max(0, Math.min(1, (ms - (p.release ?? p.end)) / (p.release ? 42 : 90)));
   const pose = approach * (1 - relax);
-  return { phase, air, sound, folds, active, stopped, released, pose } as const;
+  // One brief tongue-tip tap, shared by the two views of rāʼ.
+  const tap = p.letter === "ر" ? Math.exp(-(((ms - p.consonant - 65) / 27) ** 2)) : 1;
+  return { phase, air, sound, folds, active, stopped, released, pose, tap } as const;
 }
 
 // Approximate landmarks in the decoded Huroof MP3 clips, in milliseconds.

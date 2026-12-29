@@ -33,6 +33,7 @@ import {
   type LetterMasteryData,
   type SortItem,
 } from "@/data/masteryData";
+import ui from "@/components/tajweed/Studio.module.css";
 import PracticeStepper, { type StageNumber } from "@/components/learn/PracticeStepper";
 import {
   GentleFeedbackBanner,
@@ -347,7 +348,7 @@ function MakhrajPracticeInner({ data, onNavigateLetter }: InnerProps) {
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* Compact Letter Practice Header + Stepper */}
-      <div className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
+      <div className={`${ui.card} flex flex-col gap-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button

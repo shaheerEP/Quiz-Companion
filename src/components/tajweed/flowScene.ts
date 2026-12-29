@@ -115,7 +115,7 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
   for (let y = 271; y <= 295; y += 10) {
     oval([133, y, 2], [9, 4, 5], "#e8af94");
   }
-  section([[130, 246], [116, 226], [113, 210], [123, 219], [136, 234]], "#de766d", 5);
+  const epiglottis = section([[130, 246], [116, 226], [113, 210], [123, 219], [136, 234]], "#de766d", 5);
   section([[131, 219], [137, 206], [174, 207], [188, 217], [155, 237]], "#a94753", -4, 4);
   const leftFold = oval([93, 260, 5], [12, 5, 9], "#f7d3c9");
   const rightFold = oval([125, 260, 5], [12, 5, 9], "#f7d3c9");
@@ -152,12 +152,12 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     const middle = weight("جشي");
     const dorsal: Point[] = [
       [136, 222], [120 - 11 * weight("حع"), 192],
-      [119 - 12 * weight("خغ"), 163 - 16 * back],
+      [119 - 8 * weight("خغ") - 7 * weight("عح"), 163 - 16 * back],
       [133, 153 - 28 * weight("ق") - 18 * weight("كغخ") - 9 * weight("طظضص")],
       [151, 150 - 26 * weight("ك") - 19 * weight("قج") - 13 * weight("شيض")],
       [174, 155 - 31 * weight("ج") - 22 * weight("شضي") - 8 * tip],
       [191, 159 - 25 * tip - 11 * middle - 13 * weight("ض") - 6 * sibilant - 8 * dental],
-      [202 + 21 * dental + 5 * sibilant + 4 * weight("تدط"), 161 - 32 * tip - 15 * dental - 8 * sibilant],
+      [202 + 21 * dental + 3 * sibilant + 4 * weight("تدط"), 161 - 32 * tip - 15 * dental + 6 * sibilant],
     ];
     const surface = new THREE.CatmullRomCurve3(dorsal.map(point)).getPoints(slices);
     for (let i = 0; i <= slices; i++) {
@@ -206,7 +206,10 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     const middle = "شجي".includes(letter) ? pose : 0;
     const back = "خغقك".includes(letter) ? pose : 0;
     const lip = letter === "ف" ? pose : 0;
-    return path([...airway, [126, 139 - 10 * back], [153, 137 - 6 * middle - 8 * back],
+    const throat = "عح".includes(letter) ? pose : 0;
+    const entrance: Point[] = [[111, 298], [109, 260], [106 - 4 * throat, 221],
+      [104 - 2 * throat, 180], [105, 147]];
+    return path([...entrance, [126, 139 - 10 * back], [153, 137 - 6 * middle - 8 * back],
       [177, 137 - 8 * middle - 4 * tip], [202, 146 - 11 * tip, 21 + 14 * tip],
       [222, 151 - 6 * lip], [242, 152 - 3 * lip], [275, 153], [308, 155]]);
   }
@@ -227,8 +230,7 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     const { letter } = p;
     const frame = flowFrame(p, ms);
     // Rā' has one light tap, rather than a sustained seal at the ridge.
-    const tap = letter === "ر" && frame.active ? Math.exp(-(((ms - p.consonant - 65) / 27) ** 2)) : 0;
-    const pose = letter === "ر" ? frame.pose * (0.76 + 0.24 * tap) : frame.pose;
+    const pose = frame.pose * (0.76 + 0.24 * frame.tap);
     if (lastLetter !== letter || pose !== lastPose) {
       setTongue(letter, pose);
       oral = mouthPath(letter, pose);
@@ -240,7 +242,10 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     const lip = letter === "ف" ? pose : 0;
     upperLip.position.copy(point([233 + round * 6, 139 + 5 * seal, 6]));
     lowerLip.position.copy(point([232 + round * 6 - 9 * lip, 166 - 6 * seal - 13 * lip, 6]));
-    velum.rotation.z = p.nasal ? pose * 1.29 : 0;
+    velum.rotation.z = p.nasal ? pose * 1.05 : 0;
+    const narrowing = "عح".includes(letter) ? pose : 0;
+    epiglottis.position.x = -6 * narrowing;
+    epiglottis.position.y = 4 * narrowing;
     const buzz = frame.folds === "buzz" && layers.folds;
     const flutter = Math.sin(ms * 0.052);
     const gap = frame.folds === "shut" ? 0 : frame.folds === "buzz" ? 1.6 + (buzz ? 1.5 * flutter : 0) : 5;

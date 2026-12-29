@@ -66,7 +66,7 @@ export interface LetterPreset {
   isThroat?: boolean;
   throatFloor?: 'aqsa' | 'wasat' | 'adna';
   throatTwinId?: string;
-  fingerGuide?: {
+  practiceGuide?: {
     en: string;
     ar: string;
     ml: string;
@@ -97,10 +97,10 @@ export const LETTER_PRESETS: LetterPreset[] = [
     isThroat: true,
     throatFloor: 'aqsa',
     throatTwinId: 'haa_light',
-    fingerGuide: {
-      en: 'Place 2 fingers in the soft hollow pit right above your collarbone. Say "أَءْ" — feel the sudden firm stop inside your voice box!',
-      ar: 'ضع إصبعين في نقرة الحنجرة فوق عظم الترقوة تماماً. انطق (أَءْ) وستشعر بالقفل الفوري للأوتار الصوتية وانحباس النفس والصوت!',
-      ml: 'കോളർ ബോണിന് മുകളിലുള്ള കുഴിയിൽ 2 വിരലുകൾ വെച്ച് "അഅ്" എന്ന് പറയുമ്പോൾ ശബ്ദവാതിൽ പെട്ടെന്ന് അടയുന്നത് അനുഭവപ്പെടും!'
+    practiceGuide: {
+      en: 'Say “أَءْ”. Listen for the sudden stop after the opening vowel. Watch the vocal folds close.',
+      ar: 'انطق (أَءْ). لاحظ توقّف الصوت بعد الفتحة وشاهد انطباق الوترين الصوتيين.',
+      ml: '“أَءْ” എന്ന് പറയൂ. ഫത്‌ഹയ്ക്ക് ശേഷം ശബ്ദം പെട്ടെന്ന് നിൽക്കുന്നത് കേൾക്കൂ. സ്വരതന്തികൾ അടയുന്നത് ശ്രദ്ധിക്കൂ.'
     },
     twinSummary: {
       en: 'Gate 100% Shut (قفل تام بلا نَفَس)',
@@ -143,10 +143,10 @@ export const LETTER_PRESETS: LetterPreset[] = [
     isThroat: true,
     throatFloor: 'aqsa',
     throatTwinId: 'hamzah',
-    fingerGuide: {
-      en: 'Keep 2 fingers above your collarbone and say "أَهْ". Unlike Hamzah, feel warm, continuous air gliding smoothly without a hard stop.',
-      ar: 'أبق إصبعين فوق الترقوة وانطق (أَهْ). بعكس الهمزة، ستشعر بجريان هواء دافئ مستمر دون أي انغلاق حاد.',
-      ml: 'കോളർ ബോണിന് മുകളിൽ വിരലുകൾ വെച്ച് "അഹ്" എന്ന് പറയുമ്പോൾ ശ്വാസം തടസ്സമില്ലാതെ ഒഴുകുന്നത് അനുഭവപ്പെടും.'
+    practiceGuide: {
+      en: 'Say “أَهْ”. Watch the vocal folds open. Listen for the soft sound of breath after the vowel.',
+      ar: 'انطق (أَهْ). شاهد تباعد الوترين الصوتيين واستمع إلى صوت النَّفَس الخفيف بعد الفتحة.',
+      ml: '“أَهْ” എന്ന് പറയൂ. സ്വരതന്തികൾ അകലുന്നത് ശ്രദ്ധിക്കൂ. ഫത്‌ഹയ്ക്ക് ശേഷം ശ്വാസത്തിന്റെ നേരിയ ശബ്ദം കേൾക്കൂ.'
     },
     twinSummary: {
       en: 'Gate Slightly Open (جريان النفس الدافئ)',
@@ -158,7 +158,7 @@ export const LETTER_PRESETS: LetterPreset[] = [
       category: 'Halqiyyah (Throat)',
       zoneLabel: 'Bottom of Throat',
       desc: 'Halqiyyah — Bottom of the throat (deepest part).',
-      sifah: 'Light • Pure Breath Flow (همس ورخاوة)'
+      sifah: 'Light • Continuous breathy sound (همس ورخاوة)'
     },
     ar: {
       title: 'مخرج حرف الهاء (هـ)',
@@ -189,15 +189,15 @@ export const LETTER_PRESETS: LetterPreset[] = [
     isThroat: true,
     throatFloor: 'wasat',
     throatTwinId: 'haa_pharyngeal',
-    fingerGuide: {
-      en: 'Place 2 fingers right on the middle of your neck (Adam’s apple). Say "أَعْ" — feel the throat squeeze inward and buzz warmly!',
-      ar: 'ضع إصبعين على تفاحة آدم في وسط الرقبة. انطق (أَعْ) وستشعر بلسان المزمار يرجع للوراء واهتزاز صوتي واضح!',
-      ml: 'തൊണ്ടമുഴയിൽ വിരലുകൾ വെച്ച് "അഅ്" എന്ന് പറയുമ്പോൾ നടുഭാഗം ഉള്ളിലേക്ക് വലിഞ്ഞ് വൈബ്രേഷൻ ഉണ്ടാകുന്നത് അനുഭവപ്പെടും.'
+    practiceGuide: {
+      en: 'Say “أَعْ” gently. Watch the tongue root draw back and narrow the middle of the throat. Listen for the voice.',
+      ar: 'انطق (أَعْ) برفق. لاحظ كيف يتراجع جذر اللسان فيضيق وسط الحلق. استمع إلى صوت العين المجهور.',
+      ml: '“أَعْ” എന്ന് പതുക്കെ പറയൂ. നാവിന്റെ വേര് പിന്നോട്ട് നീങ്ങി തൊണ്ടയുടെ നടുഭാഗം ഇടുങ്ങുന്നത് നോക്കൂ. ശബ്ദത്തിലെ വിറയൽ ശ്രദ്ധിക്കൂ.'
     },
     twinSummary: {
-      en: 'Firm Squeeze + Voice Buzz (جهر وتوسط)',
+      en: 'Narrowing with voice (جهر وتوسط)',
       ar: 'رجوع لسان المزمار مع جهر الصوت',
-      ml: 'ശക്തമായ സങ്കോചവും ശബ്ദ വൈബ്രേഷനും'
+      ml: 'തൊണ്ട ഇടുങ്ങുന്നു, സ്വരതന്തികൾ വിറയ്ക്കുന്നു'
     },
     en: {
       title: 'Makhraj of Ayn (ع)',
@@ -235,15 +235,15 @@ export const LETTER_PRESETS: LetterPreset[] = [
     isThroat: true,
     throatFloor: 'wasat',
     throatTwinId: 'ayn',
-    fingerGuide: {
-      en: 'Touch the middle of your neck and compare "أَعْ" (buzzing) with "أَحْ" (smooth air!). Feel the throat narrow with zero vocal cord buzz.',
-      ar: 'المس وسط الرقبة وقارن بين (أَعْ) بالاهتزاز و(أَحْ) بالنفس الصافي. ستشعر بتضيق الحلق مع سكون تام للأوتار.',
-      ml: 'തൊണ്ടയുടെ മധ്യത്തിൽ തൊട്ട് നോക്കുക: ഐനിൽ (ع) വിറയൽ ഉണ്ടാകുമ്പോൾ, ഹാഇൽ (ح) യാതൊരു വിറയലുമില്ലാതെ വെറും കാറ്റ് മാത്രം ഒഴുകുന്നു!'
+    practiceGuide: {
+      en: 'Compare “أَحْ” with “أَعْ”. Both narrow the middle of the throat. Listen for the breath in ح.',
+      ar: 'قارن بين (أَحْ) و(أَعْ). يضيق وسط الحلق في الحرفين. استمع إلى جريان النَّفَس في الحاء.',
+      ml: '“أَحْ”, “أَعْ” എന്നിവ താരതമ്യം ചെയ്യൂ. രണ്ടിലും തൊണ്ടയുടെ നടുഭാഗം ഇടുങ്ങുന്നു. ح യിൽ ശ്വാസം ഒഴുകുന്നത് ശ്രദ്ധിക്കൂ.'
     },
     twinSummary: {
-      en: 'Smooth Squeeze + Whisper Air (همس صافٍ)',
+      en: 'Narrowing with breath (همس ورخاوة)',
       ar: 'تضيق لطيف مع جريان النفس بلا اهتزاز',
-      ml: 'മൃദുവായ ചുരുങ്ങലും വെറും കാറ്റും'
+      ml: 'തൊണ്ട ഇടുങ്ങുന്നു, ശ്വാസം ഒഴുകുന്നു'
     },
     en: {
       title: 'Makhraj of Haa (ح)',
@@ -276,15 +276,15 @@ export const LETTER_PRESETS: LetterPreset[] = [
     letter: 'غ',
     sukoonText: 'غْ',
     isHeavy: true,
-    dorsalMode: 'qaaf_posterior',
+    dorsalMode: 'uvular_fricative',
     phoneticSound: 'أَغْ',
     isThroat: true,
     throatFloor: 'adna',
     throatTwinId: 'khaa',
-    fingerGuide: {
-      en: 'Tuck 2 fingers right under your chin where the jaw meets the top of your neck. Say "أَغْ" — feel the back tongue push up and vibrate!',
-      ar: 'ضع إصبعين أسفل الذقن مباشرة عند التقاء الفك بالرقبة. انطق (أَغْ) وستشعر بارتفاع جذر اللسان واهتزاز الصوت المفخّم!',
-      ml: 'താടിയെല്ലിന് തൊട്ടുതാഴെ വിരലുകൾ വെച്ച് "അഗ്" എന്ന് പറയുമ്പോൾ നാവിന്റെ മുരട് ഉയർന്നു വിറക്കുന്നത് അനുഭവപ്പെടും.'
+    practiceGuide: {
+      en: 'Say “أَغْ”. Watch the back of the tongue rise. A small gap stays open near the top of the throat. Listen for the voiced sound.',
+      ar: 'انطق (أَغْ). لاحظ ارتفاع أقصى اللسان وبقاء فرجة ضيقة في أدنى الحلق. استمع إلى صوت الغين المجهور.',
+      ml: '“أَغْ” എന്ന് പറയൂ. നാവിന്റെ പിൻഭാഗം ഉയരുമ്പോഴും തൊണ്ടയുടെ മുകൾഭാഗത്ത് ചെറിയ വിടവ് കാണാം. ശബ്ദത്തിലെ വിറയൽ ശ്രദ്ധിക്കൂ.'
     },
     twinSummary: {
       en: 'Voiced Vibration + Heavy (جهر + تفخيم)',
@@ -322,15 +322,15 @@ export const LETTER_PRESETS: LetterPreset[] = [
     letter: 'خ',
     sukoonText: 'خْ',
     isHeavy: true,
-    dorsalMode: 'qaaf_posterior',
+    dorsalMode: 'uvular_fricative',
     phoneticSound: 'أَخْ',
     isThroat: true,
     throatFloor: 'adna',
     throatTwinId: 'ghayn',
-    fingerGuide: {
-      en: 'Place 2 fingers under the corner of your chin and say "أَخْ". Feel the back tongue rise while unvoiced air scrapes across the top of the throat.',
-      ar: 'ضع إصبعين تحت زاوية الفك وانطق (أَخْ). ستشعر بارتفاع اللسان واحتكاك خشن للنفس دون اهتزاز الأوتار الصوتية.',
-      ml: 'താടിയുടെ താഴെ വിരലുകൾ വെച്ച് "അഖ്" എന്ന് പറയുമ്പോൾ നാവിന്റെ അടിഭാഗം ഉയർന്ന് വിറയലില്ലാതെ പരുക്കൻ ശ്വാസം ഉരസിപ്പോകുന്നത് അനുഭവപ്പെടും.'
+    practiceGuide: {
+      en: 'Compare “أَخْ” with “أَغْ”. Watch the narrow gap near the top of the throat. Listen for the breath passing through it in خ.',
+      ar: 'قارن بين (أَخْ) و(أَغْ). لاحظ الفرجة الضيقة في أدنى الحلق واستمع إلى جريان النَّفَس منها في الخاء.',
+      ml: '“أَخْ”, “أَغْ” എന്നിവ താരതമ്യം ചെയ്യൂ. തൊണ്ടയുടെ മുകൾഭാഗത്തെ ചെറിയ വിടവ് നോക്കൂ. خ യിൽ അതിലൂടെ ശ്വാസം ഒഴുകുന്നത് ശ്രദ്ധിക്കൂ.'
     },
     twinSummary: {
       en: 'Unvoiced Air Scrape + Heavy (همس + تفخيم)',
@@ -462,8 +462,8 @@ export const LETTER_PRESETS: LetterPreset[] = [
       desc: 'ശജരിയ്യത്ത് (شجرية) — നാവിന്റെ മധ്യവും അണ്ണാക്കും.',
       sifah: 'ശിദ്ദത്ത്, ജഹ്ർ'
     },
-    gears: { jawOpen: 24, tipElevation: -24, tipForward: -32, backIstila: 10, middleArch: 98, lateralSpread: 45, greenPointPos: 91, upperOpacity: 56 },
-    greenCoords: { x: 0.0, y: 0.405, z: 0.58, rx: -0.36 }
+    gears: { jawOpen: 24, tipElevation: -24, tipForward: -32, backIstila: 10, middleArch: 98, lateralSpread: 45, greenPointPos: 56, upperOpacity: 56 },
+    greenCoords: { x: 0.0, y: 0.48, z: 0.205, rx: -0.36 }
   },
   // 4. Sheen (ش)
   {
@@ -774,22 +774,22 @@ export const LETTER_PRESETS: LetterPreset[] = [
     en: {
       title: 'Makhraj of Saad (ص)',
       category: 'Asaliyyah (Whistling)',
-      zoneLabel: 'Tip of Tongue Between Front Teeth',
-      desc: 'Asaliyyah — Tip of the tongue between the upper and lower front teeth.',
+      zoneLabel: 'Tongue tip behind the lower incisors',
+      desc: 'Keep the tip just behind the lower front teeth. Air passes down the middle of the tongue and out between the teeth.',
       sifah: 'Heavy (Whistle)'
     },
     ar: {
       title: 'مخرج حرف الصاد (ص)',
       category: 'أسلية',
-      zoneLabel: 'رأس اللسان بين الثنايا',
-      desc: 'أسلية — رأس اللسان بين صفحتي الثنايا العليا والسفلى.',
+      zoneLabel: 'رأس اللسان خلف الثنايا السفلى',
+      desc: 'يستقر رأس اللسان خلف الثنايا السفلى ويمر الهواء في وسط اللسان ثم بين الثنايا.',
       sifah: 'مفخم (صفير وإطباق)'
     },
     ml: {
       title: 'സ്വാദ് (ص)',
       category: 'അസലിയ്യത്ത് (اسلية)',
-      zoneLabel: 'നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും',
-      desc: 'അസലിയ്യത്ത് (اسلية) — നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും.',
+      zoneLabel: 'താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ നാവിൻതുമ്പ്',
+      desc: 'നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകളുടെ പിന്നിൽ വയ്ക്കൂ. വായു നാവിന്റെ നടുവിലൂടെ പല്ലുകൾക്കിടയിലേക്കു പോകുന്നു.',
       sifah: 'സ്വഫീർ, ഹംസ്, രിഖ്വ്'
     },
     gears: { jawOpen: 16, tipElevation: -10, tipForward: 24, backIstila: 88, middleArch: 55, lateralSpread: 88, greenPointPos: 2, upperOpacity: 56 },
@@ -807,22 +807,22 @@ export const LETTER_PRESETS: LetterPreset[] = [
     en: {
       title: 'Makhraj of Seen (س)',
       category: 'Asaliyyah (Whistling)',
-      zoneLabel: 'Tip of Tongue Between Front Teeth',
-      desc: 'Asaliyyah — Tip of the tongue between the upper and lower front teeth.',
+      zoneLabel: 'Tongue tip behind the lower incisors',
+      desc: 'Keep the tip just behind the lower front teeth. Air passes down the middle of the tongue and out between the teeth.',
       sifah: 'Light (Whistle)'
     },
     ar: {
       title: 'مخرج حرف السين (س)',
       category: 'أسلية',
-      zoneLabel: 'رأس اللسان بين الثنايا',
-      desc: 'أسلية — رأس اللسان بين صفحتي الثنايا العليا والسفلى.',
+      zoneLabel: 'رأس اللسان خلف الثنايا السفلى',
+      desc: 'يستقر رأس اللسان خلف الثنايا السفلى ويمر الهواء في وسط اللسان ثم بين الثنايا.',
       sifah: 'مرقق (همس وصفير)'
     },
     ml: {
       title: 'സീൻ (س)',
       category: 'അസലിയ്യത്ത് (اسلية)',
-      zoneLabel: 'നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും',
-      desc: 'അസലിയ്യത്ത് (اسلية) — നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും.',
+      zoneLabel: 'താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ നാവിൻതുമ്പ്',
+      desc: 'നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകളുടെ പിന്നിൽ വയ്ക്കൂ. വായു നാവിന്റെ നടുവിലൂടെ പല്ലുകൾക്കിടയിലേക്കു പോകുന്നു.',
       sifah: 'സ്വഫീർ, ഹംസ്, രിഖ്വ്'
     },
     gears: { jawOpen: 16, tipElevation: -10, tipForward: 24, backIstila: 0, middleArch: 72, lateralSpread: 72, greenPointPos: 2, upperOpacity: 56 },
@@ -840,22 +840,22 @@ export const LETTER_PRESETS: LetterPreset[] = [
     en: {
       title: 'Makhraj of Zay (ز)',
       category: 'Asaliyyah (Whistling)',
-      zoneLabel: 'Tip of Tongue Between Front Teeth',
-      desc: 'Asaliyyah — Tip of the tongue between the upper and lower front teeth.',
+      zoneLabel: 'Tongue tip behind the lower incisors',
+      desc: 'Keep the tip just behind the lower front teeth. Air passes down the middle of the tongue and out between the teeth.',
       sifah: 'Light (Whistle)'
     },
     ar: {
       title: 'مخرج حرف الزاي (ز)',
       category: 'أسلية',
-      zoneLabel: 'رأس اللسان بين الثنايا',
-      desc: 'أسلية — رأس اللسان بين صفحتي الثنايا العليا والسفلى.',
+      zoneLabel: 'رأس اللسان خلف الثنايا السفلى',
+      desc: 'يستقر رأس اللسان خلف الثنايا السفلى ويمر الهواء في وسط اللسان ثم بين الثنايا.',
       sifah: 'مرقق (جهر وصفير)'
     },
     ml: {
       title: 'സാഇ (ز)',
       category: 'അസലിയ്യത്ത് (اسلية)',
-      zoneLabel: 'നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും',
-      desc: 'അസലിയ്യത്ത് (اسلية) — നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും.',
+      zoneLabel: 'താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ നാവിൻതുമ്പ്',
+      desc: 'നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകളുടെ പിന്നിൽ വയ്ക്കൂ. വായു നാവിന്റെ നടുവിലൂടെ പല്ലുകൾക്കിടയിലേക്കു പോകുന്നു.',
       sifah: 'സ്വഫീർ, ജഹ്ർ, രിഖ്വ്'
     },
     gears: { jawOpen: 16, tipElevation: -10, tipForward: 24, backIstila: 0, middleArch: 75, lateralSpread: 75, greenPointPos: 2, upperOpacity: 56 },
@@ -1097,7 +1097,7 @@ export const LETTER_PRESETS: LetterPreset[] = [
       desc: 'ശഫവിയ്യത്ത് (شفوية) — രണ്ട് ചുണ്ടുകളുടെ ഇട. വാവിൽ ചുണ്ട് തുറന്നിരിക്കേണ്ടതാണ്. മദ്ദക്ഷരമാകുമ്പോൾ ജൗഫിൽ നിന്നും അല്ലാത്ത അവസരത്തിൽ വാവ് ചുണ്ടിൽ നിന്നും പുറപ്പെടുന്നു.',
       sifah: 'രിഖ്വ്, ജഹ്ർ'
     },
-    gears: { jawOpen: 20, tipElevation: -5, tipForward: -10, backIstila: 0, middleArch: 0, lateralSpread: 15, greenPointPos: 4, upperOpacity: 56 },
+    gears: { jawOpen: 20, tipElevation: -5, tipForward: -10, backIstila: 65, middleArch: 0, lateralSpread: 15, greenPointPos: 4, upperOpacity: 56 },
     greenCoords: { x: 0.0, y: 0.02, z: 1.08, rx: 0.0 }
   }
 ];
@@ -1157,7 +1157,7 @@ export const MAKHARIJ_17_DATA: MakhrajItem17[] = [
   { num: 10, letters: 'ن', nameEn: 'Dhalqiyyah (Tongue Tip)', nameAr: 'ذلقية', nameMl: 'ദലഖിയ്യത്ത് (ذلقية)', makhrajEn: 'Tip of tongue & upper front gums', makhrajAr: 'طرف اللسان مع لثة الأسنان العليا', makhrajMl: 'നാവിന്റെ തലയും മേലെ മുൻപല്ലിന്റെ ഊനും' },
   { num: 11, letters: 'ر', nameEn: 'Dhalqiyyah (Tongue Back Tip)', nameAr: 'ذلقية', nameMl: 'ദലഖിയ്യത്ത് (ذلقية)', makhrajEn: 'Back of tongue tip & upper front gums', makhrajAr: 'ظهر طرف اللسان مع لثة الثنايا العليا', makhrajMl: 'നാവിന്റെ തലയുടെ മുതുകും മേലെ മുൻപല്ലുകളുടെ ഊനും' },
   { num: 12, letters: 'ط د ت', nameEn: "Nit\'iyyah", nameAr: 'نطعية', nameMl: 'നിത്ഇയ്യത്ത് (نطعية)', makhrajEn: 'Tip of tongue & roots of upper teeth', makhrajAr: 'طرف اللسان مع أصول الثنايا العليا', makhrajMl: 'നാവിന്റെ തലയും മേലെ മുൻപല്ലുകളുടെ മുരടും' },
-  { num: 13, letters: 'ص ز س', nameEn: 'Asaliyyah (Whistling)', nameAr: 'أسلية', nameMl: 'അസലിയ്യത്ത് (اسلية)', makhrajEn: 'Tip of tongue between front teeth', makhrajAr: 'رأس اللسان بين الثنايا العليا والسفلى', makhrajMl: 'നാവിന്റെ അറ്റവും രണ്ട് വരിയിൽ മുൻപല്ലുകളുടെ ഇടയും' },
+  { num: 13, letters: 'ص ز س', nameEn: 'Asaliyyah (Whistling)', nameAr: 'أسلية', nameMl: 'അസലിയ്യത്ത് (اسلية)', makhrajEn: 'Tongue tip behind the lower front teeth', makhrajAr: 'رأس اللسان خلف الثنايا السفلى', makhrajMl: 'താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ നാവിൻതുമ്പ്' },
   { num: 14, letters: 'ظ ذ ث', nameEn: 'Lithawiyyah', nameAr: 'لثوية', nameMl: 'ലിസവിയ്യത്ത് (لثوية)', makhrajEn: 'Tip of tongue & edges of upper teeth', makhrajAr: 'طرف اللسان مع أطراف الثنايا العليا', makhrajMl: 'നാവിന്റെ തലയും മേലെ മുൻപല്ലുകളുടെ തലയും' },
   { num: 15, letters: 'ف', nameEn: 'Shafawiyyah (Lip)', nameAr: 'شفوية', nameMl: 'ശഫവിയ്യത്ത് (شفوية)', makhrajEn: 'Inside lower lip & upper teeth edges', makhrajAr: 'باطن الشفة السفلى مع أطراف الثنايا العليا', makhrajMl: 'താഴെ ചുണ്ടും മേലെ മുൻപല്ലുകളുടെ തലയും' },
   { num: 16, letters: 'و ب م', nameEn: 'Shafawiyyah (Both Lips)', nameAr: 'شفوية', nameMl: 'ശഫവിയ്യത്ത് (شفوية)', makhrajEn: 'Between both lips', makhrajAr: 'بين الشفتين', makhrajMl: 'രണ്ട് ചുണ്ടുകളുടെ ഇട' },

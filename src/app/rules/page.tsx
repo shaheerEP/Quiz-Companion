@@ -10,6 +10,7 @@ import {
   Volume2,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import ui from "@/components/tajweed/Studio.module.css";
 import NoonPractice from "@/components/rules/NoonPractice";
 import MeemPractice from "@/components/rules/MeemPractice";
 import HamzatulWaslPractice from "@/components/rules/HamzatulWaslPractice";
@@ -70,72 +71,30 @@ export default function TajweedRulesPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-gray-950 text-slate-900 dark:text-slate-100">
+    <div className={ui.shell}>
       <Navbar />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
-        {/* Clean Header */}
-        <div className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-3.5 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-              <span>Tajweed Rules</span>
-              <span className="arabic-font text-sm font-bold text-blue-700 dark:text-blue-300">
-                أحكام التجويد
-              </span>
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-gray-400 font-medium">
-              4 core rules with short cards and custom practice for each topic.
-            </p>
-          </div>
-
+      <main className={ui.content} lang="en">
+        <div className={ui.top}>
+          <h1>Tajweed Rules<span lang="ar" className="arabic-font text-2xl">أحكام التجويد</span></h1>
           {activeModule && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  stopLetterAudio();
-                  setSelectedModuleId(null);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 text-slate-700 dark:text-gray-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>All Rules</span>
+            <div className={ui.modes} role="group" aria-label="Tajweed rules">
+              <button type="button" onClick={() => { stopLetterAudio(); setSelectedModuleId(null); }}>
+                <ArrowLeft size={17} />All rules
               </button>
-
-              <div className="flex items-center p-1 bg-slate-100 dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setLessonFocus("all")}
-                  className={`px-3 py-1 rounded-xl flex items-center gap-1 cursor-pointer transition-all ${
-                    lessonFocus === "all"
-                      ? "bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-600 dark:text-gray-400"
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Rule + Practice</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLessonFocus("practice")}
-                  className={`px-3 py-1 rounded-xl flex items-center gap-1 cursor-pointer transition-all ${
-                    lessonFocus === "practice"
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "text-slate-600 dark:text-gray-400"
-                  }`}
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>Practice Only</span>
-                </button>
-              </div>
+              <button type="button" aria-pressed={lessonFocus === "all"} onClick={() => setLessonFocus("all")}>
+                <BookOpen size={17} />Rule & practice
+              </button>
+              <button type="button" aria-pressed={lessonFocus === "practice"} onClick={() => setLessonFocus("practice")}>
+                <Play size={16} />Practice
+              </button>
             </div>
           )}
         </div>
 
         {/* Teacher Mode Quick-Jump Toolbar */}
         {teacherMode && (
-          <div className="rounded-2xl px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-4 rounded-2xl px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
               <GraduationCap className="w-4 h-4" />
               Teacher Quick-Jump:
@@ -194,7 +153,7 @@ export default function TajweedRulesPage() {
                       openModule(mod.id, "all");
                     }
                   }}
-                  className="group bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 hover:border-slate-300 dark:hover:border-gray-700 rounded-3xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer text-left"
+                  className={`${ui.card} group hover:shadow-md flex flex-col justify-between gap-4 text-left`}
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
@@ -288,7 +247,7 @@ export default function TajweedRulesPage() {
                   return (
                     <div
                       key={card.id}
-                      className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3"
+                      className={`${ui.card} flex flex-col justify-between gap-3`}
                     >
                       <div className="flex flex-col gap-2.5">
                         <div className="flex items-center justify-between gap-2">

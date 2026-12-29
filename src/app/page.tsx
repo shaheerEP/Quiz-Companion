@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
+import { useEffect, useState, useRef, useMemo, useCallback, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -20,26 +20,18 @@ import {
   type LetterPreset,
 } from "@/data/tajweedData";
 import {
-  ZONE_THEMES,
-  getZoneForPreset,
   loadMasteryStore,
   getServerMasteryStore,
   subscribeMasteryStore,
 } from "@/data/masteryData";
 import {
-  RotateCcw,
-  Palette,
-  Layers,
-  BookOpen,
-  Sparkles,
-  SlidersHorizontal,
-  ChevronDown,
-  ChevronUp,
-  GraduationCap,
-  ArrowRight,
-  Check,
-  Wind,
+  RotateCcw, Palette, Layers, BookOpen, SlidersHorizontal, ChevronDown,
+  GraduationCap, ArrowRight, Check, Wind, MapPin, Box, Globe2, Move3d, ArrowLeftRight, ArrowUpRight,
 } from "lucide-react";
+import { LetterArrows, LetterPicker, MobileLetterPicker, useLetterOrder } from "@/components/tajweed/LetterPicker";
+import ViewerTools from "@/components/tajweed/ViewerTools";
+import ui from "@/components/tajweed/Studio.module.css";
+import player from "@/components/tajweed/Player.module.css";
 
 const FlowLesson = dynamic(() => import("@/components/tajweed/FlowLesson"));
 
@@ -70,6 +62,45 @@ function getLangSnapshot(): StudioLang {
 
 function getServerLangSnapshot(): StudioLang {
   return "en";
+}
+
+function studioLabels(lang: StudioLang) {
+  const word = (en: string, ar: string, ml: string) => ({ en, ar, ml })[lang];
+  return {
+    title: word("Makhraj Explorer", "مخارج الحروف", "മഖ്റജ് പഠനം"),
+    model: word("3D view", "عرض ثلاثي الأبعاد", "3D കാഴ്ച"),
+    practice: word("Practice", "تدريب", "പരിശീലനം"),
+    language: word("Language", "اللغة", "ഭാഷ"),
+    cutaway: word("Side cutaway", "مقطع جانبي", "അകക്കാഴ്ച"),
+    layers: word("Model layers", "طبقات النموذج", "മോഡൽ പാളികൾ"),
+    anatomy: word("Anatomy", "أقسام الفم", "വായിലെ ഭാഗങ്ങൾ"),
+    makhrajColors: word("Makhraj marks", "علامات المخرج", "മഖ്റജ് അടയാളങ്ങൾ"),
+    resetView: word("Reset layers and view", "إعادة ضبط الطبقات والعرض", "പഴയ ദൃശ്യം"),
+    gumShelfBadge: word("Gum shelf (اللثة)", "اللثة ومقدم الحنك", "മോണ"),
+    palate: word("Palate", "الحنك", "അണ്ണാക്ക്"),
+    tongueBadge: word("Tongue (اللسان)", "اللسان", "നാവ്"),
+    upperTeeth: word("Upper teeth", "الأسنان العليا", "മുകളിലെ പല്ലുകൾ"),
+    lowerTeeth: word("Lower teeth", "الأسنان السفلى", "താഴത്തെ പല്ലുകൾ"),
+    lips: word("Lips", "الشفتان", "ചുണ്ടുകൾ"),
+    firmPress: word("Contact", "تلامس", "സ്പർശനം"),
+    gentleTouch: word("Narrow gap or light touch", "فرجة ضيقة أو تلامس خفيف", "ചെറിയ വിടവ് അല്ലെങ്കിൽ നേരിയ സ്പർശനം"),
+    dhaadVariants: word("Tongue contact with upper molars", "ملامسة الأضراس العليا", "അണപ്പല്ലുകളിൽ തൊടുന്ന ഭാഗം"),
+    dhaadRight: word("Right", "اليمنى", "വലത്"),
+    dhaadLeft: word("Left", "اليسرى", "ഇടത്"),
+    dhaadBoth: word("Both sides", "الجانبان", "ഇരുവശവും"),
+    compare: word("Same makhraj, different sounds", "مخرج واحد وصوتان مختلفان", "ഒരേ മഖ്റജ്, വ്യത്യസ്ത ശബ്ദം"),
+    heavy: word("Heavy", "مفخم", "കനത്തിൽ"),
+    light: word("Light", "مرقق", "നേർത്ത്"),
+    teacher: word("Teacher mode", "وضع المعلم", "അധ്യാപക മോഡ്"),
+    openLesson: word("Open lesson", "فتح الدرس", "പാഠം തുറക്കൂ"),
+    controls: word("Articulation controls", "التحكم في أعضاء النطق", "ഉച്ചാരണ നിയന്ത്രണം"),
+    reset: word("Neutral pose", "وضع السكون", "യഥാർത്ഥ അവസ്ഥ"),
+    stages: word("4 stages", "٤ مراحل", "4 ഘട്ടങ്ങൾ"),
+    table: word("The 17 makharij", "جدول المخارج الـ ١٧", "അൽമഖാരിജ് (17)"),
+    letters: word("Letters", "الحروف", "അക്ഷരങ്ങൾ"),
+    name: word("Name", "الاسم", "പേര്"),
+    place: word("Articulation point", "المخرج", "മഖ്റജ്"),
+  };
 }
 
 export default function TajweedStudioPage() {
@@ -178,821 +209,252 @@ export default function TajweedStudioPage() {
     setUpperTeethOpacity(56);
   };
 
-  const currentZoneTheme = ZONE_THEMES[getZoneForPreset(currentLetter)];
+  const t = studioLabels(lang);
+  const order = useLetterOrder();
+  const selection = { letter: currentLetter, lang, selectLetter, order };
+  const twin = LETTER_PRESETS.find(item => item.id === currentLetter.throatTwinId);
+  const info = currentLetter[lang] ?? currentLetter.en;
+  const name = info.title.replace(/^Makhraj of /, "").split(" (")[0];
+  const modes = [
+    { id: "learn", icon: Box, label: t.model },
+    { id: "flow", icon: Wind, label: flowTitle[lang] },
+    { id: "practice", icon: GraduationCap, label: t.practice },
+  ] as const;
 
-  // Translations object
-  const t = useMemo(() => {
-    if (lang === 'ar') {
-      return {
-        studioTitle: 'استوديو التجويد ثلاثي الأبعاد',
-        anatomy: 'أقسام الفم',
-        anatomyPartCol: 'العضو',
-        anatomyLettersCol: 'حروف المخرج',
-        selectLetter: 'اختر الحرف:',
-        resetView: 'إعادة العرض',
-        makhrajColors: 'ألوان المخرج',
-        palate: 'الحنك',
-        upperTeeth: 'الأسنان العليا',
-        lowerTeeth: 'الأسنان السفلى',
-        dhaadVariants: 'أوجه نطق الضاد الثلاثة:',
-        dhaadRight: '١. ضغط الأضراس اليمنى',
-        dhaadLeft: '٢. ضغط الأضراس اليسرى',
-        dhaadBoth: '٣. ضغط الأضراس معاً',
-        shajariyyahNotice: 'الحروف الشجرية (وسط اللسان):',
-        jeemLabel: '١. الجيم (قفل تام)',
-        sheenLabel: '٢. الشين (فرجة التفشي)',
-        yaaLabel: '٣. الياء (تضيق المخرج)',
-        controls: 'التحكم الحركي في أعضاء النطق',
-        reset: 'وضع السكون',
-        firmPress: 'ضغط قوي',
-        gentleTouch: 'تلامس لطيف',
-        gumShelfBadge: 'اللثة ومقدم الحنك',
-        tongueBadge: 'اللسان',
-        toggleLanguage: 'English',
-        makharijTab: 'مخارج',
-        sifaatTab: 'صفات',
-        sifaatSectionTitle: 'صفات الحروف (أحكام التجويد الصوتية)',
-        sifaatSectionDesc: 'الصفات الصوتية اللازمة التي تميز الحروف المشتركة في المخرج الواحد وتحدد كيفيات خروجها.',
-        withOppositesTitle: '١. الصفات المتضادة (ٱلصِّفَاتُ الْمُتَضَادَّةُ — ٤ أزواج)',
-        withoutOppositesTitle: '٢. الصفات التي لا ضد لها (ٱلصِّفَاتُ الَّتِى لَيْسَ لَهَا الْأَضْدَادُ — ٧ صفات)',
-        characteristicCol: 'الصفة',
-        literalCol: 'المعنى اللغوي (مَعْنًى)',
-        technicalCol: 'المعنى الاصطلاحي (سَانْكِيتِكَ أَرْتَهَمْ)',
-        lettersCol: 'الحروف (حَرْفُكَلْ)',
-        mnemonicCol: 'العبارة المجمِّعة',
-        modalLettersTitle: 'الحروف المشتركة في هذه الصفة:',
-        openIn3D: 'عرض في المخرج ثلاثي الأبعاد',
-        close: 'إغلاق',
-        letterSifaatTitle: 'صفات الحرف:',
-        clickToExplain: 'انقر للشرح',
-        filterAll: 'الكل (١٦)',
-        filterOpposite: 'المتضادة (٤ أزواج)',
-        filterNonOpposite: 'غير المتضادة (٧)'
-      };
-    }
-    if (lang === 'ml') {
-      return {
-        studioTitle: '3D തജ്‌വീദ് സ്റ്റുഡിയോ',
-        anatomy: 'അൽമഖാരിജ് (17)',
-        anatomyPartCol: 'ക്രമം / പേര്',
-        anatomyLettersCol: 'ഹർഫുകൾ',
-        selectLetter: 'ഹർഫ് (الحرف):',
-        resetView: 'റീസെറ്റ്',
-        makhrajColors: 'മഖ്റജ് അടയാളങ്ങൾ',
-        palate: 'അണ്ണാക്ക്',
-        upperTeeth: 'മേൽപല്ലുകൾ',
-        lowerTeeth: 'കീഴ്‌പല്ലുകൾ',
-        dhaadVariants: 'ളാദ് (ض) — ളർസിയ്യത്ത്:',
-        dhaadRight: '1. വലതുഭാഗത്തെ അണപ്പല്ലുകൾ',
-        dhaadLeft: '2. ഇടതുഭാഗത്തെ അണപ്പല്ലുകൾ',
-        dhaadBoth: '3. ഇരുഭാഗത്തെയും അണപ്പല്ലുകൾ',
-        shajariyyahNotice: 'ശജരിയ്യത്ത് അക്ഷരങ്ങൾ:',
-        jeemLabel: '1. ജീം (ج)',
-        sheenLabel: '2. ശീൻ (ش)',
-        yaaLabel: '3. യാഅ് (ي)',
-        controls: 'ഉച്ചാരണ നിയന്ത്രണം',
-        reset: 'യഥാർത്ഥ അവസ്ഥ',
-        firmPress: 'ശക്തിയായി അമർത്തൽ',
-        gentleTouch: 'നേർത്ത സ്പർശനം',
-        gumShelfBadge: 'മോണ',
-        tongueBadge: 'നാവ്',
-        toggleLanguage: 'English',
-        makharijTab: 'മഖാരിജ്',
-        sifaatTab: 'സിഫാത്ത്',
-        sifaatSectionTitle: 'സിഫാതുൽ ഹുറൂഫ്',
-        sifaatSectionDesc: 'തജ്വീദിന്റെ ഫന്നിൽ മഖ്റജ് പോലെത്തന്നെ സിഫാതിനെ കുറിച്ചും അറിയൽ വളരെ പ്രധാനപ്പെട്ടതാകുന്നു.',
-        withOppositesTitle: 'അസ്സിഫാതുൽ മുതളാദ്ദത്ത്',
-        withoutOppositesTitle: 'വിപരീതമില്ലാത്ത സിഫതുകൾ (ളിദ്ദല്ലാത്തവ)',
-        characteristicCol: 'സിഫത്ത്',
-        literalCol: 'മഅ്ന',
-        technicalCol: 'സാങ്കേതിക അർത്ഥവും ഹർഫുകളും',
-        lettersCol: 'ഹർഫുകൾ',
-        mnemonicCol: 'സൂചന വാക്യം',
-        modalLettersTitle: 'ഈ സിഫത്തുള്ള ഹർഫുകൾ:',
-        openIn3D: 'മഖ്റജിൽ കാണുക',
-        close: 'അടയ്ക്കുക',
-        letterSifaatTitle: 'സിഫാത്തുകൾ (صفات الحرف):',
-        clickToExplain: 'വിശദീകരണത്തിന് ക്ലിക്ക് ചെയ്യുക',
-        filterAll: 'എല്ലാം',
-        filterOpposite: 'മുതളാദ്ദത്ത്',
-        filterNonOpposite: 'ളിദ്ദല്ലാത്തവ'
-      };
-    }
-    return {
-      studioTitle: '3D Tajweed Studio',
-      anatomy: 'Anatomy Parts (أقسام الفم)',
-      anatomyPartCol: 'Part',
-      anatomyLettersCol: 'Letters',
-      selectLetter: 'Letter (الحرف):',
-      resetView: 'Reset View',
-      makhrajColors: 'Makhraj Marks',
-      palate: 'Palate',
-      upperTeeth: 'Upper Teeth',
-      lowerTeeth: 'Lower Teeth',
-      dhaadVariants: 'Letter Zad / Dhaad (ض) — 3 Articulation Variants:',
-      dhaadRight: '1. Press Right Molars (يمين)',
-      dhaadLeft: '2. Press Left Molars (يسار)',
-      dhaadBoth: '3. Press Both Molars (كلاهما)',
-      shajariyyahNotice: 'Middle Tongue Letters (الحروف الشجرية):',
-      jeemLabel: '1. Jeem (ج) — 0.0 mm Seal (قفل تام)',
-      sheenLabel: '2. Sheen (ش) — ~3.2 mm Gap (تفشٍّ)',
-      yaaLabel: '3. Yaa (ي) — ~1.6 mm Arch (رخاوة)',
-      controls: 'Mechanical Articulation Controls (التحكم بالمخرج)',
-      reset: 'Neutral Pose',
-      firmPress: 'Firm Press (ضغط)',
-      gentleTouch: 'Gentle Touch (تلامس لطيف)',
-      gumShelfBadge: 'Gum Shelf (اللثة)',
-      tongueBadge: 'Tongue (اللسان)',
-      toggleLanguage: 'عربي',
-      makharijTab: 'Makharij',
-      sifaatTab: 'Sifaat',
-      sifaatSectionTitle: 'Sifaat al-Huroof (Characteristics of Arabic Letters)',
-      sifaatSectionDesc: 'The essential phonetic attributes that distinguish letters sharing the same Makhraj.',
-      withOppositesTitle: '1. Characteristics with Opposites (ٱلصِّفَاتُ الْمُتَضَادَّةُ — 4 Pairs)',
-      withoutOppositesTitle: '2. Characteristics without Opposites (ٱلصِّفَاتُ الَّتِى لَيْسَ لَهَا الْأَضْدَادُ — 7 Sifaat)',
-      characteristicCol: 'Characteristic (الصفة)',
-      literalCol: 'Literal Meaning (المعنى اللغوي)',
-      technicalCol: 'Technical Meaning (المعنى الاصطلاحي)',
-      lettersCol: 'Letters (الحروف)',
-      mnemonicCol: 'Mnemonic (العبارة)',
-      modalLettersTitle: 'Letters with this characteristic:',
-      openIn3D: 'View in 3D Makhraj',
-      close: 'Close',
-      letterSifaatTitle: 'Letter Sifaat (صفات الحرف):',
-      clickToExplain: 'Click for details',
-      filterAll: 'All (16)',
-      filterOpposite: 'With Opposites (4 Pairs)',
-      filterNonOpposite: 'Without Opposites (7)'
-    };
-  }, [lang]);
+  const resetView = () => {
+    setOpacity(defaultOpacity);
+    setCutaway(true);
+    setUpperTeethOpacity(56);
+    viewerRef.current?.resetCamera();
+  };
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-gray-950 text-slate-800 dark:text-gray-100 flex flex-col relative selection:bg-emerald-500 selection:text-white ${lang === 'ar' ? 'font-serif lang-ar' : lang === 'ml' ? 'lang-ml' : 'lang-en'}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <Navbar />
-
-      {/* Ambient background glow */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-emerald-200/40 dark:bg-emerald-950/20 rounded-full blur-[120px]" />
-        <div className="absolute top-1/3 -right-40 w-96 h-96 bg-sky-200/30 dark:bg-sky-950/20 rounded-full blur-[140px]" />
-        <div className="absolute -bottom-40 left-1/3 w-96 h-96 bg-indigo-200/30 dark:bg-indigo-950/20 rounded-full blur-[140px]" />
-      </div>
-
-      <main className="flex-1 max-w-[1500px] w-full mx-auto px-3 sm:px-5 py-4 flex flex-col gap-3 relative z-10">
-
-        {/* Clean Studio Header */}
-        <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{t.studioTitle}</span>
-            </h1>
-
-            <div className="flex flex-wrap items-center p-1 bg-slate-100/90 dark:bg-gray-800/90 rounded-2xl border border-slate-200/80 dark:border-gray-700/80 text-xs font-bold shadow-inner">
-              <button
-                type="button"
-                onClick={() => {
-                  stopLetterAudio();
-                  setMakhrajMode('learn');
-                }}
-                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-                  makhrajMode === 'learn'
-                    ? 'bg-white dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 shadow-sm border border-slate-200/60 dark:border-gray-700 font-black'
-                    : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>{t.makharijTab}</span>
+    <div className={ui.shell}>
+      <Navbar>
+        <label className={ui.language}>
+          <Globe2 size={16} />
+          <span>{lang === "en" ? "English" : lang === "ar" ? "العربية" : "മലയാളം"}</span>
+          <ChevronDown size={13} />
+          <select aria-label={t.language} value={lang} onChange={event => changeLanguage(event.target.value as StudioLang)}>
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+            <option value="ml">മലയാളം</option>
+          </select>
+        </label>
+      </Navbar>
+      <main className={`${ui.content} lang-${lang}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+        <div className={ui.top}>
+          <h1>{t.title}{lang !== "ar" && <span lang="ar" className="arabic-font text-2xl">مخارج الحروف</span>}</h1>
+          <div className={ui.modes} role="group" aria-label={t.title}>
+            {modes.map(({ id, icon: Icon, label }) => (
+              <button type="button" key={id} aria-pressed={makhrajMode === id}
+                onClick={() => { stopLetterAudio(); setMakhrajMode(id); }}>
+                <Icon size={17} />{label}
               </button>
-              <button
-                type="button"
-                onClick={() => { stopLetterAudio(); setMakhrajMode("flow"); }}
-                aria-pressed={makhrajMode === "flow"}
-                className="px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer text-sky-700 dark:text-sky-300 aria-pressed:bg-sky-700 aria-pressed:text-white"
-              >
-                <Wind className="w-4 h-4" />
-                {flowTitle[lang]}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  stopLetterAudio();
-                  setMakhrajMode('practice');
-                }}
-                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-                  makhrajMode === 'practice'
-                    ? 'bg-emerald-600 text-white shadow-sm font-black'
-                    : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'تدريب المخارج' : lang === 'ml' ? 'പരിശീലനം' : 'Practice Makharij'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Language Selector: English | العربية | മലയാളം */}
-          <div className="flex items-center p-1 bg-slate-100/90 dark:bg-gray-800/90 rounded-2xl border border-slate-200/80 dark:border-gray-700/80 text-xs font-bold shadow-inner">
-            <button
-              type="button"
-              onClick={() => changeLanguage('en')}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                lang === 'en'
-                  ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/60 dark:border-gray-700 font-black'
-                  : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => changeLanguage('ar')}
-              className={`px-2.5 py-1 rounded-xl transition-all arabic-font ${
-                lang === 'ar'
-                  ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/60 dark:border-gray-700 font-black'
-                  : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              العربية
-            </button>
-            <button
-              type="button"
-              onClick={() => changeLanguage('ml')}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                lang === 'ml'
-                  ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/60 dark:border-gray-700 font-black'
-                  : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              മലയാളം
-            </button>
+            ))}
           </div>
         </div>
 
         {teacherMode && (
-          <div className="rounded-2xl px-3.5 py-2 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
-              <GraduationCap className="w-4 h-4" />
-              Teacher Mode: Jump directly
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setMakhrajMode("learn")}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-200 cursor-pointer"
-              >
-                3D Makhraj Explorer
-              </button>
-              <button
-                type="button"
-                onClick={() => setMakhrajMode("practice")}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
-              >
-                4-Stage Makhraj Practice
-              </button>
-              <Link
-                href={`/learn/${currentLetter.id}`}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-200"
-              >
-                Open {currentLetter.letter} Full Page
-              </Link>
-            </div>
+          <div className={ui.teacher}>
+            <GraduationCap size={17} />{t.teacher}
+            <button type="button" onClick={() => setMakhrajMode("learn")}>{t.model}</button>
+            <button type="button" onClick={() => setMakhrajMode("practice")}>{t.practice}</button>
+            <Link href={`/learn/${currentLetter.id}`}>{t.openLesson} <ArrowUpRight size={15} /></Link>
           </div>
         )}
 
-                {/* Desktop 2-Column Layout (Makharijul Huroof: 3D Simulator & Letter Controls) */}
         {makhrajMode === "flow" ? (
-          <FlowLesson letter={currentLetter} selectLetter={selectLetter} lang={lang} />
-        ) : makhrajMode === 'learn' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-
-          {/* Left Column (Desktop): Letter Selection + 3D Viewport + 2 Divs under 3D */}
-          <div className="lg:col-span-7 flex flex-col gap-3">
-
-            {/* All 28 Arabic Letters Bar (in Anatomical Order: 6 Throat + 22 Oral) */}
-            <section className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-2.5 sm:p-3 shadow-sm flex flex-col gap-2">
-              <div className="flex items-center justify-between px-1 text-xs">
-                <span className="font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider text-[11px]">
-                  {lang === 'ar' ? 'حروف الهجاء حسب ترتيب المخارج (من أقصى الحلق إلى الشفتين):' : lang === 'ml' ? 'അക്ഷരങ്ങൾ മഖ്റജ് ക്രമത്തിൽ (തൊണ്ട മുതൽ ചുണ്ട് വരെ):' : 'Letters in Anatomical Order (Bottom Throat → Lips):'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
-                {LETTER_PRESETS.map((preset, pIdx) => {
-                  const isSelected = preset.id === currentLetter.id;
-                  const isFirstThroatAqsa = pIdx === 0;
-                  const isFirstThroatWasat = pIdx === 2;
-                  const isFirstThroatAdna = pIdx === 4;
-                  const isFirstBackRoot = pIdx === 6;
-                  const isFirstMidTongue = pIdx === 8;
-                  const isFirstTongueEdge = pIdx === 11;
-                  const isFirstTongueTip = pIdx === 13;
-                  const isFirstLips = pIdx === 24;
-                  
-                  return (
-                    <div key={preset.id} className="flex items-center gap-1.5 shrink-0">
-                      {isFirstThroatAqsa && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'أقصى الحلق' : lang === 'ml' ? 'അടിത്തൊണ്ട' : 'Bottom Throat'}
-                        </span>
-                      )}
-                      {isFirstThroatWasat && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'وسط الحلق' : lang === 'ml' ? 'നടു തൊണ്ട' : 'Mid Throat'}
-                        </span>
-                      )}
-                      {isFirstThroatAdna && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'أدنى الحلق' : lang === 'ml' ? 'മേൽതൊണ്ട' : 'Top Throat'}
-                        </span>
-                      )}
-                      {isFirstBackRoot && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'أقصى اللسان' : lang === 'ml' ? 'നാവിന്റെ മുരട്' : 'Back Root'}
-                        </span>
-                      )}
-                      {isFirstMidTongue && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'وسط اللسان' : lang === 'ml' ? 'നാവിന്റെ മധ്യം' : 'Middle Tongue'}
-                        </span>
-                      )}
-                      {isFirstTongueEdge && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'حافة اللسان' : lang === 'ml' ? 'നാവിന്റെ അരിക്' : 'Tongue Edge'}
-                        </span>
-                      )}
-                      {isFirstTongueTip && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'طرف اللسان' : lang === 'ml' ? 'നാവിന്റെ തുമ്പ്' : 'Tongue Tip'}
-                        </span>
-                      )}
-                      {isFirstLips && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60 whitespace-nowrap select-none">
-                          {lang === 'ar' ? 'الشفتان' : lang === 'ml' ? 'ചുണ്ടുകൾ' : 'Lips'}
-                        </span>
-                      )}
-
-                      <div className="flex flex-col items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => selectLetter(preset)}
-                          className={`min-w-[3.25rem] h-12 sm:h-14 px-3.5 py-1 rounded-2xl font-bold transition-all flex items-center justify-center shrink-0 border active:scale-95 ${
-                            isSelected
-                              ? 'bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-500/20 scale-105'
-                              : 'bg-slate-100/80 dark:bg-gray-800/80 text-slate-700 dark:text-gray-300 border-slate-200/60 dark:border-gray-700 hover:bg-slate-200 dark:hover:bg-gray-700'
-                          }`}
-                        >
-                          <span className="arabic-font text-3xl sm:text-4xl leading-none font-bold">{preset.letter}</span>
-                        </button>
-                        <Link
-                          href={`/learn/${preset.id}`}
-                          title={`Practice ${preset.tag}`}
-                          className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all whitespace-nowrap ${
-                            masteredIds.includes(preset.id)
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-slate-200/80 dark:border-gray-700 hover:text-emerald-600 hover:border-emerald-300 dark:hover:text-emerald-300'
-                          }`}
-                        >
-                          {masteredIds.includes(preset.id) && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          <span>{lang === 'ar' ? 'تدرّب' : lang === 'ml' ? 'പഠിക്കുക' : 'Learn'}</span>
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* 3D Viewport Section */}
-            <section className="flex flex-col gap-2">
-              {/* 3D Canvas Container */}
-              <div className="rounded-3xl overflow-hidden bg-[#101d30] shadow-sm">
-                <div className="relative w-full h-[310px] sm:h-[400px] lg:h-[440px]">
-                <VocalTractViewer
-                  ref={viewerRef}
-                  letter={currentLetter}
-                  showMakhrajColors={showMakhrajColors}
-                  showAnatomy={showAnatomy}
-                  mouthOpacity={opacity}
-                  cutaway={cutaway}
-                  upperTeethOpacity={upperTeethOpacity}
-                  dhaadMode={dhaadMode}
-                  gearsOverride={gearsOverride}
-                  paused={false}
-                  showControls
-                  lang={lang}
-                  className="w-full h-full"
-                />
-                <div className="absolute top-3 left-4 text-white pointer-events-none">
-                  <span className="arabic-font text-3xl font-bold">{currentLetter.phoneticSound}</span>
-                  <div className="text-xs font-semibold text-slate-200">{labels[profile.breath][lang]} · {labels[profile.sound][lang]}</div>
-                </div>
-                <button type="button" aria-pressed={cutaway} onClick={() => setCutaway(value => !value)}
-                  className="absolute top-3 right-3 rounded-xl border px-3 py-2 text-xs font-semibold text-slate-200 border-white/20 bg-slate-900/65 aria-pressed:border-emerald-300/60 aria-pressed:text-emerald-200 aria-pressed:bg-emerald-900/65 cursor-pointer">
-                  {lang === "ar" ? "مقطع جانبي" : lang === "ml" ? "അകക്കാഴ്ച" : "Side cutaway"}
-                </button>
-                <span className="absolute bottom-3 left-4 text-slate-300 text-xs pointer-events-none">{labels.rotate[lang]}</span>
+          <FlowLesson letter={currentLetter} lang={lang} selectLetter={selectLetter} masteredIds={masteredIds} />
+        ) : makhrajMode === "learn" ? (
+          <>
+            <MobileLetterPicker {...selection} />
+            <div className={ui.workspace}>
+              <section data-viewer className={player.player} aria-label={t.model}>
+                <div className={player.stage}>
+                  <VocalTractViewer
+                    ref={viewerRef}
+                    letter={currentLetter}
+                    showMakhrajColors={!showAnatomy && showMakhrajColors}
+                    showAnatomy={showAnatomy}
+                    mouthOpacity={opacity}
+                    cutaway={cutaway}
+                    upperTeethOpacity={upperTeethOpacity}
+                    dhaadMode={dhaadMode}
+                    gearsOverride={gearsOverride}
+                    paused={false}
+                    showControls
+                    lang={lang}
+                    className={`w-full h-full ${player.model}`}
+                  />
+                  <div className={player.badge} dir="ltr">
+                    <b lang="ar" className="arabic-font text-3xl">{currentLetter.phoneticSound}</b>
+                    <span dir="auto">{labels[profile.breath][lang]} · {labels[profile.sound][lang]}</span>
+                  </div>
+                  <ViewerTools lang={lang} reset={resetView}>
+                    <button type="button" className={player.cutaway} aria-pressed={cutaway}
+                      onClick={() => setCutaway(value => !value)}>{t.cutaway}<i /></button>
+                  </ViewerTools>
+                  <span className={player.hint}><Move3d size={16} />{labels.rotate[lang]}</span>
                 </div>
                 <PlaybackControls profile={profile} lang={lang} onFrame={showFrame} />
-              </div>
-
-                  {/* Div 1 under 3D Section: Viewport Toggles Toolbar */}
-                  <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-sm flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                    {/* Anatomy Parts Toggle Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !showAnatomy;
-                        setShowAnatomy(next);
-                        viewerRef.current?.markDirty(4);
-                      }}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl sm:rounded-2xl font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap select-none shrink-0 ${
-                        showAnatomy
-                          ? 'bg-sky-600 text-white border-sky-500 shadow-sm'
-                          : 'bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-gray-300 border-slate-200 dark:border-gray-700 hover:bg-slate-200 dark:hover:bg-gray-700'
-                      }`}
-                      title={t.anatomy}
-                    >
-                      <Layers className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {lang === 'en' ? (
-                          <>
-                            <span>Anatomy Parts</span>
-                            <span className="hidden md:inline"> (أقسام الفم)</span>
-                          </>
-                        ) : (
-                          t.anatomy
-                        )}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !showMakhrajColors;
-                        setShowMakhrajColors(next);
-                        viewerRef.current?.markDirty(4);
-                      }}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-xl sm:rounded-2xl font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap select-none shrink-0 ${
-                        showMakhrajColors
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                          : 'bg-slate-100 dark:bg-gray-800 text-slate-500 dark:text-gray-400 border-slate-200 dark:border-gray-700 hover:bg-slate-200 dark:hover:bg-gray-700'
-                      }`}
-                      title={t.makhrajColors}
-                    >
-                      <Palette className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t.makhrajColors}</span>
-                    </button>
-
-                    <button type="button" className="ms-auto inline-flex items-center gap-1 rounded-xl px-2 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                      onClick={() => {
-                        setOpacity(defaultOpacity);
-                        setCutaway(true);
-                        setUpperTeethOpacity(56);
-                        viewerRef.current?.resetCamera();
-                      }}>
-                      <RotateCcw size={14} />{labels.reset[lang]}
-                    </button>
-                    <div className="grid w-full grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2 p-2">
-                      {([
-                        ["gums", t.gumShelfBadge, "#ffb181"],
-                        ["palate", t.palate, "#cc7885"],
-                        ["tongue", t.tongueBadge, "#e25370"],
-                        ["upper", t.upperTeeth, "#e5caa3"],
-                        ["lower", t.lowerTeeth, "#e5caa3"],
-                        ["lips", lang === "ar" ? "الشفتان" : lang === "ml" ? "ചുണ്ടുകൾ" : "Lips", "#bb475f"],
-                      ] as const).map(([part, name, color]) => {
-                        const value = part === "upper" ? upperTeethOpacity : opacity[part];
-                        if (part === "lips" && !currentLetter.showLips) return null;
-                        return (
-                          <label key={part} className="flex flex-col gap-1 min-w-0 text-slate-700 dark:text-slate-200 font-semibold">
-                            <span className="flex items-center gap-1.5">
-                              <span className="size-2.5 rounded-full shrink-0 ring-1 ring-black/10" style={{ background: color }} />
-                              {name}
-                              <span className="ms-auto text-[11px] font-normal tabular-nums">{value}%</span>
-                            </span>
-                            <input type="range" min="0" max="100" value={value} aria-label={name} aria-valuetext={value + "%"}
-                              className="w-full h-4 cursor-pointer accent-emerald-600 dark:accent-emerald-400"
-                              onChange={event => {
-                                const next = event.target.valueAsNumber;
-                                if (part === "upper") setUpperTeethOpacity(next);
-                                else setOpacity(prev => ({ ...prev, [part]: next }));
-                              }} />
-                          </label>
-                        );
-                      })}
+              </section>
+              <aside className={ui.sidebar}>
+                <section className={`${ui.card} ${ui.letterCard}`}>
+                  <div className={ui.letterHead}>
+                    <div className={`${ui.glyph} arabic-font text-5xl`} lang="ar">{currentLetter.letter}</div>
+                    <div>
+                      <h2>{name}</h2>
+                      <div className={ui.place}><MapPin size={15} />{info.zoneLabel}</div>
                     </div>
+                    <LetterArrows {...selection} />
                   </div>
-
-                  {/* Div 2 under 3D Section: 17 Makharij Reference Table */}
-                  {showAnatomy ? (
-                    <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-2xl shadow-sm overflow-hidden">
-                      <div className="p-3 border-b border-slate-200/80 dark:border-gray-800 flex items-center justify-between">
-                        <span className="font-bold text-xs text-slate-800 dark:text-white">
-                          {lang === 'ar' ? 'جدول المخارج الـ ١٧' : lang === 'ml' ? 'അൽമഖാരിജ് (17)' : 'The 17 Makharij'}
-                        </span>
-                      </div>
-                      <div className="max-h-60 overflow-y-auto">
-                        <table className="w-full text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-50/90 dark:bg-gray-800/70 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 border-b border-slate-200/80 dark:border-gray-800 sticky top-0">
-                              <th className="py-1.5 px-2.5 text-start w-10">{lang === 'ar' ? 'رقم' : lang === 'ml' ? 'ക്രമം' : 'No.'}</th>
-                              <th className="py-1.5 px-2 text-start">{lang === 'ar' ? 'الحروف' : lang === 'ml' ? 'അക്ഷരങ്ങൾ' : 'Letters'}</th>
-                              <th className="py-1.5 px-2 text-start">{lang === 'ar' ? 'الاسم' : lang === 'ml' ? 'പേര്' : 'Name'}</th>
-                              <th className="py-1.5 px-2 text-start">{lang === 'ar' ? 'المخرج' : lang === 'ml' ? 'മഖ്റജ്' : 'Exit Spot'}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-gray-800/80">
-                            {MAKHARIJ_17_DATA.map(row => (
-                              <tr key={row.num} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/40 transition-colors">
-                                <td className="py-1.5 px-2.5 font-bold text-slate-400">{row.num}</td>
-                                <td className="py-1.5 px-2 font-bold arabic-font text-sm text-emerald-600 dark:text-emerald-400">{row.letters}</td>
-                                <td className="py-1.5 px-2 text-slate-700 dark:text-gray-300 font-medium">
-                                  {lang === 'ar' ? row.nameAr : lang === 'ml' ? row.nameMl : row.nameEn}
-                                </td>
-                                <td className="py-1.5 px-2 text-slate-600 dark:text-gray-400">
-                                  {lang === 'ar' ? row.makhrajAr : lang === 'ml' ? row.makhrajMl : row.makhrajEn}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-gray-300 shadow-sm">
-                      <div className="flex flex-wrap items-center gap-3 font-medium">
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-md bg-[#0d6828] border border-emerald-400"></span>
-                          <span>{t.firmPress}</span>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-md bg-[#7be89a] border border-emerald-200"></span>
-                          <span>{t.gentleTouch}</span>
-                        </span>
-
-                      </div>
-                      <span className="text-[11px] text-slate-400">
-                        {lang === 'ar' ? 'سحب للتدوير • عجلة للتقريب' : lang === 'ml' ? 'തിരിക്കാൻ ഡ്രാഗ് ചെയ്യുക • സൂം ചെയ്യാൻ വീൽ തിരിക്കുക' : 'Drag to rotate • Wheel to zoom'}
-                      </span>
+                  <p className={ui.description}>{currentLetter.practiceGuide?.[lang] ?? info.desc}</p>
+                  {currentLetter.id === "dhaad" && (
+                    <div className={ui.variants}>
+                      <h3>{t.dhaadVariants}</h3>
+                      {(["right", "left", "both"] as const).map((side, i) => (
+                        <button type="button" key={side} aria-pressed={dhaadMode === side} onClick={() => setDhaadMode(side)}>
+                          {[t.dhaadRight, t.dhaadLeft, t.dhaadBoth][i]}
+                        </button>
+                      ))}
                     </div>
                   )}
-
-            </section>
-
-          </div>
-
-          {/* Right Column (Desktop): Selected Letter Info & Controls */}
-          <div className="lg:col-span-5 flex flex-col gap-3">
-
-            {/* Selected Letter Information (Small, Compact Space) */}
-            <section className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-col gap-2.5">
-              <div className="flex flex-col items-center justify-center text-center gap-2 py-1">
-                <div
-                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 flex items-center justify-center select-none shadow-sm overflow-hidden"
-                >
-                  <span
-                    className="arabic-font !text-5xl sm:!text-6xl font-bold text-indigo-600 dark:text-indigo-400 !leading-none flex items-center justify-center text-center w-full h-full select-none pointer-events-none"
-                  >
-                    {currentLetter.letter}
-                  </span>
+                  <Link href={`/learn/${currentLetter.id}`} className={ui.start}>
+                    <GraduationCap size={19} />
+                    {lang === "ar" ? `تدرّب على ${currentLetter.letter}` : lang === "ml" ? `${currentLetter.letter} പരിശീലിക്കുക` : `Practice ${name}`}
+                    <span>{t.stages}</span>
+                    <ArrowRight size={17} />
+                  </Link>
+                </section>
+                <LetterPicker {...selection} masteredIds={masteredIds} />
+              </aside>
+              <section className={`${ui.card} ${ui.layers}`}>
+                <div className={ui.sectionHead}>
+                  <h2><Layers size={18} />{t.layers}</h2>
+                  <div className={ui.layerActions}>
+                    <button type="button" aria-pressed={showAnatomy} onClick={() => setShowAnatomy(value => !value)}>
+                      <BookOpen size={15} />{t.anatomy}
+                    </button>
+                    <button type="button" aria-pressed={!showAnatomy && showMakhrajColors} onClick={() => {
+                      setShowAnatomy(false);
+                      setShowMakhrajColors(value => showAnatomy || !value);
+                    }}>
+                      <Palette size={15} />{t.makhrajColors}
+                    </button>
+                    <button type="button" onClick={resetView} title={labels.reset[lang]} aria-label={t.resetView}>
+                      <RotateCcw size={15} />
+                    </button>
+                  </div>
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                  {lang === 'ar' ? currentLetter.ar.title : lang === 'ml' ? (currentLetter.ml?.title || currentLetter.ar.title) : currentLetter.en.title}
-                </h2>
-              </div>
-
-              {/* Makhraj Articulation Description */}
-              <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed bg-slate-50 dark:bg-gray-800/50 p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700/60 text-center">
-                {lang === 'ar' ? currentLetter.ar.desc : lang === 'ml' ? (currentLetter.ml?.desc || currentLetter.en.desc) : currentLetter.en.desc}
-              </p>
-
-              {/* Entry link to the Interactive 4-Stage Makhraj Mastery Lesson */}
-              <div className="flex flex-col gap-2">
-                <Link
-                  href={`/learn/${currentLetter.id}`}
-                  className={`w-full py-2.5 px-4 rounded-2xl border font-bold text-xs sm:text-sm flex items-center justify-between gap-2 transition-all active:scale-[0.98] shadow-xs ${currentZoneTheme.bgSoft} ${currentZoneTheme.border} ${currentZoneTheme.textStrong} ${currentZoneTheme.bgHover}`}
-                >
-                  <span className="flex items-center gap-2">
-                    <GraduationCap className="w-4 h-4 shrink-0" />
-                    <span>
-                      {lang === 'ar'
-                        ? `تدريب مخرج حرف ${currentLetter.letter} (٤ مراحل)`
-                        : lang === 'ml'
-                        ? `${currentLetter.letter} മഖ്റജ് പരിശീലിക്കുക (4 ഘട്ടങ്ങൾ)`
-                        : `Practice ${currentLetter.letter} Makhraj — 4 Stages`}
-                    </span>
-                  </span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </Link>
-              </div>
-
-
-
-              {/* Throat Letter Student Learning Aids: Twin Comparison + Feel It on Neck */}
-              {lang !== 'ml' && currentLetter.isThroat && (
-                <div className="flex flex-col gap-2.5">
-                  {/* Same Spot, Different Sound! (Twin Comparison Box) */}
-                  {currentLetter.throatTwinId && (() => {
-                    const twin = LETTER_PRESETS.find(p => p.id === currentLetter.throatTwinId);
-                    if (!twin) return null;
+                <div className={ui.opacity}>
+                  {([
+                    ["gums", t.gumShelfBadge, "#df947c"],
+                    ["palate", t.palate, "#ce7d9a"],
+                    ["tongue", t.tongueBadge, "#e25370"],
+                    ["upper", t.upperTeeth, "#c7a57a"],
+                    ["lower", t.lowerTeeth, "#c7a57a"],
+                    ["lips", t.lips, "#bb475f"],
+                  ] as const).map(([part, label, color]) => {
+                    const value = part === "upper" ? upperTeethOpacity : opacity[part];
+                    if (part === "lips" && !currentLetter.showLips) return null;
                     return (
-                      <div className="bg-slate-50/90 dark:bg-gray-800/60 border border-slate-200/80 dark:border-gray-700/80 rounded-2xl p-3 flex flex-col gap-2 shadow-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                            <span>{lang === 'ar' ? 'الفرق بين التوأمين (نفس المخرج)' : 'Same Spot, Different Sound!'}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => selectLetter(twin)}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/60 hover:bg-emerald-100 transition-all cursor-pointer"
-                          >
-                            {lang === 'ar' ? `مقارنة ${twin.letter} ←` : `Compare ${twin.letter} →`}
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          {/* Active Letter Box */}
-                          <div className="rounded-xl p-2 bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 flex flex-col gap-1">
-                            <div className="flex items-center justify-between">
-                              <span className="arabic-font text-2xl font-bold text-emerald-700 dark:text-emerald-300 leading-none">{currentLetter.letter}</span>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200">
-                                {currentLetter.isHeavy ? (lang === 'ar' ? 'مفخم' : 'Heavy') : (lang === 'ar' ? 'مرقق' : 'Light')}
-                              </span>
-                            </div>
-                            <span className="text-[10px] font-medium text-slate-700 dark:text-gray-200 leading-tight">
-                              {lang === 'ar' ? currentLetter.twinSummary?.ar : currentLetter.twinSummary?.en}
-                            </span>
-                          </div>
-                          {/* Twin Letter Box */}
-                          <div
-                            onClick={() => selectLetter(twin)}
-                            className="rounded-xl p-2 bg-white dark:bg-gray-900/80 border border-slate-200 dark:border-gray-700 hover:border-emerald-400 transition-all cursor-pointer flex flex-col gap-1"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="arabic-font text-2xl font-bold text-slate-700 dark:text-gray-300 leading-none">{twin.letter}</span>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-400">
-                                {twin.isHeavy ? (lang === 'ar' ? 'مفخم' : 'Heavy') : (lang === 'ar' ? 'مرقق' : 'Light')}
-                              </span>
-                            </div>
-                            <span className="text-[10px] font-medium text-slate-600 dark:text-gray-400 leading-tight">
-                              {lang === 'ar' ? twin.twinSummary?.ar : twin.twinSummary?.en}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Feel It On Your Own Neck! (2-Finger Touch Guide) */}
-                  <div className="bg-gradient-to-br from-slate-50 to-emerald-50/50 dark:from-gray-900 dark:to-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl p-3 flex items-start gap-2.5 shadow-xs">
-                    <span className="text-xl select-none shrink-0 mt-0.5">✌️</span>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">
-                        {lang === 'ar' ? 'جرّب بيدك الآن (اللمس الحسي)' : 'Try It With 2 Fingers! (Feel It On Neck)'}
-                      </span>
-                      <p className="text-[11px] text-slate-700 dark:text-gray-300 leading-relaxed font-medium">
-                        {lang === 'ar' ? currentLetter.fingerGuide?.ar : currentLetter.fingerGuide?.en}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Zad (ض) 3 Variants Pill Switcher */}
-              {lang !== 'ml' && currentLetter.id === 'dhaad' && (
-                <div className="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/80 rounded-2xl p-2 flex flex-col gap-1.5 shadow-sm">
-                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 px-1">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t.dhaadVariants}</span>
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      onClick={() => setDhaadMode('right')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all ${
-                        dhaadMode === 'right'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-white/80 dark:bg-gray-900/80 text-slate-700 dark:text-gray-300 border border-slate-200 dark:border-gray-800'
-                      }`}
-                    >
-                      {t.dhaadRight}
-                    </button>
-                    <button
-                      onClick={() => setDhaadMode('left')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all ${
-                        dhaadMode === 'left'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-white/80 dark:bg-gray-900/80 text-slate-700 dark:text-gray-300 border border-slate-200 dark:border-gray-800'
-                      }`}
-                    >
-                      {t.dhaadLeft}
-                    </button>
-                    <button
-                      onClick={() => setDhaadMode('both')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all ${
-                        dhaadMode === 'both'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-white/80 dark:bg-gray-900/80 text-slate-700 dark:text-gray-300 border border-slate-200 dark:border-gray-800'
-                      }`}
-                    >
-                      {t.dhaadBoth}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Collapsible Mechanical Controls Accordion */}
-            <section className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl shadow-sm overflow-hidden transition-all">
-              <div
-                onClick={() => setIsGearsOpen(!isGearsOpen)}
-                className="p-4 flex items-center justify-between cursor-pointer hover:bg-slate-50 dark:hover:bg-gray-800/40 transition-colors select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <SlidersHorizontal className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {t.controls}
-                  </h3>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleResetGears();
-                    }}
-                    className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-300 text-xs font-bold transition-all flex items-center gap-1.5"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t.reset}</span>
-                  </button>
-                  <div className="text-slate-400">
-                    {isGearsOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                  </div>
-                </div>
-              </div>
-
-              {isGearsOpen && (
-                <div className="p-4 pt-1 border-t border-slate-100 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {GEAR_DEFINITIONS.map(def => {
-                    const val = def.key === "upperOpacity" ? upperTeethOpacity : Math.round(gears[def.key] ?? 0);
-                    return (
-                      <div key={def.key} className="bg-slate-50 dark:bg-gray-800/60 border border-slate-200/60 dark:border-gray-700 p-2.5 rounded-2xl flex flex-col justify-between gap-1.5 shadow-sm">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-800 dark:text-white line-clamp-1">
-                            {lang === 'ar' ? def.ar : def.en}
-                          </span>
-                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-slate-800 dark:text-white">
-                            {val}{def.unit}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleGearChange(def.key, Math.max(def.min, val - def.step))}
-                            className="w-7 h-7 rounded-xl bg-white dark:bg-gray-900 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-gray-300 font-black text-xs border border-slate-200 dark:border-gray-700 flex items-center justify-center transition-all"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="range"
-                            min={def.min}
-                            max={def.max}
-                            step={def.step}
-                            value={val}
-                            onChange={(e) => handleGearChange(def.key, parseInt(e.target.value, 10))}
-                            className="flex-1 accent-emerald-500 cursor-pointer"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleGearChange(def.key, Math.min(def.max, val + def.step))}
-                            className="w-7 h-7 rounded-xl bg-white dark:bg-gray-900 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-gray-300 font-black text-xs border border-slate-200 dark:border-gray-700 flex items-center justify-center transition-all"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
+                      <label key={part}>
+                        <span>
+                          <i style={{ background: color }} />{label}
+                          <output>{value}%</output>
+                        </span>
+                        <input type="range" min="0" max="100" value={value} aria-label={label} aria-valuetext={value + "%"}
+                          style={{ "--value": value + "%" } as CSSProperties}
+                          onChange={event => {
+                            const next = event.target.valueAsNumber;
+                            if (part === "upper") setUpperTeethOpacity(next);
+                            else setOpacity(prev => ({ ...prev, [part]: next }));
+                          }} />
+                      </label>
                     );
                   })}
                 </div>
-              )}
-            </section>
+                {!showAnatomy && showMakhrajColors && (
+                  <div className={ui.legend}>
+                    <span><i />{t.firmPress}</span>
+                    <span><i />{t.gentleTouch}</span>
+                  </div>
+                )}
+              </section>
 
-          </div>
-
-        </div>
+              <div className={ui.extras}>
+                {twin && (
+                  <section className={`${ui.card} ${ui.compare}`}>
+                    <h2><ArrowLeftRight size={18} />{t.compare}</h2>
+                    {[currentLetter, twin].map(item => (
+                      <button type="button" key={item.id} onClick={() => selectLetter(item)} aria-pressed={item === currentLetter}>
+                        <b className="arabic-font text-2xl">{item.letter}</b>
+                        <span>{item.twinSummary?.[lang]}</span>
+                        <small>{item.isHeavy ? t.heavy : t.light}</small>
+                        {item === twin ? <ArrowRight size={16} /> : <Check size={16} />}
+                      </button>
+                    ))}
+                  </section>
+                )}
+                <section className={`${ui.card} ${ui.gears}`}>
+                  <button type="button" aria-expanded={isGearsOpen} onClick={() => setIsGearsOpen(value => !value)}>
+                    <SlidersHorizontal size={18} />{t.controls}<ChevronDown size={17} />
+                  </button>
+                  {isGearsOpen && (
+                    <div>
+                      <button type="button" onClick={handleResetGears}><RotateCcw size={14} />{t.reset}</button>
+                      {GEAR_DEFINITIONS.map(def => {
+                        const value = def.key === "upperOpacity" ? upperTeethOpacity : Math.round(gears[def.key] ?? 0);
+                        const label = lang === "ar" ? def.ar : def.en;
+                        return (
+                          <div className={ui.gear} key={def.key}>
+                            <label htmlFor={def.key}>{label}<output>{value}{def.unit}</output></label>
+                            <button type="button" aria-label={`− ${label}`} onClick={() => handleGearChange(def.key, Math.max(def.min, value - def.step))}>−</button>
+                            <input type="range" id={def.key} min={def.min} max={def.max} step={def.step} value={value}
+                              onChange={event => handleGearChange(def.key, event.target.valueAsNumber)} />
+                            <button type="button" aria-label={`+ ${label}`} onClick={() => handleGearChange(def.key, Math.min(def.max, value + def.step))}>+</button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+            {showAnatomy && (
+              <section className={`${ui.card} ${ui.anatomy}`}>
+                <h2>{t.table}</h2>
+                <div>
+                  <table>
+                    <thead>
+                      <tr><th>#</th><th>{t.letters}</th><th>{t.name}</th><th>{t.place}</th></tr>
+                    </thead>
+                    <tbody>
+                      {MAKHARIJ_17_DATA.map(row => (
+                        <tr key={row.num}>
+                          <td>{row.num}</td>
+                          <td className="arabic-font text-xl">{row.letters}</td>
+                          <td>{lang === "ar" ? row.nameAr : lang === "ml" ? row.nameMl : row.nameEn}</td>
+                          <td>{lang === "ar" ? row.makhrajAr : lang === "ml" ? row.makhrajMl : row.makhrajEn}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+          </>
         ) : (
           <MakhrajPractice
             letterId={currentLetter.id}
-            onSelectLetter={(nextId) => {
-              const nextPreset = LETTER_PRESETS.find((p) => p.id === nextId);
-              if (nextPreset) selectLetter(nextPreset);
+            onSelectLetter={(id) => {
+              const preset = LETTER_PRESETS.find(item => item.id === id);
+              if (preset) selectLetter(preset);
             }}
           />
         )}
-
       </main>
     </div>
   );
 }
-

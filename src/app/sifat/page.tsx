@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import dynamic from "next/dynamic";
-import { GraduationCap, Play, Sparkles, Volume2, BookOpen, Wind } from "lucide-react";
+import { GraduationCap, Sparkles, Volume2, BookOpen, Wind } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import ui from "@/components/tajweed/Studio.module.css";
 import SifatPractice from "@/components/practice/SifatPractice";
 import { playLetterAudio, stopLetterAudio } from "@/components/tajweed/CleanLetterAudio";
 import { flowTitle } from "@/components/tajweed/flowText";
@@ -62,68 +63,28 @@ export default function SifatPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-gray-950 text-slate-900 dark:text-slate-100">
+    <div className={ui.shell}>
       <Navbar />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
-        {/* Clean Sifat Header & Mode Switcher */}
-        <div className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-3.5 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span>Sifat al-Huroof</span>
-              <span className="arabic-font text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                صفات الحروف
-              </span>
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-gray-400 font-medium">
-              How each Arabic letter sounds and feels — separate from Makhraj.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Learn vs Practice Toggle */}
-            <div className="flex flex-wrap items-center p-1 bg-slate-100 dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setMode("learn")}
-                className={`px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                  mode === "learn"
-                    ? "bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-gray-400 hover:text-slate-900"
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Learn Sifat</span>
+      <main className={ui.content} lang="en">
+        <div className={ui.top}>
+          <h1>Sifat al-Huroof<span lang="ar" className="arabic-font text-2xl">صفات الحروف</span></h1>
+          <div className={ui.modes} role="group" aria-label="Sifat">
+            {([
+              { id: "learn", icon: BookOpen, label: "Learn Sifat" },
+              { id: "flow", icon: Wind, label: flowTitle.en },
+              { id: "practice", icon: GraduationCap, label: "Practice" },
+            ] as const).map(({ id, icon: Icon, label }) => (
+              <button type="button" key={id} aria-pressed={mode === id} onClick={() => { stopLetterAudio(); setMode(id); }}>
+                <Icon size={17} />{label}
               </button>
-              <button
-                type="button"
-                onClick={() => { stopLetterAudio(); setMode("flow"); }}
-                aria-pressed={mode === "flow"}
-                className="px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer text-sky-700 dark:text-sky-300 aria-pressed:bg-sky-700 aria-pressed:text-white"
-              >
-                <Wind className="w-4 h-4" />
-                {flowTitle.en}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("practice")}
-                className={`px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
-                  mode === "practice"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-gray-400 hover:text-slate-900"
-                }`}
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>Practice Sifat</span>
-              </button>
-            </div>
+            ))}
           </div>
         </div>
 
         {/* Teacher Mode Quick-Jump Strip */}
         {teacherMode && (
-          <div className="rounded-2xl px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-4 rounded-2xl px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
               <GraduationCap className="w-4 h-4" />
               Teacher Mode: Jump to section
@@ -160,7 +121,7 @@ export default function SifatPage() {
             {/* Group 1: Opposite Pairs */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Opposites (Pairs)</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
                     Every letter picks one side from each pair
@@ -177,10 +138,10 @@ export default function SifatPage() {
                   return (
                     <div
                       key={pair.id}
-                      className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 shadow-xs flex flex-col gap-3"
+                      className={`${ui.card} flex flex-col gap-3`}
                     >
                       <div className="flex flex-col gap-0.5 border-b border-slate-100 dark:border-gray-800 pb-2.5">
-                        <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">
                           {pair.titleEn}
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-gray-400 font-medium">
@@ -209,13 +170,13 @@ export default function SifatPage() {
                                     </span>
                                   )}
                                   <div>
-                                    <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                       <span>{sifah.en}</span>
-                                      <span className="arabic-font text-xs opacity-75">
+                                      <span className="arabic-font text-lg opacity-80">
                                         {sifah.ar}
                                       </span>
                                     </div>
-                                    <p className="text-xs text-slate-600 dark:text-gray-300 font-medium">
+                                    <p className="text-sm text-slate-600 dark:text-gray-300">
                                       {sifah.technicalEn}
                                     </p>
                                   </div>
@@ -239,7 +200,7 @@ export default function SifatPage() {
                                       key={`${key}-${idx}`}
                                       type="button"
                                       onClick={() => handleTapLetterChip(sifah.id, ltr)}
-                                      className={`arabic-font px-2 py-0.5 rounded-lg border text-sm font-bold transition-all cursor-pointer active:scale-95 ${
+                                      className={`arabic-font min-w-8 min-h-8 px-2 rounded-lg border text-lg font-bold transition-all cursor-pointer active:scale-95 ${
                                         isHighlighted
                                           ? "bg-emerald-600 text-white border-emerald-600"
                                           : "bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-700 text-slate-800 dark:text-gray-100 hover:border-emerald-400"
@@ -263,7 +224,7 @@ export default function SifatPage() {
             {/* Group 2: Special Sifat (No Opposite) */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Unique Qualities (No Opposite)</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
                     Tap any letter to hear its sound
@@ -277,7 +238,7 @@ export default function SifatPage() {
                   return (
                     <div
                       key={sifah.id}
-                      className="bg-white/95 dark:bg-gray-900/95 border border-slate-200/80 dark:border-gray-800 rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3"
+                      className={`${ui.card} flex flex-col justify-between gap-3`}
                     >
                       <div className="flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -293,7 +254,7 @@ export default function SifatPage() {
                               </span>
                             )}
                             <div>
-                              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                                 {sifah.en}
                               </h3>
                               <span className="text-[11px] font-semibold text-slate-500 dark:text-gray-400">
@@ -306,7 +267,7 @@ export default function SifatPage() {
                           </span>
                         </div>
 
-                        <p className="text-xs text-slate-600 dark:text-gray-300 font-medium leading-relaxed">
+                        <p className="text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
                           {sifah.technicalEn}
                         </p>
                       </div>
@@ -321,7 +282,7 @@ export default function SifatPage() {
                                 key={`${key}-${idx}`}
                                 type="button"
                                 onClick={() => handleTapLetterChip(sifah.id, ltr)}
-                                className={`arabic-font px-2.5 py-0.5 rounded-lg border text-base font-bold transition-all cursor-pointer active:scale-95 flex items-center gap-1 ${
+                                className={`arabic-font min-w-8 min-h-8 px-2.5 rounded-lg border text-lg font-bold transition-all cursor-pointer active:scale-95 flex items-center gap-1 ${
                                   isHighlighted
                                     ? "bg-emerald-600 text-white border-emerald-600"
                                     : "bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-800 dark:text-gray-100 hover:border-emerald-400"

@@ -1,29 +1,62 @@
 @import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Baloo+Chettan+2:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
-@variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8fafc;
+  --background: #f4f7fa;
   --foreground: #0f172a;
+  --studio-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --studio-width: min(1400px, 93%);
+  --paper: #fff;
+  --ink: #142139;
+  --quiet: #35455d;
+  --muted: #5b6b80;
+  --line: #dfe5ec;
+  --tint: #f4f7fa;
+  --switch-track: #b9c4d2;
+  --solid: #087d6c;
+  --accent: #067564;
+  --wash: #e5f6f0;
+  --panel-shadow: 0 2px 4px #14213904, 0 6px 20px #14213903;
 }
 
 .dark {
-  --background: #030712;
+  --background: #0a111e;
   --foreground: #f9fafb;
+  --paper: #121e2e;
+  --ink: #f1f6ff;
+  --quiet: #d2dceb;
+  --muted: #a0b0c6;
+  --line: #27364a;
+  --tint: #1c2a3d;
+  --switch-track: #455770;
+  --solid: #088270;
+  --accent: #59e4c1;
+  --wash: #103936;
+  --panel-shadow: 0 4px 16px #0000000c;
+}
+
+@media (max-width: 650px) {
+  :root { --studio-width: calc(100% - 28px) }
+}
+
+:where(button, a, input, select, summary):focus-visible {
+  outline: 3px solid #2abda6;
+  outline-offset: 3px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--studio-sans);
 }
 
 .arabic-font {

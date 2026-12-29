@@ -6,6 +6,7 @@ import { ARABIC_LETTER_AUDIO_MAP, stopLetterAudio } from "./CleanLetterAudio";
 import type { Layers } from "./flowScene";
 import { labels, type FlowLanguage } from "./flowText";
 import { flowFrame, playbackMap, type Profile } from "./sukoon";
+import playerStyle from "./Player.module.css";
 
 const tracks = [
   { id: "air", Icon: Wind, color: "#58e5ff" },
@@ -39,7 +40,8 @@ export default function PlaybackControls({ profile, lang, onFrame }: ControlsPro
   const mapping = useMemo(() => playbackMap(profile), [profile]);
   const { consonant, release, end } = profile;
   const duration = end;
-  const ms = position ?? (consonant + (release ?? end)) / 2;
+  const preview = profile.letter === "ر" ? consonant + 65 : (consonant + (release ?? end)) / 2;
+  const ms = position ?? preview;
   const frame = flowFrame(profile, ms);
   const segments = useMemo(() => {
     const { start, consonant, release, end } = profile;
@@ -116,49 +118,37 @@ export default function PlaybackControls({ profile, lang, onFrame }: ControlsPro
   }
 
   return (
-    <div className="bg-[#101d30] text-white">
+    <div className={playerStyle.controls}>
       <audio ref={audio} key={letter} src={ARABIC_LETTER_AUDIO_MAP[letter]} preload="auto"
         onError={() => setError(true)}
         onEnded={() => { setPlaying(false); setPosition(end); }}
         onPause={event => { if (!error && event.currentTarget.paused) setPlaying(false); }} />
-      <div className="grid grid-cols-3 gap-1 px-2 sm:px-4 py-2 border-y border-white/10">
+      <div className={playerStyle.layers}>
         {tracks.map(({ id, Icon, color }) => (
           <button type="button" key={id} aria-pressed={layers[id]}
-            onClick={() => setLayers(prev => ({ ...prev, [id]: !prev[id] }))}
-            className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 cursor-pointer hover:bg-white/10 ${layers[id] ? "" : "opacity-50 line-through"}`}>
-            <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold" style={{ color }}>
-              <Icon size={16} />{labels[id][lang]}
+            onClick={() => setLayers(prev => ({ ...prev, [id]: !prev[id] }))}>
+            <i style={{ color }}><Icon size={20} /></i>
+            <span>
+              <strong style={{ color }}>{labels[id][lang]}</strong>
+              {labels[id === "sound" && frame.active && profile.letter === "ه" ? "hiss" : frame[id]][lang]}
             </span>
-            <span className="text-[11px] sm:text-sm">{labels[id === "sound" && frame.active && profile.letter === "ه" ? "hiss" : frame[id]][lang]}</span>
           </button>
         ))}
       </div>
-      <div className="px-3 sm:px-5 py-3 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-3" dir="ltr">
-          <button type="button" onClick={() => play()}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-400 text-slate-950 hover:bg-emerald-300 font-bold text-sm px-3 py-2.5 cursor-pointer disabled:opacity-50">
-            {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-            {labels[playing ? "pause" : "play"][lang]}
-          </button>
-          <button type="button" aria-label={labels.replay[lang]} title={labels.replay[lang]}
-            onClick={() => play(true)} className="p-2 hover:bg-white/10 rounded-lg cursor-pointer disabled:opacity-50"><RotateCcw size={17} /></button>
-          <span className="text-xs tabular-nums text-slate-300">{Math.round(ms / duration * 100)}%</span>
-          <select value={speed} onChange={e => {
-            const rate = Number(e.target.value);
-            setSpeed(rate);
-            audio.current!.playbackRate = rate;
-          }} aria-label={labels.speed[lang]} className="ms-auto text-xs sm:text-sm rounded-lg bg-slate-700 px-1 py-2 cursor-pointer">
-            {[1, 0.75, 0.5, 0.25].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-        </div>
-        {error && <p role="alert" className="text-sm text-amber-300">{labels.audioError[lang]}</p>}
-        <div className="flex gap-3 items-center" dir="ltr">
-          <div className="space-y-1">
-            {tracks.map(({ id, color, Icon }) => <Icon key={id} size={15} color={color} aria-label={labels[id][lang]} />)}
+      <div className={playerStyle.deck} dir="ltr">
+        <button type="button" onClick={() => play()} aria-label={labels[playing ? "pause" : "play"][lang]}
+          title={labels[playing ? "pause" : "play"][lang]} className={playerStyle.play}>
+          {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" className="ml-0.5" />}
+        </button>
+        <button type="button" aria-label={labels.replay[lang]} title={labels.replay[lang]}
+          onClick={() => play(true)} className={playerStyle.replay}><RotateCcw size={18} /></button>
+        <div className={playerStyle.timeline}>
+          <div>
+            {tracks.map(({ id, color, Icon }) => <Icon key={id} size={14} color={color} aria-label={labels[id][lang]} />)}
           </div>
-          <div className="relative flex-1 flex flex-col gap-2 py-1 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-emerald-300">
+          <div className={playerStyle.bars}>
             {tracks.map(({ id, color }) => (
-              <div key={id} className="relative bg-white/10 h-2.5 rounded-sm overflow-hidden">
+              <div key={id} >
                 {segments.map(({ from, to, state }) => {
                   const muted = ["blocked", "stops", "breathOnly", "still", "shut"].includes(state[id]);
                   const limited = ["gentle", "throughNose", "part", "short"].includes(state[id]);
@@ -178,15 +168,23 @@ export default function PlaybackControls({ profile, lang, onFrame }: ControlsPro
               className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize" />
           </div>
         </div>
-        <div className="flex gap-2" dir="ltr">
-          {segments.map(({ from, midpoint, state }) => (
-            <button key={from} type="button" onClick={() => seek(midpoint)}
-              aria-pressed={state.phase === frame.phase}
-              className="flex-1 rounded-xl py-1.5 px-1 bg-white/5 border border-white/10 text-xs sm:text-sm cursor-pointer hover:bg-white/10 aria-pressed:bg-emerald-400/15 aria-pressed:border-emerald-300/60 aria-pressed:text-emerald-200">
-              <strong className="block">{labels[state.phase][lang]}</strong>
-            </button>
-          ))}
-        </div>
+        <span className={playerStyle.time}>{Math.round(ms / duration * 100)}%</span>
+        <select value={speed} onChange={e => {
+          const rate = Number(e.target.value);
+          setSpeed(rate);
+          audio.current!.playbackRate = rate;
+        }} aria-label={labels.speed[lang]}>
+          {[1, 0.75, 0.5, 0.25].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
+        </select>
+      </div>
+      {error && <p role="alert" className="px-5 pb-3 text-sm text-amber-300">{labels.audioError[lang]}</p>}
+      <div className={playerStyle.phases} dir="ltr">
+        {segments.map(({ from, midpoint, state }) => (
+          <button key={from} type="button" onClick={() => seek(midpoint)}
+            aria-pressed={state.phase === frame.phase}>
+            {labels[state.phase][lang]}
+          </button>
+        ))}
       </div>
     </div>
   );

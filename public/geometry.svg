@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#b6fff0" stroke-width=".8">
+  <defs>
+    <g id="star">
+      <path d="M0-43 13-31H31V-13L43 0 31 13V31H13L0 43-13 31H-31V13L-43 0-31-13V-31H-13Z"/>
+      <path d="M0-26 8-19H19V-8L26 0 19 8V19H8L0 26-8 19H-19V8L-26 0-19-8V-19H-8Z"/>
+      <path d="M0-43V-26M31-31 19-19M43 0H26M31 31 19 19M0 43V26M-31 31-19 19M-43 0H-26M-31-31-19-19"/>
+    </g>
+  </defs>
+  <g opacity=".4">
+    <use href="#star"/><use href="#star" x="100"/><use href="#star" y="100"/><use href="#star" x="100" y="100"/>
+    <path d="M43 0 50 7 57 0M43 100 50 93 57 100M0 43 7 50 0 57M100 43 93 50 100 57"/>
+  </g>
+  <use href="#star" x="50" y="50" opacity=".16"/>
+</svg>

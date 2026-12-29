@@ -1,0 +1,337 @@
+.shell {
+  color: var(--ink);
+  background: var(--background);
+  min-height: 100vh;
+  --gutter: clamp(16px, 1.6vw, 24px);
+  --pad: clamp(18px, 1.7vw, 26px);
+}
+.shell button, .shell select { cursor: pointer }
+.shell :where(button, a, select) {
+  transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+}
+.content {
+  width: var(--studio-width);
+  margin: auto;
+  padding-bottom: 48px;
+}
+.top, .top h1, .modes, .modes button, .teacher, .teacher a, .language, .sectionHead,
+.letterHead, .place, .arrows, .start, .sort, .card > h2, .sectionHead h2, .mobileLetters label,
+.layerActions, .layerActions button, .opacity span, .legend, .legend span, .compare button,
+.gears > button, .gears > div > button { display: flex; align-items: center }
+.top { justify-content: space-between; gap: 16px; padding-block: 26px }
+.top h1 { font-size: clamp(26px, 2.1vw, 34px); font-weight: 720; line-height: 1.25; gap: 19px }
+.content:lang(en) .top h1 { letter-spacing: -.045em }
+.top h1 span {
+  font-size: 24px;
+  line-height: 1.1;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 19px;
+  color: var(--accent);
+  letter-spacing: 0;
+}
+.modes {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--line) 65%, var(--background));
+  padding: 4px;
+  gap: 3px;
+}
+.modes button {
+  padding-inline: clamp(12px, 1.25vw, 22px);
+  min-height: 38px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  gap: 8px;
+  white-space: nowrap;
+  justify-content: center;
+}
+.modes button:hover { color: var(--ink) }
+.modes button[aria-pressed=true] { color: var(--accent); background: var(--paper); box-shadow: 0 1px 4px #17283d1f }
+.language { position: relative; gap: 7px; border-inline-start: 1px solid var(--line); padding-inline-start: 16px; min-height: 26px }
+.language select, .mobileLetters select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 16px }
+.language:focus-within, .mobileLetters label:focus-within { outline: 2px solid var(--accent); outline-offset: 4px }
+.language:hover { color: var(--accent) }
+.teacher {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--wash);
+  color: var(--accent);
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 18px;
+}
+.teacher button, .teacher a { border-radius: 8px; background: var(--paper); padding: 7px 10px; gap: 6px }
+.teacher button:first-of-type { margin-inline-start: auto }
+.workspace {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.85fr) minmax(374px, 1fr);
+  gap: var(--gutter);
+}
+.workspace > *, .sidebar, .extras { min-width: 0 }
+.sidebar, .extras { display: grid; gap: var(--gutter) }
+.card {
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--panel-shadow);
+  padding: var(--pad);
+}
+.card > h2, .sectionHead h2, .gears > button {
+  font-size: 16px;
+  font-weight: 680;
+  line-height: 1.45;
+  gap: 10px;
+}
+.content:lang(en) :is(.card > h2, .sectionHead h2, .gears > button) { letter-spacing: -.025em }
+.card > h2 svg, .sectionHead h2 svg, .gears > button svg:first-child { color: var(--accent); flex-shrink: 0 }
+.sectionHead { justify-content: space-between; gap: 9px; flex-wrap: wrap }
+.letterHead { gap: 15px }
+.letterCard { display: flex; flex-direction: column }
+.letterCard .start { margin-top: auto }
+.glyph {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 79px;
+  height: 79px;
+  font-size: 51px;
+  font-weight: bold;
+  line-height: 1;
+  color: white;
+  background: url("/geometry.svg") center/100% 100%, linear-gradient(140deg,#0a9787,#036254);
+  border-radius: 17px;
+  text-shadow: 0 2px 5px #002c2f33;
+  box-shadow: inset 0 1px 1px #ffffff40;
+}
+.letterHead h2 { font-size: 24px; font-weight: 710; line-height: 1.3 }
+.content:lang(en) .letterHead h2 { letter-spacing: -.036em }
+.place { font-size: 13px; gap: 5px; margin-top: 5px; line-height: 1.45; font-weight: 550; color: var(--accent) }
+.place svg { flex-shrink: 0 }
+.arrows { gap: 6px; margin-inline-start: auto }
+.arrows button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.arrows button:hover, .gear button:hover { background: var(--wash); color: var(--accent) }
+.content[dir=rtl] :is(.arrows, .compare, .start) svg:last-child { transform: scaleX(-1) }
+.description { margin-block: 18px; font-size: 14px; line-height: 1.7; color: var(--quiet); text-wrap: pretty }
+.start {
+  padding: 12px 15px;
+  gap: 9px;
+  background: var(--solid);
+  border-radius: 11px;
+  line-height: 1.3;
+  color: #fff;
+  font-weight: 620;
+  font-size: 14px;
+}
+.start:hover { background: #066355 }
+.start span { margin-inline-start: auto; font-size: 12px; color: #dafcf4; font-weight: 500; white-space: nowrap }
+.start svg { flex-shrink: 0 }
+.variants { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; font-size: 13px }
+.variants h3 { width: 100%; font-weight: 600 }
+.variants button { background: var(--tint); border-radius: 7px; padding: 7px 10px }
+.variants button[aria-pressed=true] { background: var(--wash); color: var(--accent); font-weight: bold }
+.sort { position: relative; font-size: 12px; font-weight: 550; color: var(--muted) }
+.sort select {
+  appearance: none;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 6px 28px;
+  background: var(--paper);
+  line-height: 1.5;
+}
+.sort svg { position: absolute; pointer-events: none }
+.sort svg:first-child { inset-inline-start: 9px }
+.sort svg:last-child { inset-inline-end: 9px }
+.letters {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.letters button {
+  position: relative;
+  height: clamp(44px, 3.7vw, 55px);
+  background: var(--tint);
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.letters span { font-size: 26px; font-weight: 700; line-height: 1 }
+.letters svg { position: absolute; top: 3px; right: 3px; color: var(--accent) }
+.letters button:hover, .sort select:hover { border-color: var(--accent); color: var(--accent) }
+.letters button[aria-pressed=true] {
+  color: white;
+  background: var(--solid);
+  border-color: var(--solid);
+  box-shadow: 0 3px 8px #05786630;
+}
+.letters button[aria-pressed=true] svg { color: white }
+.mobileLetters { display: none }
+@media(min-width: 991px) {
+  /* Fit the controls and the full letter grid on the same row as the model. */
+  .workspace > [data-viewer] { display: flex; flex-direction: column; align-self: stretch }
+  .workspace > [data-viewer] > :first-child { flex: 1 0 auto }
+  .workspace > aside { align-self: stretch; grid-template-rows: auto 1fr }
+  .workspace > aside > :last-child { display: flex; flex-direction: column }
+  .workspace > aside .letters { flex: 1; grid-template-rows: repeat(4, minmax(clamp(44px,3.7vw,55px),1fr)) }
+  .workspace > aside .letters button { height: auto }
+}
+@media(min-width: 991px) and (max-height: 795px) {
+  .top { padding-block: 16px }
+  .shell { --pad: 18px; --gutter: 16px }
+  .glyph { width: 66px; height: 66px; font-size: 44px }
+  .description { margin-block: 14px }
+  .workspace > aside .letters { grid-template-rows: repeat(4, minmax(43px, 1fr)); margin-top: 14px }
+}
+.flowLength { margin-top: var(--gutter) }
+
+.layerActions { flex-wrap: wrap; gap: 8px }
+.layerActions button, .gears > div > button {
+  gap: 7px;
+  color: var(--quiet);
+  font-weight: 570;
+  font-size: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 11px;
+}
+.layerActions button:hover, .gears > div > button:hover { background: var(--tint) }
+.layerActions button[aria-pressed=true] { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--wash); color: var(--accent) }
+.opacity { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px 26px; margin-top: 22px }
+.opacity span, .gear label { font-size: 13px; font-weight: 560; gap: 7px; color: var(--quiet) }
+.opacity i, .legend i { height: 9px; width: 9px; display: inline-block; border-radius: 50%; flex-shrink: 0 }
+.card output { margin-inline-start: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+.card input { accent-color: var(--accent); cursor: pointer; min-width: 0 }
+.opacity input {
+  width: 100%;
+  height: 20px;
+  margin-top: 4px;
+  display: block;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) var(--value), var(--line) var(--value)) center / 100% 4px no-repeat;
+}
+.opacity input:dir(rtl) { background-image: linear-gradient(to left, var(--accent) var(--value), var(--line) var(--value)) }
+.opacity input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--accent);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #00292028;
+  border: 2px solid var(--paper);
+}
+.opacity input::-moz-range-thumb { background: var(--accent); border: 2px solid var(--paper); border-radius: 50%; width: 11px; height: 11px }
+.legend { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); gap: 22px; color: var(--muted); font-size: 12px }
+.legend span { gap: 8px }
+.legend i { background: #14804a; border-radius: 3px }
+.legend span + span i { background: #7be89a }
+.compare h2 { margin-bottom: 14px }
+.compare button {
+  width: 100%;
+  gap: 12px;
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--quiet);
+  padding: 9px 11px;
+  border-radius: 10px;
+}
+.compare button[aria-pressed=true] { color: var(--accent); background: var(--wash) }
+.compare button:not([aria-pressed=true]):hover { background: var(--tint) }
+.compare small { margin-inline-start: auto; font-size: 11px; font-weight: 600 }
+.compare button b { min-width: 22px; text-align: center }
+.compare svg { flex-shrink: 0 }
+.gears { padding: 0 }
+.gears > button { width: 100%; text-align: start; padding: 18px var(--pad) }
+.gears > button svg:last-child { margin-inline-start: auto; color: var(--muted) }
+.gears > button[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.gears > div { padding: 0 var(--pad) var(--pad); display: grid; gap: 15px }
+.gears > div > button { justify-self: start }
+.gear { display: grid; gap: 6px 11px; grid-template-columns: 30px 1fr 30px }
+.gear label { grid-column: 1/-1; display: flex }
+.gear button { border-radius: 7px; height: 30px; background: var(--tint); font-size: 16px }
+.anatomy { margin-top: var(--gutter) }
+.anatomy > div { overflow-x: auto; margin-top: 16px }
+.anatomy table { width: 100%; min-width: 550px; font-size: 14px; text-align: start }
+.anatomy th, .anatomy td { padding: 10px; text-align: start; border-bottom: 1px solid var(--line) }
+.anatomy th { background: var(--tint); font-weight: 600 }
+.anatomy td:nth-child(2) { color: var(--accent) }
+.content[lang=ar] :is(.description, .place, .modes button, .sort select, .layerActions button, .start, .compare button, .opacity span) { font-size: 17px }
+.content[lang=ml] .letterHead h2 { font-size: 21px }
+@media(max-width: 1140px) {
+  .content[lang=ml] .top h1 span { display: none }
+  .opacity { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .letters { gap: 6px }
+  .glyph { width: 64px; height: 64px; font-size: 43px }
+  .letterHead { gap: 10px }
+  .letterHead h2 { font-size: 21px }
+  .layerActions button { padding-inline: 8px }
+  .layers h2 { font-size: 15px }
+}
+@media(max-width: 990px) {
+  .top { padding-block: 20px }
+  .top h1 span { display: none }
+  .workspace { grid-template-columns: minmax(0, 1fr) }
+  .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
+  .sidebar > :only-child, .sidebar > :nth-child(3) { grid-column: 1/-1 }
+  .opacity { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .mobileLetters { display: flex; align-items: center; margin-bottom: 12px; gap: 8px }
+  .mobileLetters label { font-size: 14px; color: var(--ink); font-weight: 650; gap: 10px; position: relative; cursor: pointer }
+  .mobileLetters label b { color: var(--accent) }
+  .arrows button { height: 35px; width: 35px; background: var(--paper) }
+  .letterHead .arrows { display: none }
+}
+@media(max-width: 760px) {
+  .top { align-items: stretch; flex-direction: column; gap: 14px; padding-block: 18px 13px }
+  .top h1 { font-size: 23px; gap: 12px }
+  .top h1 span { display: block; padding-inline-start: 12px; font-size: 20px }
+  .modes button { flex: auto; gap: 5px; padding-inline: 6px; font-size: 12px; min-height: 37px }
+  .modes svg { width: 15px }
+  .sidebar { grid-template-columns: minmax(0, 1fr) }
+  .layers { grid-row: 3 }
+  .opacity { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 18px }
+  .opacity span { font-size: 12px }
+  .opacity output { font-size: 11px }
+  .legend { gap: 13px }
+  .letters button { height: 46px }
+  .shell { --pad: 16px; --gutter: 14px }
+  .card { border-radius: 16px }
+  .layerActions { gap: 6px }
+  .start { font-size: 13px }
+  .teacher button:first-of-type { margin-inline-start: 0 }
+  .content[lang=ml] .modes button { white-space: normal }
+}
+@media(max-width: 540px) {
+  .language { padding-inline-start: 8px; gap: 3px }
+  .language span { display: none }
+  .sectionHead h2 { font-size: 15px }
+  .letters span { font-size: 22px }
+  .letters button { height: 42px; border-radius: 9px }
+  .content[lang=ar] .modes button { font-size: 15px }
+  .content:not([lang=en]) .modes svg { display: none }
+  .content[lang=ml] .modes button { font-size: 11px }
+}
+@media(max-width: 390px) {
+  .top h1 span, .modes svg { display: none }
+  .opacity, .letters { column-gap: 5px }
+  .opacity span { flex-wrap: wrap }
+  .start { padding-inline: 9px; gap: 7px }
+  .layers h2 { width: 100% }
+  .layerActions button { font-size: 11px }
+  .layerActions button:first-child svg, .layerActions button:nth-child(2) svg { display: none }
+}

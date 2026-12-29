@@ -11,7 +11,7 @@ import {
 import * as THREE from "three";
 import { ChevronUp, ChevronDown, Compass, Check } from "lucide-react";
 import type { LessonFrame } from "./PlaybackControls";
-import { defaultOpacity, type MouthOpacity, makeTongueSurface, setOpacity } from "./mouthSurface";
+import { defaultOpacity, type MouthOpacity, makeTongueSection, makeTongueSurface, setOpacity } from "./mouthSurface";
 import { flowFrame, sukoonProfile, type Profile } from "./sukoon";
 import {
   BIO_HARD_PALATE_RATIO,
@@ -215,8 +215,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const DEFAULT_CAM = useMemo(
       () => ({
         radius: 3.60,
-        theta: -1.26,
-        phi: 1.52,
+        theta: -1.45,
+        phi: 1.54,
         target: new THREE.Vector3(0.0, -0.145, 0.16),
       }),
       []
@@ -224,8 +224,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
     const camPoseRef = useRef({
       radius: 3.60,
-      theta: -1.26,
-      phi: 1.52,
+      theta: -1.45,
+      phi: 1.54,
       target: new THREE.Vector3(0.0, -0.145, 0.16),
     });
 
@@ -730,8 +730,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         }
       } else {
         const startPeak = 0.232 + 0.042 + 0.212 * Math.sin(Math.PI * 0.80);
-        edgeY = 0.268 - 0.055 * Math.pow(v, 1.25);
-        domePeakY = startPeak - 0.105 * Math.pow(v, 1.25);
+        edgeY = 0.232 + 0.046 * Math.sin(Math.PI * 0.85) - 0.055 * Math.pow(v, 1.25);
+        domePeakY = startPeak - 0.105 * Math.pow(v, 1.25) - 0.052 * Math.exp(-((tx / 0.20) ** 2)) * v ** 7;
       }
       const crossExp = (!isSoft && u <= BIO_ALVEOLAR_SHELF_U) ? 0.72 : 1.15;
       const domeProfile = Math.pow(Math.cos(tx * Math.PI * 0.48), crossExp);
@@ -1086,8 +1086,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const lowerToothMaterial = tissue(0.26);
     upperToothMaterial.side = lowerToothMaterial.side = THREE.FrontSide;
     const tongueMaterial = tissue(0.50);
-    // Only section the dental arches. Keep both edges of the tongue and
-    // the contact surface of the palate intact when looking from the side.
+    // Fade the near arch out of view as the camera approaches the side.
     const dentalPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 2);
     for (const material of [gumMaterial, upperToothMaterial, lowerToothMaterial]) {
       material.clippingPlanes = [dentalPlane];
@@ -1110,6 +1109,22 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     upperJawGroup.add(hardPalateMesh);
 
     const softPalateMesh = new THREE.Mesh(createPalateSectionGeometry(BIO_HARD_PALATE_RATIO, 1.00, 28, 44), softPalateMaterial);
+    const velumPosition = softPalateMesh.geometry.getAttribute("position");
+    const velumRest = velumPosition.array.slice();
+    let lastNasalPose = -1;
+    function bendVelum(pose: number) {
+      if (lastNasalPose === pose) return;
+      lastNasalPose = pose;
+      for (let i = 0; i < velumPosition.count; i++) {
+        const x = velumRest[i * 3], y = velumRest[i * 3 + 1], z = velumRest[i * 3 + 2];
+        // Anchor the entire hard/soft palate seam. Most motion is at the free edge.
+        const reach = Math.max(0, (-0.19 - z) / 0.52);
+        const bend = pose * reach ** 1.7;
+        velumPosition.setXYZ(i, x, y - 0.195 * bend, z + 0.155 * bend);
+      }
+      velumPosition.needsUpdate = true;
+      softPalateMesh.geometry.computeVertexNormals();
+    }
     softPalateMesh.renderOrder = 1;
     upperJawGroup.add(softPalateMesh);
 
@@ -1194,38 +1209,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     const tongueMesh = new THREE.Mesh(tongueGeom, tongueMaterial);
     tongueMesh.frustumCulled = false;
     mouthRoot.add(tongueMesh);
+    const sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 2);
+    tongueMaterial.clippingPlanes = [sectionPlane];
+    const tongueSection = makeTongueSection(TONGUE_SEGS_U, TONGUE_SEGS_Z);
+    mouthRoot.add(tongueSection.mesh);
 
-    const tongueSmoothTmp = new Float32Array(tonguePositions.length);
-    const smoothTongueGrid = (arr: Float32Array, passes: number, lambda: number) => {
-      const W = TONGUE_SEGS_U + 1;
-      const mid = Math.floor(TONGUE_SEGS_Z / 2) * W * 3;
-      // is the cross-section ring closed? (first and last column coincide)
-      const closed = Math.hypot(
-        arr[mid] - arr[mid + TONGUE_SEGS_U * 3],
-        arr[mid + 1] - arr[mid + TONGUE_SEGS_U * 3 + 1],
-        arr[mid + 2] - arr[mid + TONGUE_SEGS_U * 3 + 2]
-      ) < 1e-4;
-      for (let p = 0; p < passes; p++) {
-        for (let iz = 0; iz <= TONGUE_SEGS_Z; iz++) {
-          for (let iu = 0; iu <= TONGUE_SEGS_U; iu++) {
-            const i = (iz * W + iu) * 3;
-            let sx = 0, sy = 0, sz = 0, n = 0;
-            const ju0 = iu > 0 ? iu - 1 : (closed ? TONGUE_SEGS_U - 1 : -1);
-            const ju1 = iu < TONGUE_SEGS_U ? iu + 1 : (closed ? 1 : -1);
-            if (ju0 >= 0) { const j = (iz * W + ju0) * 3; sx += arr[j]; sy += arr[j + 1]; sz += arr[j + 2]; n++; }
-            if (ju1 >= 0) { const j = (iz * W + ju1) * 3; sx += arr[j]; sy += arr[j + 1]; sz += arr[j + 2]; n++; }
-            if (iz > 0) { const j = ((iz - 1) * W + iu) * 3; sx += arr[j]; sy += arr[j + 1]; sz += arr[j + 2]; n++; }
-            if (iz < TONGUE_SEGS_Z) { const j = ((iz + 1) * W + iu) * 3; sx += arr[j]; sy += arr[j + 1]; sz += arr[j + 2]; n++; }
-            tongueSmoothTmp[i]     = arr[i]     + lambda * (sx / n - arr[i]);
-            tongueSmoothTmp[i + 1] = arr[i + 1] + lambda * (sy / n - arr[i + 1]);
-            tongueSmoothTmp[i + 2] = arr[i + 2] + lambda * (sz / n - arr[i + 2]);
-          }
-        }
-        arr.set(tongueSmoothTmp);
-      }
-    };
-
-    // Lips group
     const lipsGroup = new THREE.Group();
     lipsGroup.visible = false;
     mouthRoot.add(lipsGroup);
@@ -1279,72 +1267,32 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
           const archAngle = u * (Math.PI * 0.36);
           const baseArchX = Math.sin(archAngle) * 0.48;
-          const baseArchZ = 0.60 + Math.cos(archAngle) * 0.40;
+          const baseArchZ = 0.74 + Math.cos(archAngle) * 0.31;
           const cornerY = 0.01;
-          const halfThickZ = isEnd ? 0.0 : (0.008 + 0.050 * cornerTaper);
-          const halfHeightY = isEnd ? 0.0 : (0.008 + 0.052 * cornerTaper);
-
-          if (lipMode === 'rounded_waw') {
-            // Previous circular rounded lip makhraj position (انضمام الشفتين)
-            const ringAngle = u * (Math.PI * 0.5);
-            const ringRadius = 0.148;
-            const cx = Math.sin(ringAngle) * ringRadius;
-            const cyDir = isUpper ? Math.cos(ringAngle) : -Math.cos(ringAngle);
-            const cy = 0.015 + cyDir * ringRadius;
-            const cz = 1.04 + Math.cos(ringAngle) * 0.085;
-            const tubeR = isEnd ? 0.0 : (0.024 + 0.042 * (0.35 + 0.65 * Math.cos(ringAngle)));
-            const radX = Math.sin(ringAngle);
-            const radY = cyDir;
-
-            const alifCenterY = isUpper ? (cornerY + 0.14 * cornerTaper) : (cornerY - 0.14 * cornerTaper);
-            const alifCenterZ = baseArchZ + 0.015 * cornerTaper;
-
-            for (let iv = 0; iv <= LIP_SEGS_V; iv++) {
-              const theta = (iv / LIP_SEGS_V) * Math.PI * 2;
-              const cosT = Math.cos(theta), sinT = Math.sin(theta);
-              const rOffset = sinT * tubeR;
-              const zOffset = cosT * tubeR * 1.15;
-
-              // In normal position (Alif/resting pose), use the same plump 3D lip shape as meem & baa
-              const alifX = baseArchX;
-              const alifY = alifCenterY + sinT * halfHeightY;
-              const alifZ = alifCenterZ + cosT * halfThickZ;
-
-              // In Waw makhraj position, use the original circular rounded lip position
-              const targetX = cx + radX * rOffset;
-              const targetY = cy + radY * rOffset;
-              const targetZ = cz + zOffset;
-
-              posArr[pPtr++] = alifX + (targetX - alifX) * makhrajMorphProgress;
-              posArr[pPtr++] = alifY + (targetY - alifY) * makhrajMorphProgress;
-              posArr[pPtr++] = alifZ + (targetZ - alifZ) * makhrajMorphProgress;
-
-              let rL = 0.72, gL = 0.25, bL = 0.30;
-              if (showMarker && activeLetter && activeLetter.id === 'waw') {
-                const innerRim = Math.max(0.0, -sinT) * Math.max(0.0, 1.0 - Math.pow(u / 0.72, 2));
-                const outerRing = Math.max(0.0, cosT) * Math.max(0.0, 1.0 - Math.pow(u / 0.78, 2));
-                const pW = Math.min(0.85, innerRim * 0.88) * makhrajMorphProgress;
-                const sW = Math.min(0.68, outerRing * 0.65 * (1.0 - pW)) * makhrajMorphProgress;
-                rL = rL * (1.0 - pW - sW) + 0.04 * pW + 0.48 * sW;
-                gL = gL * (1.0 - pW - sW) + 0.46 * pW + 0.92 * sW;
-                bL = bL * (1.0 - pW - sW) + 0.16 * pW + 0.60 * sW;
-              }
-              colArr[cPtr++] = rL; colArr[cPtr++] = gL; colArr[cPtr++] = bL;
-            }
-            continue;
-          }
+          const halfThickZ = isEnd ? 0 : 0.016 + 0.065 * cornerTaper;
+          const bow = isUpper ? 0.012 * Math.exp(-(((Math.abs(u) - 0.26) / 0.16) ** 2)) : 0;
+          const halfHeightY = isEnd ? 0 : 0.01 + (isUpper ? 0.055 + bow : 0.064) * cornerTaper;
 
           for (let iv = 0; iv <= LIP_SEGS_V; iv++) {
             const theta = (iv / LIP_SEGS_V) * Math.PI * 2;
             const cosT = Math.cos(theta), sinT = Math.sin(theta);
-            let centerY = isUpper ? (0.018 + halfHeightY * 0.88) : (0.018 - halfHeightY * 0.88);
+            const direction = isUpper ? 1 : -1;
+            let centerY = cornerY + direction * halfHeightY;
+            let lipX = baseArchX;
             let centerZ = baseArchZ + 0.034 * cornerTaper;
             let localY = sinT * halfHeightY;
             let localZ = cosT * halfThickZ;
 
-            if (lipMode === 'faa_labiodental') {
-              centerY = isUpper ? (cornerY + 0.22 * cornerTaper) : (cornerY - 0.036 * cornerTaper);
-              centerZ = isUpper ? (baseArchZ + 0.028 * cornerTaper) : (baseArchZ - 0.024 * cornerTaper);
+            if (lipMode === "rounded_waw") {
+              // Project the vermilion forward while the corners remain attached.
+              const opening = 0.073 * Math.exp(-((u / 0.43) ** 2)) * cornerTaper;
+              lipX *= 1 - 0.27 * cornerTaper * makhrajMorphProgress;
+              centerY += direction * opening;
+              centerZ += 0.086 * cornerTaper ** 2;
+              localZ *= 1.28;
+            } else if (lipMode === 'faa_labiodental') {
+              centerY = isUpper ? cornerY + 0.18 * cornerTaper : cornerY - 0.099 * cornerTaper;
+              centerZ = isUpper ? baseArchZ + 0.064 * cornerTaper : baseArchZ - 0.068 * cornerTaper;
               if (!isUpper && sinT > 0 && cosT < 0.25) {
                 localZ -= 0.020 * sinT * cornerTaper * makhrajMorphProgress;
                 localY += 0.015 * sinT * cornerTaper * makhrajMorphProgress;
@@ -1356,7 +1304,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             const curCenterY = alifCenterY + (centerY - alifCenterY) * makhrajMorphProgress;
             const curCenterZ = alifCenterZ + (centerZ - alifCenterZ) * makhrajMorphProgress;
 
-            posArr[pPtr++] = baseArchX;
+            posArr[pPtr++] = lipX;
             posArr[pPtr++] = curCenterY + localY;
             posArr[pPtr++] = curCenterZ + localZ;
 
@@ -1367,10 +1315,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
               const lid = activeLetter.id;
               let pW = 0.0, sW = 0.0;
               if (lid === 'waw') {
-                const innerRim = Math.max(0.0, -sinT) * Math.max(0.0, 1.0 - Math.pow(u / 0.55, 2));
+                const innerRim = Math.max(0.0, -direction * sinT) * Math.max(0.0, 1.0 - Math.pow(u / 0.55, 2));
                 const outerRing = Math.max(0.0, cosT) * Math.max(0.0, 1.0 - Math.pow(u / 0.65, 2));
-                pW = Math.min(0.85, innerRim * 0.90) * makhrajMorphProgress;
-                sW = Math.min(0.65, outerRing * 0.65 * (1.0 - pW)) * makhrajMorphProgress;
+                sW = Math.min(0.7, innerRim * 0.55 + outerRing * 0.35) * makhrajMorphProgress;
               } else if (lid === 'faa' && !isUpper) {
                 const centerZone = Math.exp(-Math.pow(u / 0.28, 2));
                 const topBelly = Math.max(0.0, sinT);
@@ -1427,6 +1374,13 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     mouthRoot.add(throatRoot);
 
     // 1. Posterior & Lateral Pharyngeal Wall (الجدار الخلفي للحلق - Open crescent anatomical cavity)
+    function pharynxProfile(v: number) {
+      return {
+        back: -0.68 - Math.sin(v * Math.PI * 0.9) * 0.112,
+        width: 0.33 - v * 0.14,
+        depth: 0.18 - 0.105 * Math.exp(-((v / 0.2) ** 2)),
+      };
+    }
     const createPharyngealWallGeometry = () => {
       const segsY = 36;
       const segsU = 28;
@@ -1438,19 +1392,15 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       for (let iy = 0; iy <= segsY; iy++) {
         const v = iy / segsY;
         // From the soft palate down to the larynx.
-        const y = 0.25 - v * 1.13;
-        // Smooth anatomical curvature of posterior wall
-        const zCenter = -0.58 - Math.sin(v * Math.PI * 0.9) * 0.08;
-        // Half-width: wider at oropharynx (0.33), tapering gently to larynx (0.19)
-        const halfWidth = 0.33 - v * 0.14;
-        const archDepth = 0.16 + (1.0 - v) * 0.08;
+        const y = 0.33 - v * 1.21;
+        const { back, width, depth } = pharynxProfile(v);
 
         for (let iu = 0; iu <= segsU; iu++) {
           const u = (iu / segsU) * 2.0 - 1.0;
-          const theta = u * (Math.PI * 0.48);
+          const theta = u * Math.PI / 2;
 
-          const x = Math.sin(theta) * halfWidth;
-          const z = zCenter + (1.0 - Math.cos(theta)) * archDepth - 0.08;
+          const x = Math.sin(theta) * width;
+          const z = back + (1.0 - Math.cos(theta)) * depth;
           positions.push(x, y, z);
 
           // Natural mucosal tissue tone matching oral cavity
@@ -1490,29 +1440,34 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       side: THREE.DoubleSide,
       depthWrite: false
     });
+    pharynxMaterial.clippingPlanes = [dentalPlane];
     const pharynxMesh = new THREE.Mesh(createPharyngealWallGeometry(), pharynxMaterial);
     pharynxMesh.renderOrder = 0;
     throatRoot.add(pharynxMesh);
 
     // The front wall of the larynx curves up toward the tongue root.
-    const larynxGeometry = new THREE.CylinderGeometry(1, 1, 1, 40, 20, true, -1.65, 3.3);
+    const larynxGeometry = new THREE.CylinderGeometry(1, 1, 1, 40, 16, true, -Math.PI / 2, Math.PI);
     const wall = larynxGeometry.getAttribute("position");
     for (let i = 0; i < wall.count; i++) {
       const h = wall.getY(i) + 0.5;
-      const radius = 0.17 + 0.075 * h - 0.04 * Math.exp(-(((h - 0.38) / 0.22) ** 2));
-      wall.setXYZ(i, wall.getX(i) * radius, -0.88 + h * 0.5,
-        -0.56 + 0.11 * h * h + wall.getZ(i) * radius * 0.76);
+      // Meet the same lateral edges as the posterior wall, including in section.
+      const v = 1 - h * 16 / 36;
+      const { back, width, depth } = pharynxProfile(v);
+      const front = -0.42 + 0.18 * h * h - 0.036 * Math.exp(-(((h - 0.38) / 0.22) ** 2));
+      wall.setXYZ(i, wall.getX(i) * width, 0.33 - v * 1.21,
+        THREE.MathUtils.lerp(back + depth, front, wall.getZ(i)));
     }
     larynxGeometry.computeVertexNormals();
     const larynx = new THREE.Mesh(larynxGeometry, new THREE.MeshStandardMaterial({
       color: 0xd28387, roughness: 0.5, transparent: true, opacity: 0.46,
       side: THREE.DoubleSide, depthWrite: false
     }));
+    larynx.material.clippingPlanes = [dentalPlane];
     throatRoot.add(larynx);
 
     // 2. Anatomical Epiglottis Leaf Valve (لسان المزمار - Station 2: Middle Throat)
     const epiglottisPivot = new THREE.Group();
-    epiglottisPivot.position.set(0.0, -0.34, -0.50);
+    epiglottisPivot.position.set(0.0, -0.53, -0.54);
     throatRoot.add(epiglottisPivot);
 
     const createEpiglottisGeometry = () => {
@@ -1855,23 +1810,16 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
     };
 
     // Highlight palate zones: either vibrant Anatomy divisions or Makhraj contact spots
-    let lastPalateProg = -1;
-    let lastPalateKey = '';
+    // Project the actual dorsal surface onto the palate grids. The green
+    // patch must move with the tongue, including during manual adjustments.
+    const palateGrids = [hardPalateMesh, softPalateMesh].map((mesh, index) => ({
+      geometry: mesh.geometry,
+      width: index ? 44 : columns,
+      height: index ? 28 : rows,
+      pressure: new Float32Array(mesh.geometry.attributes.position.count),
+    }));
     const updatePalateMakhrajColors = (mProg: number) => {
-      const lid = currentLetterRef.current.id;
       const isAnat = showAnatomyRef.current;
-      const showMarker = showMakhrajColorsRef.current && !isAnat;
-      const stateKey = `${lid}|${showMarker}|${isAnat}`;
-      const isMiddleLetter = (lid === 'jeem' || lid === 'sheen' || lid === 'yaa_cons');
-      const isSafirLetter = (lid === 'saad' || lid === 'zaay' || lid === 'seen');
-      const targetProg = (!isAnat && (isMiddleLetter || isSafirLetter) && showMarker) ? mProg : 0;
-      if (stateKey === lastPalateKey && (isAnat || Math.abs(targetProg - lastPalateProg) < 0.002)) return;
-
-      const wasAnat = lastPalateKey.endsWith('|true');
-      lastPalateKey = stateKey;
-      lastPalateProg = targetProg;
-
-
       if (isAnat) {
         [hardPalateMesh, softPalateMesh].forEach(pMesh => {
           const geom = pMesh.geometry;
@@ -1897,129 +1845,43 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         return;
       }
 
-      if (wasAnat) {
-        const sBase = softPalateMesh.geometry.userData.baseColors as Float32Array | undefined;
-        if (sBase) {
-          (softPalateMesh.geometry.attributes.color.array as Float32Array).set(sBase);
-          softPalateMesh.geometry.attributes.color.needsUpdate = true;
-        }
-        const hBase = hardPalateMesh.geometry.userData.baseColors as Float32Array | undefined;
-        if (hBase) {
-          (hardPalateMesh.geometry.attributes.color.array as Float32Array).set(hBase);
-          hardPalateMesh.geometry.attributes.color.needsUpdate = true;
-        }
-      }
-
-      // Update soft palate contact colors for top throat letters (Ghayn غ & Khaa خ)
-      const sGeom = softPalateMesh.geometry;
-      const sBase = sGeom.userData.baseColors as Float32Array | undefined;
-      if (sBase) {
-        const sPosArr = sGeom.attributes.position.array as Float32Array;
-        const sColArr = sGeom.attributes.color.array as Float32Array;
-        if (lid === 'ghayn' || lid === 'khaa') {
-          for (let i = 0; i < sBase.length; i += 3) {
-            const wx = sPosArr[i];
-            const wz = sPosArr[i + 2];
-            let pW = 0.0, sW = 0.0;
-            const uvulaDist = Math.hypot(wx / 0.22, (wz - (-0.56)) / 0.16);
-            if (uvulaDist < 1.0) {
-              const falloff = Math.cos(uvulaDist * Math.PI * 0.5);
-              if (lid === 'ghayn') {
-                pW = 0.88 * falloff * targetProg;
-                sW = 0.70 * falloff * (1.0 - pW) * targetProg;
-              } else {
-                pW = 0.35 * falloff * targetProg;
-                sW = 0.85 * falloff * (1.0 - pW) * targetProg;
+      for (const grid of palateGrids) grid.pressure.fill(0);
+      if (showMakhrajColorsRef.current && mProg > 0) {
+        for (let row = 1; row <= TONGUE_SEGS_Z; row++) {
+          for (let col = 1; col < TONGUE_SEGS_U / 2; col++) {
+            const k = (row * (TONGUE_SEGS_U + 1) + col) * 3;
+            const x = tonguePositions[k], y = tonguePositions[k + 1], z = tonguePositions[k + 2];
+            if (y < 0.14) continue;
+            const gap = getPalateCeilingY(x, z) - y;
+            if (gap > 0.068) continue;
+            const { isSoft, signedTx, u, v } = invertPalateXZ(x, z);
+            const grid = palateGrids[isSoft ? 1 : 0];
+            const cx = (signedTx + 1) * grid.width / 2;
+            const cy = (isSoft ? v / (1 - 0.18 * signedTx ** 2) : u) * grid.height;
+            const amount = 1 - THREE.MathUtils.smoothstep(gap, 0.005, 0.07);
+            for (let j = Math.max(0, Math.round(cy) - 3); j <= Math.min(grid.height, Math.round(cy) + 3); j++) {
+              for (let i = Math.max(0, Math.round(cx) - 2); i <= Math.min(grid.width, Math.round(cx) + 2); i++) {
+                const weight = amount * Math.exp(-((i - cx) ** 2 + (j - cy) ** 2 * 0.5) / 3);
+                const idx = j * (grid.width + 1) + i;
+                grid.pressure[idx] = Math.max(grid.pressure[idx], weight);
               }
             }
-            sColArr[i] = sBase[i] * (1.0 - pW - sW) + 0.04 * pW + 0.48 * sW;
-            sColArr[i + 1] = sBase[i + 1] * (1.0 - pW - sW) + 0.46 * pW + 0.92 * sW;
-            sColArr[i + 2] = sBase[i + 2] * (1.0 - pW - sW) + 0.16 * pW + 0.60 * sW;
-          }
-          sGeom.attributes.color.needsUpdate = true;
-        } else if (!wasAnat) {
-          sColArr.set(sBase);
-          sGeom.attributes.color.needsUpdate = true;
-        }
-      }
-
-      const geom = hardPalateMesh.geometry;
-      const base = geom.userData.baseColors as Float32Array | undefined;
-      const uArr = geom.userData.uArray as Float32Array | undefined;
-      if (!base || !uArr) return;
-      const posArr = geom.attributes.position.array as Float32Array;
-      const colArr = geom.attributes.color.array as Float32Array;
-
-      if (targetProg <= 0.001) {
-        colArr.set(base);
-        geom.attributes.color.needsUpdate = true;
-        return;
-      }
-
-      for (let i = 0, vi = 0; i < base.length; i += 3, vi++) {
-        const u = uArr[vi];
-        let r = base[i];
-        let g = base[i + 1];
-        let b = base[i + 2];
-
-        if (u > BIO_ALVEOLAR_SHELF_U + 0.02) {
-          const wx = posArr[i];
-          const wz = posArr[i + 2];
-          const absX = Math.abs(wx);
-          let pW = 0.0;
-          let sW = 0.0;
-
-          if (lid === 'jeem') {
-            const d = Math.hypot(wx / 0.22, (wz - 0.58) / 0.10);
-            if (d < 1.0) {
-              const w = Math.cos(d * Math.PI * 0.5);
-              const press = 0.40 + 0.60 * w;
-              const blend = 0.80 * w;
-              pW = blend * press;
-              sW = blend * (1.0 - press);
-            }
-          } else if (lid === 'sheen' || lid === 'yaa_cons') {
-            const zEnv = Math.exp(-Math.pow((wz - 0.20) / 0.20, 2));
-            const latBrace = Math.exp(-Math.pow((absX - 0.20) / 0.08, 2)) * zEnv;
-            const centerChan = Math.exp(-Math.pow(absX / 0.12, 2)) * zEnv;
-            if (latBrace > 0.05 || centerChan > 0.05) {
-              pW = Math.min(0.76, latBrace * 0.76);
-              sW = Math.min(0.58, centerChan * 0.58) * Math.max(0.0, 1.0 - latBrace);
-            }
-          } else if (isSafirLetter) {
-            const zLat = Math.exp(-Math.pow((wz - 0.22) / 0.16, 2));
-            const xLatPeak = (lid === 'saad') ? 0.31 : 0.24;
-            const latBrace = Math.exp(-Math.pow((absX - xLatPeak) / 0.085, 2)) * zLat;
-            const antWhistle = (wz > 0.36)
-              ? (Math.exp(-Math.pow(absX / 0.08, 2)) * Math.min(1.0, (wz - 0.36) / 0.25))
-              : 0.0;
-            if (latBrace > 0.05 || antWhistle > 0.05) {
-              pW = Math.min(0.75, latBrace * 0.75);
-              sW = Math.min(0.55, antWhistle * 0.55) * Math.max(0.0, 1.0 - latBrace);
-            }
-          }
-
-          pW *= targetProg;
-          sW *= targetProg;
-          const wSum = pW + sW;
-          if (wSum > 0.82) {
-            const scale = 0.82 / wSum;
-            pW *= scale;
-            sW *= scale;
-          }
-          const rem = 1.0 - pW - sW;
-          if (pW + sW > 0.0) {
-            r = r * rem + 0.04 * pW + 0.48 * sW;
-            g = g * rem + 0.46 * pW + 0.92 * sW;
-            b = b * rem + 0.16 * pW + 0.60 * sW;
           }
         }
-
-        colArr[i] = r;
-        colArr[i + 1] = g;
-        colArr[i + 2] = b;
       }
-      geom.attributes.color.needsUpdate = true;
+      for (const { geometry, pressure } of palateGrids) {
+        const colors = geometry.attributes.color;
+        const base = geometry.userData.baseColors;
+        for (let i = 0; i < pressure.length; i++) {
+          const blend = pressure[i] * 0.88 * mProg;
+          const firm = THREE.MathUtils.smoothstep(pressure[i], 0.62, 0.89);
+          colors.setXYZ(i,
+            base[3 * i] * (1 - blend) + (0.48 - 0.44 * firm) * blend,
+            base[3 * i + 1] * (1 - blend) + (0.92 - 0.46 * firm) * blend,
+            base[3 * i + 2] * (1 - blend) + (0.60 - 0.44 * firm) * blend);
+        }
+        colors.needsUpdate = true;
+      }
     };
 
     // ------------------------------------------------------------------------
@@ -2139,8 +2001,13 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       setOpacity(hardPalateMaterial, opacity.palate);
       setOpacity(softPalateMaterial, opacity.palate);
       setOpacity(tongueMaterial, opacity.tongue);
+      setOpacity(tongueSection.mesh.material, opacity.tongue);
       setOpacity(realLipMaterial, opacity.lips);
 
+      // Swing the free edge of the velum down and forward to open
+      // the passage behind it for the nasal resonance of noon and meem.
+      const nasalPose = "نم".includes(currentLetterRef.current.letter) ? morphProgressRef.current : 0;
+      bendVelum(nasalPose);
       lowerJawPivot.rotation.x = jawOpenFactor * 0.30;
       lowerJawPivot.position.y = -jawOpenFactor * 0.04;
 
@@ -2155,10 +2022,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
       // Tongue vertices deformation
       const dorsalMode = activeLetter.dorsalMode || 'istila_cup';
-      // 0 at neutral gears, 1 at full jeem pose (drives ALL jeem-only shaping)
-      const jeemEngRaw = (dorsalMode === 'jeem_touch')
-        ? Math.min(1, Math.max(0, (midArchFactor - 0.15) / 0.75)) : 0;
-      const jeemEng = jeemEngRaw * jeemEngRaw * (3 - 2 * jeemEngRaw);
+      const glyph = activeLetter.letter;
+      const pharyngeal = "عح".includes(glyph);
+      const dental = "ثذظ".includes(glyph);
+      const sibilant = dorsalMode === "safir_hook";
+      const rootShift = pharyngeal ? 0.081 : "صضطظ".includes(glyph) ? 0.038 : 0;
+      const tap = frame?.tap ?? 1;
       const isWideLateral = (activeLetter.id === 'saad' || (istilaFactor > 0.55 && dorsalMode === 'safir_hook'));
       const isNatiyyah = activeLetter.id === 'taa_heavy' || activeLetter.id === 'daal' || activeLetter.id === 'taa_light';
       const isAlveolar = activeLetter.id === 'laam' || activeLetter.id === 'noon' || activeLetter.id === 'raa';
@@ -2167,8 +2036,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       const zBack = -0.60;
       const zTipTarget = (dorsalMode === 'dhaad_lateral')
         ? Math.min(0.905, 0.80 + tipFwdFactor * 0.24)
-        : (0.78 + tipFwdFactor * 0.25);
-      const yTipTopTarget = 0.00 + tipElevFactor * 0.42;
+        : (dental ? 0.84 : 0.78) + tipFwdFactor * 0.25;
+      const yTipTopTarget = tipElevFactor * 0.42 - (sibilant ? 0.052 : 0)
+        - (glyph === "ر" ? 0.17 * (1 - tap) : 0);
+      const rootLift = pharyngeal ? 0.038 : 0;
 
       const posArr = tongueGeom.attributes.position.array as Float32Array;
       const colArr = tongueGeom.attributes.color.array as Float32Array;
@@ -2195,44 +2066,43 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const tipBlend = Math.pow(Math.max(0.0, (s - 0.58) / 0.42), 1.35);
           yBotTarget = baseUnderCurve * (1.0 - tipBlend) + tipPlumpBottom * tipBlend;
         } else if (dorsalMode === 'safir_hook') {
-          const wHook = Math.pow(Math.max(0.0, (s - 0.70) / 0.30), 1.65);
-          const bladeArch = (0.27 + Math.max(0.0, midArchFactor) * 0.07) * Math.exp(-Math.pow((s - 0.60) / 0.27, 2));
-          const backIstilaArch = istilaFactor * 0.31 * Math.exp(-Math.pow((s - 0.24) / 0.26, 2));
+          const wHook = THREE.MathUtils.smoothstep(s, 0.77, 1);
+          const bladeArch = (0.31 + Math.max(0, midArchFactor) * 0.09) * Math.exp(-(((s - 0.71) / 0.235) ** 2));
+          const backIstilaArch = istilaFactor * 0.36 * Math.exp(-Math.pow((s - 0.24) / 0.26, 2));
           yTopTarget = (0.06 + bladeArch + backIstilaArch * 0.78) * (1.0 - wHook) + yTipTopTarget * wHook;
           const backRootDrop = -0.22 * Math.pow(Math.max(0.0, (0.38 - s) / 0.38), 1.4);
           yBotTarget = (-0.16 + backRootDrop + 0.10 * yTopTarget) * (1.0 - wHook) + (yTipTopTarget - 0.115) * wHook;
         } else {
-          const uTipRaw = Math.max(0.0, (s - 0.36) / 0.64);
+          const tipStart = isNatiyyah ? 0.44 : isAlveolar ? 0.4 : 0.36;
+          const uTipRaw = Math.max(0, (s - tipStart) / (1 - tipStart));
           const wTip = uTipRaw * uTipRaw * (3.0 - 2.0 * uTipRaw);
           const tipApexRoundDrop = isAlveolarOrNatiyyah ? (0.026 * Math.pow(Math.max(0.0, (s - 0.86) / 0.14), 1.85)) : 0.0;
           const natiyyahCushionLift = isNatiyyah ? (0.022 * Math.exp(-Math.pow((s - 0.83) / 0.10, 2))) : 0.0;
-          const yBaseLine = 0.04 * (1.0 - wTip) + (yTipTopTarget + natiyyahCushionLift - tipApexRoundDrop) * wTip;
+          const bladeCurve = isAlveolarOrNatiyyah ? 0.07 * Math.sin(s * Math.PI) ** 2 : 0;
+          const yBaseLine = 0.04 * (1 - wTip) + (yTipTopTarget + natiyyahCushionLift - tipApexRoundDrop) * wTip + bladeCurve;
 
           let dorsalArch = 0;
-          if (dorsalMode === 'qaaf_posterior') {
-            dorsalArch = istilaFactor * 0.46 * Math.exp(-Math.pow((s - 0.18) / 0.25, 2));
-          } else if (dorsalMode === 'kaaf_velar') {
-            dorsalArch = (istilaFactor * 0.39 + Math.max(0, midArchFactor) * 0.20) * Math.exp(-Math.pow((s - 0.28) / 0.25, 2));
-          } else if (dorsalMode === 'jeem_touch') {
-            const sContact = 0.91;   // keep: green patch is centred here
-            const TIP_KEEP = 0.50;   // was 0.30 -> taller, blunter front wall
-            let archSlope = 0;
-            if (s <= sContact) {
-              archSlope = Math.pow(s / sContact, 1.5);   // was 2.0 -> diagonal ramp, high at front, low at back
-            } else {
-              const tDrop = (s - sContact) / (1.0 - sContact);
-              const ease = 0.5 * (1.0 + Math.cos(Math.PI * tDrop));
-              archSlope = TIP_KEEP + (1.0 - TIP_KEEP) * ease;
-            }
-            dorsalArch = Math.max(0, midArchFactor) * 0.58 * archSlope + istilaFactor * 0.08 * Math.sin(s * Math.PI);
-          } else if (dorsalMode === 'middle_dome') {
-            dorsalArch = Math.max(0, midArchFactor) * 0.52 * Math.exp(-Math.pow((s - 0.56) / 0.26, 2)) + istilaFactor * 0.10 * Math.sin(s * Math.PI);
+          // Position the constriction on the roof, independent of tip extension.
+          const arch = (z: number, width: number) => Math.exp(-(((zCenter - z) / width) ** 2));
+          if (dorsalMode === "uvular_fricative") {
+            dorsalArch = istilaFactor * 0.33 * arch(-0.435, 0.24);
+          } else if (dorsalMode === "qaaf_posterior") {
+            dorsalArch = istilaFactor * 0.39 * arch(-0.37, 0.25);
+          } else if (dorsalMode === "kaaf_velar") {
+            dorsalArch = (istilaFactor * 0.40 + midArchFactor * 0.22) * arch(-0.145, 0.27);
+          } else if (dorsalMode === "jeem_touch") {
+            dorsalArch = Math.max(0, midArchFactor) * 0.53 * arch(0.205, 0.39);
+          } else if (dorsalMode === "middle_dome") {
+            dorsalArch = Math.max(0, midArchFactor) * (glyph === "ش" ? 0.56 : 0.50)
+              * arch(glyph === "ش" ? 0.29 : 0.17, 0.34);
+          } else if (glyph === "و") {
+            dorsalArch = istilaFactor * 0.42 * arch(-0.08, 0.34);
           } else if (dorsalMode === 'neutral') {
-            dorsalArch = -0.045 * (1.0 - wTip) + istilaFactor * 0.32 * Math.exp(-Math.pow((s - 0.26) / 0.28, 2));
+            dorsalArch = 0.075 * arch(0.005, 0.38) - 0.035 * (1.0 - wTip) + istilaFactor * 0.32 * Math.exp(-Math.pow((s - 0.26) / 0.28, 2));
           } else {
             dorsalArch = istilaFactor * 0.38 * Math.exp(-Math.pow((s - 0.26) / 0.28, 2)) + midArchFactor * 0.15 * Math.sin(s * Math.PI);
           }
-          yTopTarget = yBaseLine + dorsalArch;
+          yTopTarget = yBaseLine + dorsalArch + rootLift * arch(-0.5, 0.18);
           const backRootDrop = -0.24 * Math.pow(Math.max(0.0, (0.40 - s) / 0.40), 1.4);
           const sublingualRecess = 0.075 * Math.exp(-Math.pow((s - 0.70) / 0.15, 2));
           yBotTarget = (-0.17 + backRootDrop + sublingualRecess + 0.10 * yTopTarget) * (1.0 - wTip) + (yTipTopTarget - 0.118) * wTip - jawOpenFactor * 0.03;
@@ -2326,7 +2196,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             }
           } else {
             const allowMidConcavity = (dorsalMode === 'safir_hook' || dorsalMode === 'middle_dome');
-            const grooveEndS = (dorsalMode === 'safir_hook') ? 0.86 : 0.68;
+            const grooveEndS = sibilant ? 0.94 : 0.82;
             const archPresence = (dorsalMode === 'middle_dome')
               ? Math.min(1.0, Math.max(0.0, midArchFactor / 0.85))
               : Math.min(1.0, Math.max(0.0, (midArchFactor + spreadFactor) / 0.90));
@@ -2336,15 +2206,13 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             if (sinT > 0.0 && grooveEnv > 0.0) {
               const vWidth = (dorsalMode === 'safir_hook' && isWideLateral) ? 0.42 : 0.32;
               const vSharp = Math.exp(-Math.pow(Math.abs(cosT) / vWidth, 1.45));
-              const dipBase = (dorsalMode === 'safir_hook')
-                ? (isWideLateral ? 0.16 : 0.105)
-                : 0.075;
+              const dipBase = sibilant ? 0.055 : 0.045;
               const centerDip = Math.min(halfThick * 0.72, dipBase * grooveEnv) * vSharp;
               const shoulderPeak = (dorsalMode === 'safir_hook' && isWideLateral) ? 0.64 : 0.50;
               const liftBase = (dorsalMode === 'safir_hook')
                 ? (isWideLateral ? 0.15 : 0.155)
                 : 0.13;
-              const shoulderLift = liftBase * grooveEnv * Math.exp(-Math.pow((Math.abs(cosT) - shoulderPeak) / 0.30, 2));
+              const shoulderLift = (sibilant ? 1.35 : 1) * liftBase * grooveEnv * Math.exp(-Math.pow((Math.abs(cosT) - shoulderPeak) / 0.30, 2));
               yOffset += (-centerDip + shoulderLift) * sinT;
             }
 
@@ -2385,7 +2253,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             }
           }
 
-          let wz = zCenter + zHorseshoeOffset;
+          // Retract the base into the pharynx, leaving an open airway behind it.
+          const retraction = rootShift * Math.exp(-((s / 0.19) ** 2));
+          let wz = zCenter + zHorseshoeOffset - retraction;
 
           if (dorsalMode === 'dhaad_lateral' && iz > 0 && iz < TONGUE_SEGS_Z) {
             const wallAtVertexZ = getUpperMolarInnerWallAtZ(wz);
@@ -2400,7 +2270,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             }
           }
 
-          if (dorsalMode !== 'dhaad_lateral' && targetWy > 0.06 && s > 0.52 && iz < TONGUE_SEGS_Z) {
+          if (dorsalMode !== 'dhaad_lateral' && targetWy > 0.06 && s > 0.52) {
             const elevLock = Math.min(1.0, (targetWy - 0.06) / 0.14);
             const wallAtZ = getUpperMolarInnerWallAtZ(wz);
             const maxAlveolarX = Math.max(0.015, (wallAtZ.inX - 0.006) * (0.25 + 0.75 * capTip));
@@ -2408,8 +2278,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
             x = x * (1.0 - elevLock) + softX * elevLock;
 
             const signedTxShelf = Math.max(-1.0, Math.min(1.0, x / 0.32));
-            const frontTargetZ = isNatiyyah ? 0.912 : 0.885;
-            const maxAlveolarZ = frontTargetZ - 0.175 * (signedTxShelf * signedTxShelf) - (1.0 - capTip) * 0.008;
+            const frontTargetZ = isNatiyyah ? 0.899 : 0.877;
+            const maxAlveolarZ = frontTargetZ - 0.175 * signedTxShelf ** 2;
             const softZ = smoothMin(wz, maxAlveolarZ, 0.022);
             wz = wz * (1.0 - elevLock) + softZ * elevLock;
           }
@@ -2420,7 +2290,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const zAlif = zBack + sZ * (zTipAlif - zBack);
           const uTipAlif = Math.max(0.0, (s - 0.36) / 0.64);
           const wTipAlif = uTipAlif * uTipAlif * (3.0 - 2.0 * uTipAlif);
-          const yTopAlif = 0.04 * (1.0 - wTipAlif) + yTipAlif * wTipAlif - 0.045 * (1.0 - wTipAlif);
+          const yTopAlif = 0.09 * Math.exp(-((zAlif / 0.43) ** 2)) + yTipAlif * wTipAlif;
           const backRootDropAlif = -0.24 * Math.pow(Math.max(0.0, (0.40 - s) / 0.40), 1.4);
           const sublingualRecessAlif = 0.075 * Math.exp(-Math.pow((s - 0.70) / 0.15, 2));
           const yBotAlif = (-0.17 + backRootDropAlif + sublingualRecessAlif + 0.10 * yTopAlif) * (1.0 - wTipAlif) + (yTipAlif - 0.118) * wTipAlif - (ALIF_MAKHRAJ_GEARS.jawOpen / 100) * 0.03;
@@ -2441,46 +2311,32 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           targetWy = wyAlif + (targetWy - wyAlif) * mProg;
 
           // Blend the lower surface into a muscular root, leaving the tip free.
-          const root = 1 - THREE.MathUtils.smoothstep(s, 0.28, 0.82);
+          const root = 1 - THREE.MathUtils.smoothstep(s, 0.22, 0.86);
           const underside = Math.max(0, -sinT) ** 1.35 * root * capBack;
-          const floorY = -0.47 - jawOpenFactor * 0.13 + 0.12 * s;
+          const floorY = -0.43 - jawOpenFactor * 0.13 + 0.14 * s;
           targetWy += Math.min(0, floorY - targetWy) * underside;
 
-          const tipEdgeRoundOff = (s > 0.88 && sinT > 0.0) ? (0.010 * Math.pow((s - 0.88) / 0.12, 1.6) * sinT) : 0.0;
-          const palateClearance = (dorsalMode === 'jeem_touch')
-            ? 0.001
-            : ((dorsalMode === 'middle_dome' || dorsalMode === 'safir_hook') ? 0.002 : 0.005);
-          const ceilingY = getPalateCeilingY(x, wz) - palateClearance - tipEdgeRoundOff;
-          const clampRadius = (dorsalMode === 'jeem_touch' && s > 0.78 && s < 0.96) ? 0.035 : 0.024;
-          const wy = smoothMin(targetWy, ceilingY, clampRadius);
+          // Curve the lower part of the root forward into the floor of the mouth.
+          // This leaves the epiglottis behind the base, above the larynx.
+          wz += 0.165 * THREE.MathUtils.smoothstep(-targetWy, 0.045, 0.43)
+            * (1 - THREE.MathUtils.smoothstep(s, 0, 0.28));
 
-          // --- jeem tip shaping (post-clamp, jeem only) ---
-          let tipHook = 0, tipBack = 0, tipTaper = 1, tipLift = 0;
-          if (jeemEng > 0.001) {
-            const tipT = Math.max(0, Math.min(1, (s - 0.84) / 0.16));
-            const tipE = tipT * tipT * (3 - 2 * tipT);
-            const depthN = Math.min(1, Math.max(0, (ceilingY - wy) / 0.35)); // 0 = contact surface, 1 = underside
-
-            const lowT = Math.min(1, Math.max(0, (depthN - 0.30) / 0.70));
-            const lowE = lowT * lowT * (3 - 2 * lowT);
-            const belly = Math.sin(Math.PI * Math.min(1, depthN / 0.45));
-            const topRoll = Math.pow(1.0 - depthN, 4.0);
-
-            // lower-front edge: curl up + back so the corner becomes a round
-            const botT = Math.min(1, Math.max(0, (depthN - 0.60) / 0.40));
-            const botE = botT * botT * (3 - 2 * botT);   // 0 above depth 0.6, 1 at the very bottom
-            const edgeW = tipE * tipE;                   // strongest right at the front
-
-            tipHook  = jeemEng * 0.04 * tipE * tipE * (1.0 - botE);   // don't drag the bottom edge down
-            tipBack  = jeemEng * tipE * (0.12 * lowE + 0.03 * topRoll - 0.025 * belly)  // was 0.16 * lowE
-                     + jeemEng * 0.03 * edgeW * botE;                                   // bottom edge curls back
-            tipLift  = jeemEng * 0.05 * edgeW * botE;                                   // bottom edge curls up
-            tipTaper = 1.0 - jeemEng * 0.12 * tipE;
+          // Preserve a central channel for fricatives and glides. The lateral
+          // shoulders may brace against the roof while the centre stays open.
+          const roof = getPalateCeilingY(x, wz);
+          const channel = Math.exp(-((x / (sibilant ? 0.078 : 0.14)) ** 2));
+          const opening = glyph === "ي" ? 0.064 : glyph === "ش" ? 0.039 : 0.028;
+          const clearance = dorsalMode === "uvular_fricative" ? 0.038
+            : sibilant || dorsalMode === "middle_dome" ? 0.002 + channel * opening
+            : "طظض".includes(glyph) && wz < 0 ? 0.052 : 0.0015;
+          let wy = smoothMin(targetWy, roof - clearance, 0.015);
+          if (dental && wz > 0.88) {
+            // The blade meets the cutting edge from below, never through the crown.
+            wy = smoothMin(wy, 0.001 + Math.max(0, 0.922 - wz) * 2, 0.01);
           }
-
-          posArr[ptr++] = x * tipTaper;
-          posArr[ptr++] = wy - tipHook + tipLift;   // <- added + tipLift
-          posArr[ptr++] = wz - tipBack;
+          posArr[ptr++] = x;
+          posArr[ptr++] = wy;
+          posArr[ptr++] = wz;
 
           // Tongue Coloring
           const dorsalLight = (sinT >= 0.0) ? (0.84 + 0.18 * Math.pow(sinT, 0.75)) : Math.max(0.34, 0.84 + sinT * 0.48);
@@ -2531,27 +2387,18 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
                 pW = 0.0;
                 sW = Math.min(0.80, latRim * 0.85 + frontSmoothTip * 0.78 + backIstila * 0.45);
               }
-            } else if (lid === 'laam') {
-              pW = Math.pow(Math.max(0.0, (s - 0.64) / 0.36), 0.85) * edgeMask * 0.90;
-            } else if (lid === 'qaaf' || lid === 'kaaf') {
-              pW = Math.exp(-Math.pow((s - 0.22) / 0.12, 2)) * topMask * 0.90;
-            } else if (lid === 'ghayn') {
-              // Ghayn: Root of tongue touches soft palate (أقصى وجذر اللسان)
-              const rootCore = Math.exp(-Math.pow((s - 0.18) / 0.11, 2)) * topMask;
-              pW = rootCore * 0.88;
-              sW = Math.exp(-Math.pow((s - 0.24) / 0.14, 2)) * topMask * 0.70 * (1.0 - pW);
-            } else if (lid === 'khaa') {
-              // Khaa: Root of tongue creates unvoiced air friction scrape
-              const rootFric = Math.exp(-Math.pow((s - 0.18) / 0.12, 2)) * topMask;
-              pW = rootFric * 0.35;
-              sW = rootFric * 0.85 * (1.0 - pW);
-            } else if (lid === 'jeem') {
-              const zEnv = Math.exp(-Math.pow((s - 0.91) / 0.05, 2));
-              const xCenter = Math.exp(-Math.pow(absCos / 0.62, 2));
-              pW = zEnv * xCenter * topMask * 0.95;
-              sW = zEnv * (1.0 - xCenter * 0.7) * topMask * 0.55;
+            } else if (isAlveolar || isNatiyyah) {
+              const front = THREE.MathUtils.smoothstep(s, 0.70, 0.89);
+              const span = lid === "laam" ? 1 : Math.exp(-((absCos / 0.68) ** 2));
+              pW = front * span * topMask * 0.92;
+            } else if (lid === "qaaf" || lid === "kaaf" || lid === "jeem") {
+              const center = lid === "qaaf" ? -0.37 : lid === "kaaf" ? -0.145 : 0.205;
+              pW = Math.exp(-(((wz - center) / 0.15) ** 2)) * topMask * 0.93;
+            } else if (pharyngeal || dorsalMode === "uvular_fricative") {
+              const zone = pharyngeal ? (wz + 0.675) / 0.075 : (wz + 0.435) / 0.115;
+              sW = Math.exp(-(zone ** 2)) * (pharyngeal ? 1 : topMask) * 0.80;
             } else if (lid === 'sheen') {
-              const zEnv = Math.exp(-Math.pow((s - 0.56) / 0.14, 2));
+              const zEnv = Math.exp(-Math.pow((wz - 0.29) / 0.18, 2));
               const latShoulders = Math.exp(-Math.pow((absCos - 0.62) / 0.22, 2));
               const centerChannel = Math.exp(-Math.pow((s - 0.62) / 0.18, 2)) * Math.exp(-Math.pow(absCos / 0.36, 2));
               pW = zEnv * latShoulders * topMask * 0.88;
@@ -2562,11 +2409,6 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
               const centerChannel = zEnv * Math.exp(-Math.pow(absCos / 0.30, 2));
               pW = zEnv * latShoulders * topMask * 0.86;
               sW = centerChannel * topMask * 0.74 * (1.0 - pW);
-            } else if (isNatiyyah) {
-              const pressCore = Math.exp(-Math.pow((s - 0.86) / 0.11, 2)) * Math.exp(-Math.pow(absCos / 0.72, 2));
-              pW = pressCore * topMask * 0.92;
-              const cushionHalo = Math.pow(Math.max(0.0, (s - 0.72) / 0.28), 0.9) * edgeMask * 0.65;
-              sW = cushionHalo * (1.0 - pW);
             } else if (lid === 'saad' || lid === 'zaay' || lid === 'seen') {
               const tipApex = Math.pow(Math.max(0.0, (s - 0.89) / 0.11), 1.1) * Math.exp(-Math.pow(absCos / 0.56, 2));
               const shoulderCenter = (lid === 'saad') ? 0.62 : 0.52;
@@ -2582,6 +2424,9 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
               sW = cushionHalo * (1.0 - pW);
             }
 
+            if (!dental && lid !== "dhaad" && !(sibilant && s > 0.9)) {
+              pW *= 1 - THREE.MathUtils.smoothstep(roof - wy, 0.006, 0.025);
+            }
             pW *= mProg;
             sW *= mProg;
             rT = rT * (1.0 - pW - sW) + 0.04 * pW + 0.48 * sW;
@@ -2595,15 +2440,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         }
       }
 
-        if (jeemEng > 0.02) {
-          smoothTongueGrid(posArr, 4, 0.5 * jeemEng);
-        }
-
         tongueGeom.attributes.position.needsUpdate = true;
         tongueGeom.attributes.color.needsUpdate = true;
         updatePalateMakhrajColors(morphProgressRef.current);
         updateTeethAnatomyColors(showAnatomyRef.current);
         tongueGeom.computeVertexNormals();
+        tongueSection.update(tonguePositions, tongueColors);
       }
 
       // Smooth camera transition if animating (between oral dental view and throat stations)
@@ -2631,8 +2473,8 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
       }
 
       // ----------------------------------------------------------------------
-      // 3D REALISTIC THROAT ANATOMY & DYNAMIC GREEN/YELLOW CONTACT SPREADING
-      // Spreads green (firm pressing) and yellow (air touch & pressure glow) on tissue based on power of pressing
+      // Throat movement and contact marks
+      // Dark green marks contact and light green marks the narrowed passage.
       // ----------------------------------------------------------------------
       const epiglottisPivot = sceneElementsRef.current?.epiglottisPivot;
       const epiglottisMesh = sceneElementsRef.current?.epiglottisMesh;
@@ -2650,10 +2492,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         const soundVisible = sample?.layers.sound ?? true;
         airwayParticles.visible = flowing && airVisible;
         vocalCordsPivot.visible = sample?.layers.folds ?? true;
-        const epiTilt = (currentGearsRef.current.epiglottisTilt || 0) / 100;
-        epiglottisPivot.rotation.x = -0.16 - epiTilt * 0.84;
+        const epiTilt = curPreset.isThroat ? (currentGearsRef.current.epiglottisTilt ?? 0) / 100 : 0;
+        epiglottisPivot.rotation.x = -0.13 - epiTilt * 0.56;
 
-        const cordConstrict = (currentGearsRef.current.vocalCordsConstriction || 0) / 100;
+        const cordConstrict = frame?.folds === "shut" ? 1 : frame?.folds === "buzz" ? 0.93
+          : frame?.folds === "still" ? 0.06
+          : curPreset.isThroat ? (currentGearsRef.current.vocalCordsConstriction ?? 0) / 100 : 0;
         const isHamzah = curPreset.id === 'hamzah';
         const isHaaLight = curPreset.id === 'haa_light';
         const isAyn = curPreset.id === 'ayn';
@@ -2661,12 +2505,15 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         const isGhayn = curPreset.id === 'ghayn';
         const isVoicedThroat = isAyn || isGhayn;
 
+        const larynxLift = 0.063 * epiTilt;
+        epiglottisPivot.position.y = -0.53 + larynxLift;
+        vocalCordsPivot.position.y = -0.72 + larynxLift;
         const cordGap = (1.0 - cordConstrict) * 0.045;
         const cordFlutter = frame?.folds === "buzz" ? Math.sin(elapsed * 0.052) * 0.003 : 0;
         leftVocalCord.position.x = -cordGap + cordFlutter;
         rightVocalCord.position.x = cordGap - cordFlutter;
 
-        // 1. SPREAD GREEN & YELLOW ON VOCAL CORDS (Station 1: أقصى الحلق - ء ، هـ)
+        // 1. SPREAD CONTACT AND NARROWING MARKS ON VOCAL CORDS (Station 1: أقصى الحلق - ء ، هـ)
         [leftVocalCord, rightVocalCord].forEach(cordMesh => {
           const geom = cordMesh.geometry;
           const colAttr = geom.attributes.color as THREE.BufferAttribute;
@@ -2692,12 +2539,12 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
                 // Medial contact seam presses tight: intense emerald green
                 const medialPress = Math.exp(-Math.pow(lx / 0.016, 2));
                 pW = Math.min(0.95, medialPress * 1.15 * cordConstrict) * mProg;
-                // Yellow pressure heat spreading across folds based on pressing power
+                // Highlight the area around the closed folds
                 const foldHeat = Math.exp(-Math.pow(lx / 0.045, 2));
                 sW = Math.min(0.85, foldHeat * 0.85 * (1.0 - pW) * cordConstrict) * mProg;
               } else if (isHaaLight) {
                 // Haa Light: Open vocal slit, gentle breath flow (رخاوة وهمس)
-                // Zero green pressing. Soft yellow breath outline where air glides
+                // Mark the free margins of the open folds
                 const marginGlow = Math.exp(-Math.pow(lx / 0.024, 2));
                 sW = Math.min(0.72, marginGlow * 0.75) * mProg;
               } else if (isVoicedThroat) {
@@ -2706,101 +2553,34 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
               }
             }
 
-            cols[idx] = rB * (1.0 - pW - sW) + 0.04 * pW + 0.90 * sW;
-            cols[idx + 1] = gB * (1.0 - pW - sW) + 0.52 * pW + 0.86 * sW;
-            cols[idx + 2] = bB * (1.0 - pW - sW) + 0.18 * pW + 0.16 * sW;
+            cols[idx] = rB * (1.0 - pW - sW) + 0.04 * pW + 0.48 * sW;
+            cols[idx + 1] = gB * (1.0 - pW - sW) + 0.52 * pW + 0.92 * sW;
+            cols[idx + 2] = bB * (1.0 - pW - sW) + 0.18 * pW + 0.60 * sW;
           }
           colAttr.needsUpdate = true;
         });
 
-        // 2. SPREAD GREEN & YELLOW ON EPIGLOTTIS (Station 2: وسط الحلق - ع ، ح)
-        if (epiglottisMesh) {
-          const geom = epiglottisMesh.geometry;
-          const colAttr = geom.attributes.color as THREE.BufferAttribute;
-          const posAttr = geom.attributes.position as THREE.BufferAttribute;
-          const cols = colAttr.array as Float32Array;
-          const pos = posAttr.array as Float32Array;
-          const base = geom.userData.baseColors as Float32Array;
-          const count = posAttr.count;
-
-          for (let vi = 0; vi < count; vi++) {
-            const idx = vi * 3;
-            const ly = pos[idx + 1];
-            const apexFactor = Math.max(0.0, Math.min(1.0, (ly - 0.08) / 0.14));
-            const rB = base[idx];
-            const gB = base[idx + 1];
-            const bB = base[idx + 2];
-
-            let pW = 0.0;
-            let sW = 0.0;
-
-            if (showMakhrajColorsRef.current) {
-              if (isAyn) {
-                // Ayn: Strong backward pressing against posterior wall (توسط وجهر)
-                // Emerald green at the pressing apex
-                pW = Math.min(0.92, Math.pow(apexFactor, 1.25) * 1.10 * (epiTilt / 0.85)) * mProg;
-                // Yellow spreading downward reflecting pressing power
-                const spreadHeat = Math.pow(Math.max(0.0, (ly - 0.04) / 0.18), 1.1);
-                sW = Math.min(0.80, spreadHeat * 0.80 * (1.0 - pW)) * mProg;
-              } else if (isHaaPharyngeal) {
-                // Haa pharyngeal: Breath friction through narrow channel (همس ورخاوة)
-                // Predominantly glowing yellow breath friction touching apex
-                const fricApex = Math.pow(apexFactor, 1.2);
-                pW = Math.min(0.30, fricApex * 0.30) * mProg;
-                sW = Math.min(0.85, fricApex * 0.85 * (1.0 - pW)) * mProg;
-              }
+        // Neither middle-throat letter seals the passage. Only the light
+        // narrowing colour belongs on the epiglottis and the opposing wall.
+        for (const structure of [epiglottisMesh, pharynxMesh]) {
+          const { attributes: { color, position }, userData } = structure.geometry;
+          const base = userData.baseColors as Float32Array;
+          const highlight = showMakhrajColorsRef.current && (isAyn || isHaaPharyngeal);
+          for (let i = 0; i < position.count; i++) {
+            let amount = 0;
+            if (highlight) {
+              const y = position.getY(i);
+              const weight = structure === epiglottisMesh
+                ? THREE.MathUtils.smoothstep(y, 0.04, 0.22)
+                : Math.exp(-((position.getX(i) / 0.15) ** 2 + ((y + 0.22) / 0.16) ** 2));
+              amount = 0.82 * weight * mProg;
             }
-
-            cols[idx] = rB * (1.0 - pW - sW) + 0.04 * pW + 0.90 * sW;
-            cols[idx + 1] = gB * (1.0 - pW - sW) + 0.52 * pW + 0.86 * sW;
-            cols[idx + 2] = bB * (1.0 - pW - sW) + 0.18 * pW + 0.16 * sW;
+            color.setXYZ(i,
+              THREE.MathUtils.lerp(base[3 * i], 0.48, amount),
+              THREE.MathUtils.lerp(base[3 * i + 1], 0.92, amount),
+              THREE.MathUtils.lerp(base[3 * i + 2], 0.60, amount));
           }
-          colAttr.needsUpdate = true;
-        }
-
-        // 3. SPREAD GREEN & YELLOW ON POSTERIOR PHARYNGEAL WALL (الجدار الخلفي للحلق)
-        if (pharynxMesh) {
-          const geom = pharynxMesh.geometry;
-          const colAttr = geom.attributes.color as THREE.BufferAttribute;
-          const posAttr = geom.attributes.position as THREE.BufferAttribute;
-          const cols = colAttr.array as Float32Array;
-          const pos = posAttr.array as Float32Array;
-          const base = geom.userData.baseColors as Float32Array;
-          const count = posAttr.count;
-
-          for (let vi = 0; vi < count; vi++) {
-            const idx = vi * 3;
-            const px = pos[idx];
-            const py = pos[idx + 1];
-            const rB = base[idx];
-            const gB = base[idx + 1];
-            const bB = base[idx + 2];
-
-            let pW = 0.0;
-            let sW = 0.0;
-
-            if (showMakhrajColorsRef.current) {
-              if (isAyn) {
-                // Direct contact area opposite epiglottis tip at Y ~ -0.34
-                const dist = Math.hypot(px, (py - (-0.34)) * 1.4);
-                const contactCore = Math.exp(-Math.pow(dist / 0.08, 2));
-                const contactSpread = Math.exp(-Math.pow(dist / 0.16, 2));
-                pW = Math.min(0.90, contactCore * 1.10 * (epiTilt / 0.85)) * mProg;
-                sW = Math.min(0.78, contactSpread * 0.80 * (1.0 - pW)) * mProg;
-              } else if (isHaaPharyngeal) {
-                // Air friction channel where air touches the back wall
-                const dist = Math.hypot(px, (py - (-0.34)) * 1.3);
-                const fricSpread = Math.exp(-Math.pow(dist / 0.15, 2));
-                pW = Math.min(0.20, fricSpread * 0.25) * mProg;
-                sW = Math.min(0.84, fricSpread * 0.85 * (1.0 - pW)) * mProg;
-              }
-            }
-
-            cols[idx] = rB * (1.0 - pW - sW) + 0.04 * pW + 0.90 * sW;
-            cols[idx + 1] = gB * (1.0 - pW - sW) + 0.52 * pW + 0.86 * sW;
-            cols[idx + 2] = bB * (1.0 - pW - sW) + 0.18 * pW + 0.16 * sW;
-          }
-          colAttr.needsUpdate = true;
+          color.needsUpdate = true;
         }
 
         if (cameraDirty) for (const wave of waves) wave.visible = false;
@@ -2810,20 +2590,31 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
           const narrow = frame.active && "صسز".includes(clip.letter);
           const restricted = frame.air === "gentle" || nasal;
           const V = THREE.Vector3;
-          const path = [new V(0,-0.88,-0.62), vocalCordsPivot.position.clone(), new V(0,-0.29,-0.64), new V(0,-0.055,-0.62)];
+          // Locate the posterior edge of the root even as the lower surface curves forward.
+          let rootZ = tonguePositions[2];
+          for (let row = 1; row <= 8; row++) {
+            const dorsal = (row * (TONGUE_SEGS_U + 1) + TONGUE_SEGS_U / 4) * 3;
+            rootZ = Math.min(rootZ, tonguePositions[dorsal + 2]);
+          }
+          const throatZ = (rootZ - 0.78) / 2;
+          const path = [new V(0,-0.88,-0.58), vocalCordsPivot.position.clone(),
+            new V(0,-0.39, -0.68 - epiTilt * 0.042), new V(0,-0.16,throatZ), new V(0,0.015,throatZ + 0.012)];
           if (nasal) {
-            path.push(new V(0,0.28,-0.37), new V(0,0.61,0.04), new V(0,0.56,0.78), new V(0,0.36,1.23));
+            path.push(new V(0,0.26,-0.65), new V(0,0.53,-0.39), new V(0,0.61,0.04), new V(0,0.56,0.78), new V(0,0.36,1.23));
           } else {
             // Sample the deformed dorsal surface. The upper midline is at theta = π/2.
-            for (let row = 2; row <= 54; row += 4) {
+            for (let row = 1; row <= 55; row += 2) {
               const u = lateral && row >= 34 ? 7 : TONGUE_SEGS_U / 4;
               const index = 3 * (row * (TONGUE_SEGS_U + 1) + u);
               const v = new V().fromArray(tonguePositions, index);
               const gap = getPalateCeilingY(v.x, v.z) - v.y;
               v.y += Math.max(0.004, Math.min(narrow ? 0.035 : 0.09, gap / 2));
-              path.push(v);
+              if (narrow && v.z > 0.72) v.y = Math.max(v.y, -0.022);
+              if (frame.active && "ثذظ".includes(clip.letter) && v.z > 0.89) break;
+              if (v.y > path[path.length - 1].y || row >= 5) path.push(v);
             }
-            path.push(new V(0,0,0.94), new V(0,0,1.1), new V(0,0,1.32));
+            const exitY = frame.active && "ثذظف".includes(clip.letter) ? -0.008 : -0.027;
+            path.push(new V(0,exitY,0.94), new V(0,exitY,1.1), new V(0,exitY,1.32));
           }
           const route = new THREE.CatmullRomCurve3(path);
           const count = restricted ? PARTICLE_COUNT / 2 : PARTICLE_COUNT;
@@ -2881,6 +2672,11 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
         const opening = cutawayRef.current ? THREE.MathUtils.smoothstep(Math.abs(side), 0.25, 0.72) : 0;
         dentalPlane.normal.x = side < 0 ? 1 : -1;
         dentalPlane.constant = 1.05 - 1.05 * opening;
+        // At the midline, show the groove and fill the section with muscle.
+        // Leave both sides intact for frontal, posterior and overhead views.
+        tongueSection.mesh.visible = opening === 1;
+        sectionPlane.normal.copy(dentalPlane.normal);
+        sectionPlane.constant = tongueSection.mesh.visible ? 0 : 2;
         renderer.render(scene, camera);
         if (interactiveSpotsRef.current) {
           const pv = projVecRef.current;
@@ -3017,10 +2813,10 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
 
         {showControls && (
           <div
-            className="flex flex-col items-center gap-1.5 absolute bottom-1.5 right-1.5 z-20 select-none pointer-events-auto"
+            className="flex flex-col items-center gap-2 absolute bottom-3 right-2 sm:bottom-4 sm:right-4 z-20 select-none pointer-events-auto"
             title={lang === "ar" ? "التحكم في المنظور والكاميرا" : lang === "ml" ? "ക്യാമറ നിയന്ത്രണം" : "Camera Controls"}
           >
-            <div className="flex flex-col gap-1 items-center bg-slate-900/65 dark:bg-black/75 backdrop-blur-md p-1 rounded-2xl border border-white/25 dark:border-white/15 shadow-xl">
+            <div className="flex flex-col items-center bg-[#25384f]/85 backdrop-blur-md divide-y divide-white/15 rounded-xl border border-white/15 overflow-hidden">
               <button
                 type="button"
                 title={lang === "ar" ? "رفع الكاميرا لأعلى (المسافة Space)" : lang === "ml" ? "ക്യാമറ ഉയർത്തുക (Space)" : "Rise Camera Up (Space)"}
@@ -3032,7 +2828,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
                 onPointerUp={stopElevation}
                 onPointerLeave={stopElevation}
                 onPointerCancel={stopElevation}
-                className="w-6 h-6 rounded-xl bg-white/15 hover:bg-emerald-500/80 active:bg-emerald-600 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-90 touch-none select-none"
+                className="w-8 h-8 hover:bg-emerald-500/80 active:bg-emerald-600 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-90 touch-none select-none"
               >
                 <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -3047,7 +2843,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
                 onPointerUp={stopElevation}
                 onPointerLeave={stopElevation}
                 onPointerCancel={stopElevation}
-                className="w-6 h-6 rounded-xl bg-white/15 hover:bg-emerald-500/80 active:bg-emerald-600 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-90 touch-none select-none"
+                className="w-8 h-8 hover:bg-emerald-500/80 active:bg-emerald-600 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-90 touch-none select-none"
               >
                 <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -3065,7 +2861,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
               className={`relative w-14 h-14 rounded-full backdrop-blur-md border shadow-xl flex items-center justify-center touch-none transition-all cursor-pointer ${
                 isJoystickActive
                   ? "bg-slate-900/85 dark:bg-black/90 border-emerald-400 scale-105 shadow-emerald-500/30 ring-2 ring-emerald-400/30"
-                  : "bg-slate-900/55 dark:bg-black/65 border-white/35 dark:border-white/20 hover:border-white/60"
+                  : "bg-[#25384f]/85 border-white/20 hover:border-white/60"
               }`}
               style={{ touchAction: "none" }}
             >
@@ -3077,7 +2873,7 @@ const VocalTractViewer = forwardRef<VocalTractViewerHandle, VocalTractViewerProp
                 className={`w-6.5 h-6.5 rounded-full shadow-md flex items-center justify-center border transition-transform ${
                   isJoystickActive
                     ? "bg-emerald-400 text-slate-950 border-white shadow-emerald-400/50 scale-110"
-                    : "bg-white/95 dark:bg-gray-200 text-slate-700 border-white/70"
+                    : "bg-white/10 text-slate-50 border-white/20"
                 }`}
                 style={{
                   transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)`,

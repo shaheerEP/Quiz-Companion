@@ -1,0 +1,119 @@
+.header {
+  position: relative;
+  z-index: 50;
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font: 550 14px/1.4 var(--studio-sans);
+}
+.inner, .brand, .sections, .sections a, .actions, .actions button {
+  display: flex;
+  align-items: center;
+}
+.inner {
+  width: var(--studio-width);
+  margin: auto;
+  min-height: 70px;
+  gap: clamp(24px, 5vw, 86px);
+}
+.brand { gap: 10px; white-space: nowrap; font-size: 20px; letter-spacing: -.9px; font-weight: 750 }
+.brand img { width: 43px; height: auto }
+:global(.dark) .brand img { filter: brightness(1.8) saturate(.8) }
+.brand b { color: var(--accent); font-weight: inherit }
+.sections { align-self: stretch; gap: clamp(20px, 2.2vw, 38px) }
+.sections a {
+  position: relative;
+  height: 100%;
+  gap: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color .16s;
+}
+.sections a:hover, .sections a[aria-current] { color: var(--accent) }
+.sections a[aria-current] { font-weight: 700 }
+.sections a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.actions { margin-left: auto; gap: 16px; font-size: 13px; color: var(--quiet) }
+.actions button { cursor: pointer; transition: background .15s, color .15s }
+.teacher { gap: 7px; min-height: 38px }
+.teacher i {
+  display: block;
+  background: var(--switch-track);
+  padding: 3px;
+  height: 18px;
+  width: 32px;
+  border-radius: 20px;
+}
+.teacher i::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #101b3433;
+  transition: transform .2s;
+}
+.teacher[aria-checked=true] i { background: var(--solid) }
+.teacher[aria-checked=true] i::before { transform: translateX(14px) }
+.teacher[aria-checked=true], .teacher:hover { color: var(--accent) }
+.theme {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  justify-content: center;
+}
+.theme:hover, .menu button:hover { background: var(--tint); color: var(--ink) }
+.menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  background: var(--paper);
+  padding: 6px;
+  width: 154px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 36px #050f2421;
+}
+.menu button { gap: 10px; width: 100%; padding: 10px; border-radius: 8px }
+.menu button[aria-pressed=true] { background: var(--wash); color: var(--accent) }
+@media (max-width: 1040px) {
+  .inner { gap: 26px }
+  .actions { gap: 12px }
+  .teacher span { display: none }
+  .sections a { font-size: 13px; gap: 6px }
+}
+@media (max-width: 880px) {
+  .inner { flex-wrap: wrap; gap: 0; min-height: 0 }
+  .brand, .actions { min-height: 60px }
+  .sections { order: 3; width: 100%; justify-content: space-evenly; height: 44px; gap: 8px }
+  .sections a { justify-content: center; padding-inline: 4px }
+  .brand { font-size: 18px; gap: 7px }
+  .brand img { width: 36px }
+}
+@media (max-width: 540px) {
+  .actions { gap: 9px }
+  .teacher { gap: 4px }
+  .theme { width: 32px; height: 32px }
+  .brand { font-size: 16px; gap: 5px; letter-spacing: -.65px }
+  .brand img { width: 32px }
+  .sections { justify-content: space-between }
+  .sections a { font-size: 12px }
+  .sections svg { width: 15px }
+}
+@media (max-width: 375px) {
+  .teacher svg { display: none }
+  .teacher span { display: inline; font-size: 11px }
+  .teacher i { display: none }
+  .teacher[aria-checked=true] { text-decoration: underline }
+  .brand { font-size: 15px }
+  .sections { gap: 3px }
+  .sections a { gap: 4px; padding-inline: 1px }
+}
