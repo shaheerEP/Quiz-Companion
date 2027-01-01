@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { findPresetByLetter } from "@/data/tajweedData";
 import { flowFrame, type Profile } from "./sukoon";
+import { deformTongue, getPalateCeilingY, pathPosition, TONGUE_SEGS_Z } from "./tongueGeometry";
 
 type Point = [number, number, number?];
 type Layer = "air" | "sound" | "folds";
@@ -143,26 +145,38 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     [136, 222], [158, 222], [184, 200], [200, 175], [206, 163],
   ].map(p => point([p[0], p[1]])));
   const base = underside.getPoints(slices);
-  function setTongue(letter: string, pose: number) {
-    const weight = (letters: string) => letters.includes(letter) ? pose : 0;
-    const tip = weight("تدطنلر");
-    const dental = weight("ثذظ");
-    const sibilant = weight("سزص");
-    const back = weight("قكخصضطظغ");
-    const middle = weight("جشي");
-    const dorsal: Point[] = [
-      [136, 222], [120 - 11 * weight("حع"), 192],
-      [119 - 8 * weight("خغ") - 7 * weight("عح"), 163 - 16 * back],
-      [133, 153 - 28 * weight("ق") - 18 * weight("كغخ") - 9 * weight("طظضص")],
-      [151, 150 - 26 * weight("ك") - 19 * weight("قج") - 13 * weight("شيض")],
-      [174, 155 - 31 * weight("ج") - 22 * weight("شضي") - 8 * tip],
-      [191, 159 - 25 * tip - 11 * middle - 13 * weight("ض") - 6 * sibilant - 8 * dental],
-      [202 + 21 * dental + 3 * sibilant + 4 * weight("تدط"), 161 - 32 * tip - 15 * dental + 6 * sibilant],
-    ];
-    const surface = new THREE.CatmullRomCurve3(dorsal.map(point)).getPoints(slices);
+  const midline = new Float32Array(3 * (TONGUE_SEGS_Z + 1));
+  // Project the model into this section, preserving the gap relative to the
+  // curved underside of the illustrated palate (including its bevel).
+  const sectionX = (z: number) => 154 + 60 * z + 58 * Math.max(0, z - 0.9);
+  const ceiling = (x: number) => x < 140 ? 125 + 0.12 * (140 - x)
+    : 123.5 + 0.0033 * (x - 164) ** 2 + 0.12 * Math.max(0, x - 187);
+  function setTongue(letter: string, pose: number, tap: number) {
+    const preset = findPresetByLetter(letter)!;
+    deformTongue(preset, pose, tap, midline);
+    const throat = "حع".includes(letter) ? pose : 0;
+    const dorsal: Point[] = [[136, 222], [120 - 10 * throat, 192], [115 - 5 * throat, 170]];
+    const channel: Point[] = [];
+    for (let i = 2; i <= TONGUE_SEGS_Z; i++) {
+      const y = midline[i * 3 + 1], z = midline[i * 3 + 2];
+      const x = sectionX(z);
+      const roof = ceiling(x);
+      const gap = Math.max(0, getPalateCeilingY(0, z) - y);
+      // Increase small open gaps for legibility, but keep a stop sealed.
+      const separation = Math.min(gap * 106, 157 - roof - y * 54);
+      const edge = "ثذظ".includes(letter) ? THREE.MathUtils.smoothstep(z, 0.8, 0.94) : 0;
+      const surfaceY = THREE.MathUtils.lerp(roof + Math.max(0, separation), 145 - y * 32, edge)
+        + 7 * (1 - THREE.MathUtils.smoothstep(i, 1, 8));
+      dorsal.push([x, surfaceY]);
+      if (i % 3 === 0 && z < 0.875) {
+        const lateral = letter === "ل" ? pose * THREE.MathUtils.smoothstep(z, 0.29, 0.62) : 0;
+        channel.push([x, (roof + surfaceY) / 2 + 8 * lateral, 21 + 14 * lateral]);
+      }
+    }
+    const surface = new THREE.CatmullRomCurve3(dorsal.map(point)).getSpacedPoints(slices);
     for (let i = 0; i <= slices; i++) {
       const top = surface[i], bottom = base[i];
-      const width = 17 * Math.sin(Math.PI * i / slices) ** 0.45 + 1;
+      const width = 18 * Math.sin(Math.PI * i / slices) ** 0.45;
       for (let j = 0; j <= bands; j++) {
         const angle = j * Math.PI * 2 / bands;
         const k = (1 + Math.cos(angle)) / 2;
@@ -174,6 +188,7 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     }
     vertices.needsUpdate = true;
     tongueGeometry.computeVertexNormals();
+    return channel;
   }
 
   function marker(geometry: THREE.BufferGeometry, color: string) {
@@ -191,30 +206,29 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
   const vibration = marker(new THREE.TorusGeometry(15, 1.25, 8, 40), "#c4a2ff");
   vibration.position.copy(point([109, 260, 22]));
   const stop = marker(new THREE.CapsuleGeometry(1.9, 14, 6, 10), "#ffce55");
-  const closures: Record<string, Point> = {
-    "ء": [109, 260], "ب": [233, 152], "ت": [206, 131], "ط": [206, 131],
-    "د": [206, 131], "ق": [132, 124], "ك": [151, 124], "ج": [174, 124],
-  };
+  function articulationPoint(letter: string): Point {
+    if (letter === "ء") return [109, 260];
+    if (letter === "ب") return [233, 152];
+    const x = sectionX(findPresetByLetter(letter)!.greenCoords.z);
+    return [x, ceiling(x)];
+  }
 
   // Distances along each curved channel are sampled by arc length. A wave
   // starts at its sound source, which can be well ahead of the vocal folds.
   const path = (points: Point[]) => new THREE.CatmullRomCurve3(points.map(([x,y,z]) => point([x,y,z ?? 21])));
   const airway: Point[] = [[111, 298], [109, 260], [106, 221], [104, 180], [105, 147]];
   const nasal = path([...airway, [106, 107], [115, 95], [168, 98], [214, 96], [245, 106], [268, 119], [286, 132]]);
-  function mouthPath(letter: string, pose: number) {
-    const tip = "تدطنرل".includes(letter) ? pose : 0;
-    const middle = "شجي".includes(letter) ? pose : 0;
-    const back = "خغقك".includes(letter) ? pose : 0;
-    const lip = letter === "ف" ? pose : 0;
+  function mouthPath(letter: string, pose: number, channel: Point[]) {
+    const lip = "فثذظ".includes(letter) ? pose : 0;
     const throat = "عح".includes(letter) ? pose : 0;
     const entrance: Point[] = [[111, 298], [109, 260], [106 - 4 * throat, 221],
       [104 - 2 * throat, 180], [105, 147]];
-    return path([...entrance, [126, 139 - 10 * back], [153, 137 - 6 * middle - 8 * back],
-      [177, 137 - 8 * middle - 4 * tip], [202, 146 - 11 * tip, 21 + 14 * tip],
+    return path([...entrance, ...channel,
       [222, 151 - 6 * lip], [242, 152 - 3 * lip], [275, 153], [308, 155]]);
   }
-  let oral = mouthPath("", 0);
+  let oral: THREE.CatmullRomCurve3;
   let lastPose = -1;
+  let lastTap = -1;
   let lastLetter = "";
   const render = () => {
     head.updateMatrixWorld();
@@ -229,13 +243,12 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
   function draw(p: Profile, ms: number, layers: Layers) {
     const { letter } = p;
     const frame = flowFrame(p, ms);
-    // Rā' has one light tap, rather than a sustained seal at the ridge.
-    const pose = frame.pose * (0.76 + 0.24 * frame.tap);
-    if (lastLetter !== letter || pose !== lastPose) {
-      setTongue(letter, pose);
-      oral = mouthPath(letter, pose);
+    const { pose, tap } = frame;
+    if (lastLetter !== letter || pose !== lastPose || tap !== lastTap) {
+      oral = mouthPath(letter, pose, setTongue(letter, pose, tap));
       lastLetter = letter;
       lastPose = pose;
+      lastTap = tap;
     }
     const seal = "مب".includes(letter) ? pose : letter === "و" ? pose * 0.45 : 0;
     const round = letter === "و" ? pose : 0;
@@ -253,16 +266,16 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
     rightFold.position.x = 109 - 155 + 12 + gap;
     vibration.visible = buzz;
     vibration.scale.set(1.25 + flutter * 0.16, 0.65 + flutter * 0.12, 1);
-    stop.visible = layers.sound && frame.stopped;
-    if (stop.visible) {
-      const [x, y] = closures[letter];
+    const cutoff = frame.stopped ? articulationPoint(letter) : undefined;
+    stop.visible = layers.sound && !!cutoff;
+    if (cutoff && stop.visible) {
+      const [x, y] = cutoff;
       stop.position.copy(point([x, y, 26]));
       stop.rotation.z = letter === "ب" ? 0 : Math.PI / 2;
     }
 
     const route = frame.air === "throughNose" ? nasal : oral;
     const restricted = frame.air === "gentle" || frame.air === "throughNose";
-    const cutoff = frame.stopped ? closures[letter] : undefined;
     const contact = cutoff ? point([cutoff[0], cutoff[1], 21]) : null;
     let limit = 1;
     if (contact) {
@@ -282,17 +295,15 @@ export function makeFlowScene(canvas: HTMLCanvasElement, pins: Record<Landmark, 
       const t = (i / air.length + time * (restricted ? 0.00084 : 0.00165)) % 1;
       dot.visible = t < limit;
       dot.position.copy(route.getPointAt(t));
-      const spread = t > 0.8 ? 4 : 1.5;
+      const spread = dot.position.x > 88 ? 4 : 0.65;
       dot.position.x += Math.sin(i * 7) * spread;
       dot.position.y += Math.cos(i * 7) * spread;
       dot.scale.setScalar(restricted ? 0.94 : 1.12);
     });
     let source = 0.13;
     if (frame.active && !p.nasal) {
-      if (frame.released) source = letter === "ق" ? 0.48 : letter === "ج" ? 0.6 : letter === "ب" ? 0.79 : 0.71;
+      if (frame.released || "شخغ".includes(letter)) source = pathPosition(route, "x", articulationPoint(letter)[0] - 155);
       else if ("ثذظسزصف".includes(letter)) source = 0.72;
-      else if (letter === "ش") source = 0.55;
-      else if ("خغ".includes(letter)) source = 0.44;
       else if (letter === "ح") source = 0.31;
     }
     const count = frame.released ? 2 : frame.sound === "part" || source > 0.7 ? 6 : 9;

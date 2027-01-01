@@ -397,7 +397,7 @@ export const LETTER_PRESETS: LetterPreset[] = [
       sifah: 'ശിദ്ദത്ത്, ജഹ്ർ'
     },
     gears: { jawOpen: 26, tipElevation: -26, tipForward: -15, backIstila: 98, middleArch: 12, lateralSpread: 30, greenPointPos: 88, upperOpacity: 56 },
-    greenCoords: { x: 0.0, y: 0.302, z: -0.44, rx: 0.36 }
+    greenCoords: { x: 0.0, y: 0.365, z: -0.39, rx: 0.36 }
   },
   // 2. Kaaf (ك)
   {
@@ -430,7 +430,7 @@ export const LETTER_PRESETS: LetterPreset[] = [
       sifah: 'ശിദ്ദത്ത്, ഹംസ്'
     },
     gears: { jawOpen: 25, tipElevation: -25, tipForward: -10, backIstila: 90, middleArch: 48, lateralSpread: 25, greenPointPos: 72, upperOpacity: 56 },
-    greenCoords: { x: 0.0, y: 0.364, z: -0.22, rx: 0.13 }
+    greenCoords: { x: 0.0, y: 0.41, z: -0.145, rx: 0.13 }
   },
   // 3. Jeem (ج)
   {
@@ -445,25 +445,25 @@ export const LETTER_PRESETS: LetterPreset[] = [
       title: 'Makhraj of Jeem (ج)',
       category: 'Shajariyyah (Middle Tongue)',
       zoneLabel: 'Middle of Tongue & Palate',
-      desc: 'Shajariyyah — Middle of the tongue and roof of the mouth.',
+      desc: 'The middle of the tongue meets the hard palate just behind the gum ridge. It closes the passage briefly, then releases for qalqalah.',
       sifah: 'Light (Echoing)'
     },
     ar: {
       title: 'مخرج حرف الجيم (ج)',
       category: 'شجرية',
       zoneLabel: 'وسط اللسان والحنك الأعلى',
-      desc: 'شجرية — وسط اللسان مع الحنك الأعلى.',
+      desc: 'يلتصق وسط اللسان بالحنك الصلب خلف اللثة، فينغلق المخرج لحظةً ثم ينفتح للقلقلة.',
       sifah: 'مرقق (شدة وقلقلة)'
     },
     ml: {
       title: 'ജീം (ج)',
       category: 'ശജരിയ്യത്ത് (شجرية)',
       zoneLabel: 'നാവിന്റെ മധ്യവും അണ്ണാക്കും',
-      desc: 'ശജരിയ്യത്ത് (شجرية) — നാവിന്റെ മധ്യവും അണ്ണാക്കും.',
+      desc: 'നാവിന്റെ നടുഭാഗം മോണയ്ക്കു തൊട്ടുപിന്നിലെ കട്ടിയുള്ള അണ്ണാക്കിൽ തൊടുന്നു. വഴി അൽപനേരം അടഞ്ഞ ശേഷം നാവ് വിട്ടുമാറുമ്പോൾ ഖൽഖല കേൾക്കാം.',
       sifah: 'ശിദ്ദത്ത്, ജഹ്ർ'
     },
-    gears: { jawOpen: 24, tipElevation: -24, tipForward: -32, backIstila: 10, middleArch: 98, lateralSpread: 45, greenPointPos: 56, upperOpacity: 56 },
-    greenCoords: { x: 0.0, y: 0.48, z: 0.205, rx: -0.36 }
+    gears: { jawOpen: 24, tipElevation: 8, tipForward: 9, backIstila: 10, middleArch: 98, lateralSpread: 45, greenPointPos: 34, upperOpacity: 56 },
+    greenCoords: { x: 0.0, y: 0.40, z: 0.60, rx: -0.36 }
   },
   // 4. Sheen (ش)
   {
@@ -478,25 +478,25 @@ export const LETTER_PRESETS: LetterPreset[] = [
       title: 'Makhraj of Sheen (ش)',
       category: 'Shajariyyah (Middle Tongue)',
       zoneLabel: 'Middle of Tongue & Palate',
-      desc: 'Shajariyyah — Middle of the tongue and roof of the mouth.',
+      desc: 'Raise the middle of the tongue a little farther back than for Jeem. Leave a narrow gap so the sound can spread.',
       sifah: 'Light (Diffusion)'
     },
     ar: {
       title: 'مخرج حرف الشين (ش)',
       category: 'شجرية',
       zoneLabel: 'وسط اللسان والحنك الأعلى',
-      desc: 'شجرية — وسط اللسان مع الحنك الأعلى.',
+      desc: 'يرتفع وسط اللسان خلف مخرج الجيم قليلًا، ويبقى فراغ ضيّق يتفشّى منه الصوت.',
       sifah: 'مرقق (تفشٍّ ورخاوة)'
     },
     ml: {
       title: 'ശീൻ (ش)',
       category: 'ശജരിയ്യത്ത് (شجرية)',
       zoneLabel: 'നാവിന്റെ മധ്യവും അണ്ണാക്കും',
-      desc: 'ശജരിയ്യത്ത് (شجرية) — നാവിന്റെ മധ്യവും അണ്ണാക്കും. (തഫശ്ശീ: ളാഇന്റെ മഖ്റജ് വരെ കാറ്റ് പരക്കൽ).',
+      desc: 'ജീമിനെക്കാൾ അൽപം പിന്നിൽ നാവിന്റെ നടുഭാഗം ഉയർത്തുക. ശബ്ദം പരക്കാൻ ചെറിയൊരു വിടവ് വയ്ക്കുക.',
       sifah: 'തഫശ്ശീ, ഹംസ്, രിഖ്വ്'
     },
     gears: { jawOpen: 24, tipElevation: -22, tipForward: -5, backIstila: 15, middleArch: 90, lateralSpread: 65, greenPointPos: 52, upperOpacity: 56 },
-    greenCoords: { x: 0.0, y: 0.467, z: 0.15, rx: 0.11 }
+    greenCoords: { x: 0.0, y: 0.47, z: 0.38, rx: 0.11 }
   },
   // 5. Yaa (ي)
   {
@@ -511,21 +511,21 @@ export const LETTER_PRESETS: LetterPreset[] = [
       title: 'Makhraj of Non-Madd Yaa (ي)',
       category: 'Shajariyyah (Middle Tongue)',
       zoneLabel: 'Middle of Tongue & Palate',
-      desc: 'Shajariyyah — Middle of the tongue and roof of the mouth.',
+      desc: 'Raise the middle of the tongue a little farther back than for Sheen. Keep the tip low and leave a wider gap for the sound.',
       sifah: 'Light (Soft)'
     },
     ar: {
       title: 'مخرج حرف الياء غير المدية (ي)',
       category: 'شجرية',
       zoneLabel: 'وسط اللسان والحنك الأعلى',
-      desc: 'شجرية — وسط اللسان مع الحنك الأعلى.',
+      desc: 'يرتفع وسط اللسان خلف مخرج الشين قليلًا، ويبقى طرفه منخفضًا مع فراغ أوسع لجريان الصوت.',
       sifah: 'مرقق (رخاوة ولين)'
     },
     ml: {
       title: 'യാഅ് (ي)',
       category: 'ശജരിയ്യത്ത് (شجرية)',
       zoneLabel: 'നാവിന്റെ മധ്യവും അണ്ണാക്കും',
-      desc: 'ശജരിയ്യത്ത് (شجرية) — നാവിന്റെ മധ്യവും അണ്ണാക്കും. (മദ്ദക്ഷരമാകുമ്പോൾ ജൗഫിൽ നിന്നും അല്ലാത്ത അവസരത്തിൽ യാഅ് നാവിൽ നിന്നും പുറപ്പെടുന്നു).',
+      desc: 'മദ്ദല്ലാത്ത യാഇന് ശീനിനെക്കാൾ അൽപം പിന്നിൽ നാവിന്റെ നടുഭാഗം ഉയർത്തുക. നാവിൻതുമ്പ് താഴ്ത്തി ശബ്ദം ഒഴുകാൻ കുറച്ചുകൂടി വിടവ് നൽകുക.',
       sifah: 'രിഖ്വ്, ജഹ്ർ'
     },
     gears: { jawOpen: 24, tipElevation: -24, tipForward: -5, backIstila: 14, middleArch: 92, lateralSpread: 60, greenPointPos: 52, upperOpacity: 56 },
@@ -775,21 +775,21 @@ export const LETTER_PRESETS: LetterPreset[] = [
       title: 'Makhraj of Saad (ص)',
       category: 'Asaliyyah (Whistling)',
       zoneLabel: 'Tongue tip behind the lower incisors',
-      desc: 'Keep the tip just behind the lower front teeth. Air passes down the middle of the tongue and out between the teeth.',
+      desc: 'Keep the tip behind the lower front teeth. Raise the back and sides of the tongue, leaving a narrow channel down the middle for air.',
       sifah: 'Heavy (Whistle)'
     },
     ar: {
       title: 'مخرج حرف الصاد (ص)',
       category: 'أسلية',
       zoneLabel: 'رأس اللسان خلف الثنايا السفلى',
-      desc: 'يستقر رأس اللسان خلف الثنايا السفلى ويمر الهواء في وسط اللسان ثم بين الثنايا.',
+      desc: 'يستقر رأس اللسان خلف الثنايا السفلى ويرتفع أقصاه وحافتاه، ويبقى في وسطه مجرى ضيّق للهواء.',
       sifah: 'مفخم (صفير وإطباق)'
     },
     ml: {
       title: 'സ്വാദ് (ص)',
       category: 'അസലിയ്യത്ത് (اسلية)',
       zoneLabel: 'താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ നാവിൻതുമ്പ്',
-      desc: 'നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകളുടെ പിന്നിൽ വയ്ക്കൂ. വായു നാവിന്റെ നടുവിലൂടെ പല്ലുകൾക്കിടയിലേക്കു പോകുന്നു.',
+      desc: 'നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകൾക്കു പിന്നിൽ വയ്ക്കുക. നാവിന്റെ പിൻഭാഗവും ഇരുവശങ്ങളും ഉയർത്തി നടുവിൽ വായു കടക്കാൻ ചെറിയൊരു വഴി വിടുക.',
       sifah: 'സ്വഫീർ, ഹംസ്, രിഖ്വ്'
     },
     gears: { jawOpen: 16, tipElevation: -10, tipForward: 24, backIstila: 88, middleArch: 55, lateralSpread: 88, greenPointPos: 2, upperOpacity: 56 },

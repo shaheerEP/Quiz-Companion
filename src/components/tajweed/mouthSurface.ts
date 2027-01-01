@@ -12,6 +12,40 @@ export function setOpacity(material: THREE.Material, percent: number) {
   material.depthWrite = !transparent;
 }
 
+// Close the cut face of the roof. Its lower edge follows the same grid as the
+// contact colours, including the moving soft palate during nasal sounds.
+export function makePalateSection(
+  surface: THREE.BufferGeometry, columns: number, start: number, end: number, soft = false,
+) {
+  const geometry = new THREE.PlaneGeometry(1, 1, 2, end - start);
+  const position = geometry.getAttribute("position");
+  const color = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+  geometry.setAttribute("color", color);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.DoubleSide, forceSinglePass: true,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  function update() {
+    const source = surface.attributes.position;
+    const tint = surface.attributes.color;
+    for (let row = start; row <= end; row++) {
+      const index = row * (columns + 1) + columns / 2;
+      const y = source.getY(index), z = source.getZ(index);
+      const thickness = soft ? 0.065 * Math.sqrt(1 - (row / end) ** 2)
+        : 0.065 + 0.035 * THREE.MathUtils.smoothstep(z, 0.66, 0.9);
+      for (let j = 0; j < 3; j++) {
+        const k = (row - start) * 3 + j;
+        const shade = j === 0 ? 1.18 : j === 1 ? 1 : 0.62;
+        position.setXYZ(k, 0, y + thickness * j / 2, z);
+        color.setXYZ(k, tint.getX(index) * shade, tint.getY(index) * shade, tint.getZ(index) * shade);
+      }
+    }
+    position.needsUpdate = color.needsUpdate = true;
+  }
+  return { mesh, update };
+}
+
 // Fill the sagittal cut from the live upper and lower midlines of the tongue.
 // The thin outer rim carries the same contact colours as the dorsal surface.
 export function makeTongueSection(columns: number, rows: number) {

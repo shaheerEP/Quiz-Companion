@@ -1,4 +1,5 @@
 import type { Profile } from "./sukoon";
+import { findPresetByLetter } from "@/data/tajweedData";
 
 export type FlowLanguage = "en" | "ar" | "ml";
 
@@ -93,10 +94,10 @@ const places = [
     "يضيق وسط الحلق. راقب المسافة خلف اللسان.", "തൊണ്ടയുടെ മധ്യഭാഗം ചുരുങ്ങുന്നു. നാവിന് പിന്നിലെ വിടവ് നോക്കൂ.")],
   ["خغ", words("Air passes through a narrow space near the top of the throat.",
     "يمرّ الهواء من فتحة ضيّقة في أدنى الحلق.", "തൊണ്ടയുടെ മുകൾഭാഗത്തെ ചെറിയ വിടവിലൂടെ കാറ്റ് കടക്കുന്നു.")],
-  ["قك", words("The back of the tongue lifts to meet the roof of the mouth.",
-    "يرتفع أقصى اللسان ليلتقي بالحنك.", "നാവിന്റെ പിൻഭാഗം മേലണ്ണാക്കിൽ തൊടുന്നു.")],
-  ["جشي", words("The middle of the tongue rises towards the roof of the mouth.",
-    "يرتفع وسط اللسان نحو الحنك الأعلى.", "നാവിന്റെ നടുഭാഗം മേലണ്ണാക്കിലേക്ക് ഉയരുന്നു.")],
+  ["ق", words("The very back of the tongue meets the soft palate near the throat.",
+    "يلتقي أقصى اللسان بالحنك الرخو قرب الحلق.", "നാവിന്റെ ഏറ്റവും പിൻഭാഗം തൊണ്ടയ്ക്കടുത്ത് മൃദുതാലുവിൽ തൊടുന്നു.")],
+  ["ك", words("The back of the tongue closes against the roof a little farther forward than for Qaaf.",
+    "يلتقي أقصى اللسان بالحنك الأعلى أمام مخرج القاف قليلًا.", "ഖാഫിനെക്കാൾ അൽപം മുന്നിൽ നാവിന്റെ പിൻഭാഗം മേലണ്ണാക്കിൽ തൊടുന്നു.")],
   ["ض", words("The side of the tongue presses along the upper back teeth.",
     "تضغط حافة اللسان على الأضراس العليا.", "നാവിന്റെ അരിക് മുകളിലെ അണപ്പല്ലുകളിൽ അമരുന്നു.")],
   ["ل", words("The tongue touches the ridge. Air goes around the sides.",
@@ -109,7 +110,7 @@ const places = [
     "تنطبق الشفتان وينخفض الحنك الرخو فتخرج الغنّة من الخيشوم.", "ചുണ്ടുകൾ അടയുന്നു. മൃദുതാലു താഴുമ്പോൾ മൂക്കിലൂടെ ഗുന്നത്ത് കേൾക്കാം.")],
   ["تدط", words("The tongue tip touches just behind the upper front teeth.",
     "يلتقي طرف اللسان بأصول الثنايا العليا.", "നാവിൻതുമ്പ് മുകളിലെ മുൻപല്ലുകളുടെ ചുവട്ടിൽ തൊടുന്നു.")],
-  ["سصز", words("Keep the tongue tip behind the lower front teeth. Air flows along the middle of the tongue to make a hiss.",
+  ["سز", words("Keep the tongue tip behind the lower front teeth. Air flows along the middle of the tongue to make a hiss.",
     "اجعل طرف اللسان خلف الثنايا السفلى. يمرّ الهواء في مجرى وسط اللسان فيُسمع الصفير.", "നാവിൻതുമ്പ് താഴത്തെ മുൻപല്ലുകൾക്ക് പിന്നിൽ വയ്ക്കൂ. നാവിന്റെ നടുവിലൂടെ കാറ്റ് ഒഴുകുമ്പോൾ ചൂളം പോലൊരു ശബ്ദം ഉണ്ടാകുന്നു.")],
   ["ثذظ", words("The tongue tip meets the edges of the upper front teeth. Air slips past.",
     "يلامس طرف اللسان أطراف الثنايا العليا ويمرّ الهواء.", "നാവിൻതുമ്പ് മുകളിലെ മുൻപല്ലുകളുടെ അറ്റത്ത് തൊടുന്നു. കാറ്റ് കടക്കുന്നു.")],
@@ -122,5 +123,9 @@ const places = [
 ] as const;
 
 export function placeTip(profile: Profile, lang: FlowLanguage) {
+  if ("جشيص".includes(profile.letter)) {
+    const preset = findPresetByLetter(profile.letter)!;
+    return (preset[lang] ?? preset.en).desc;
+  }
   return places.find(([letters]) => letters.includes(profile.letter))?.[1][lang];
 }
