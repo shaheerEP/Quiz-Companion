@@ -30,7 +30,7 @@ export default function AdminDashboard() {
     }
   }, [user, loading, router]);
 
-  const fetchTeachers = async () => {
+  async function fetchTeachers() {
     try {
       const res = await fetch("/api/admin/teachers");
       if (res.ok) {
@@ -73,7 +73,7 @@ export default function AdminDashboard() {
   };
 
   const handleSaveEdit = async (id: string) => {
-    const updateData: any = {};
+    const updateData: Record<string, string> = {};
     if (editUsername.trim()) updateData.username = editUsername.trim();
     if (editPassword.trim()) updateData.password = editPassword.trim();
 

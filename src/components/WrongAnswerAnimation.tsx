@@ -12,7 +12,7 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
   useEffect(() => {
     // Play error sound effect
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
       if (AudioContext) {
         const ctx = new AudioContext();
         const playBuzz = (freq: number, startTime: number, duration: number) => {
@@ -22,11 +22,11 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
           gain.connect(ctx.destination);
           osc.type = "sawtooth";
           osc.frequency.setValueAtTime(freq, startTime);
-          
+
           gain.gain.setValueAtTime(0, startTime);
           gain.gain.linearRampToValueAtTime(0.3, startTime + 0.05);
           gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
-          
+
           // Add some dissonance
           const osc2 = ctx.createOscillator();
           osc2.type = "square";
@@ -54,14 +54,14 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-rose-950/80 backdrop-blur-md">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.8, x: 0 }}
-        animate={{ 
-          opacity: 1, 
+        animate={{
+          opacity: 1,
           scale: 1,
           x: [0, -15, 15, -10, 10, -5, 5, 0] // Shake effect
         }}
-        transition={{ 
+        transition={{
           opacity: { duration: 0.2 },
           scale: { duration: 0.2, type: "spring", stiffness: 200 },
           x: { duration: 0.5, delay: 0.1 }
@@ -77,8 +77,8 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
         >
           <XCircle className="w-24 h-24 text-rose-500 drop-shadow-[0_0_15px_rgba(244,63,94,0.5)]" />
         </motion.div>
-        
-        <motion.h2 
+
+        <motion.h2
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
@@ -86,7 +86,7 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
         >
           Incorrect!
         </motion.h2>
-        
+
         <motion.p
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -96,7 +96,7 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
           Better luck next time. No points awarded.
         </motion.p>
 
-        <motion.button 
+        <motion.button
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.8 }}

@@ -16,7 +16,7 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
   useEffect(() => {
     // Play sound effect based on stars
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
       if (AudioContext) {
         const ctx = new AudioContext();
         const playNote = (freq: number, startTime: number) => {
@@ -84,7 +84,7 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/80 backdrop-blur-sm">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.8 }}
@@ -95,25 +95,25 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
             <motion.div
               key={starIndex}
               initial={{ scale: 0, rotate: -180 }}
-              animate={{ 
+              animate={{
                 scale: starIndex <= stars ? [0, 1.4, 1] : 1,
                 rotate: starIndex <= stars ? 0 : 0
               }}
-              transition={{ 
-                type: "spring", 
-                stiffness: 200, 
+              transition={{
+                type: "spring",
+                stiffness: 200,
                 damping: 10,
-                delay: starIndex <= stars ? starIndex * 0.15 : 0 
+                delay: starIndex <= stars ? starIndex * 0.15 : 0
               }}
             >
-              <Star 
-                className={`w-20 h-20 ${starIndex <= stars ? 'fill-yellow-400 text-yellow-400 filter drop-shadow-[0_0_20px_rgba(250,204,21,0.5)]' : 'text-gray-800'}`} 
+              <Star
+                className={`w-20 h-20 ${starIndex <= stars ? 'fill-yellow-400 text-yellow-400 filter drop-shadow-[0_0_20px_rgba(250,204,21,0.5)]' : 'text-gray-800'}`}
               />
             </motion.div>
           ))}
         </div>
-        
-        <motion.h2 
+
+        <motion.h2
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.6, type: "spring" }}
@@ -121,7 +121,7 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
         >
           {compliment}
         </motion.h2>
-        
+
         <motion.p
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -131,7 +131,7 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
           +{points} Points
         </motion.p>
 
-        <motion.button 
+        <motion.button
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1.2 }}

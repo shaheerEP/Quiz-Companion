@@ -16,7 +16,7 @@ function getStartOfDay(date: Date) {
 }
 
 export function updateStudentPoints(
-  student: any,
+  student: IStudent,
   pointsToAdd: number,
   targetDate?: Date
 ) {
@@ -45,7 +45,7 @@ export function updateStudentPoints(
   if (effectiveDate >= startOfCurrentDay) {
     student.dailyPoints = Math.max(0, (student.dailyPoints || 0) + pointsToAdd);
   }
-  
+
   student.pointsBalance = Math.max(0, (student.pointsBalance || 0) + pointsToAdd);
   student.lifetimePoints = Math.max(0, (student.lifetimePoints || 0) + pointsToAdd);
 

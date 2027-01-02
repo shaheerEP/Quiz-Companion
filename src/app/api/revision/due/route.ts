@@ -31,17 +31,17 @@ export async function GET(req: NextRequest) {
     ],
     completed: false,
   })
-    .populate("noteId")
+    .populate<{ noteId: import("@/models/RevisionNote").IRevisionNote }>("noteId")
     .lean();
 
   return NextResponse.json(
     reviews.map((r) => ({
       reviewId: r._id,
-      noteId: (r.noteId as any)?._id,
-      front: (r.noteId as any)?.front,
-      back: (r.noteId as any)?.back,
-      explanation: (r.noteId as any)?.explanation,
-      subject: (r.noteId as any)?.subject,
+      noteId: r.noteId?._id,
+      front: r.noteId?.front,
+      back: r.noteId?.back,
+      explanation: r.noteId?.explanation,
+      subject: r.noteId?.subject,
       intervalIndex: r.intervalIndex,
       currentInterval: intervals[r.intervalIndex] ?? intervals[intervals.length - 1],
       nextInterval: intervals[r.intervalIndex + 1] ?? null,

@@ -1,4 +1,5 @@
 import { X, Star, Calendar } from "lucide-react";
+import type * as D from "@/lib/dashboard-types";
 import { useEffect, useState } from "react";
 
 interface MannersHistoryModalProps {
@@ -7,7 +8,7 @@ interface MannersHistoryModalProps {
 }
 
 export default function MannersHistoryModal({ studentId, onClose }: MannersHistoryModalProps) {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<D.Manners[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -53,9 +54,9 @@ export default function MannersHistoryModal({ studentId, onClose }: MannersHisto
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {log.tasks.map((task: any, idx: number) => (
+                    {log.tasks.map((task, idx: number) => (
                       <div key={idx} className="flex justify-between items-center bg-gray-900/50 p-3 rounded-xl border border-gray-800/50">
                         <span className="text-gray-300 font-bold text-sm">{task.task}</span>
                         <div className="flex gap-1">

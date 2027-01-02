@@ -56,7 +56,7 @@ export type CustomProductData = {
   width: number;
   height: number;
   depth: number;
-  blocks: any[];
+  blocks: import("@/components/ChunkedBlocks").PlacedObject[];
 };
 
 const BASE_COLORS = [
@@ -269,7 +269,7 @@ function StudioBlockMesh({
 
 interface ProductDesignerModalProps {
   initialProductId?: string; // Present when editing an existing product!
-  initialBlocks?: any[];
+  initialBlocks?: import("@/components/ChunkedBlocks").PlacedObject[];
   initialName?: string;
   initialEmoji?: string;
   initialCost?: number;
@@ -300,7 +300,7 @@ export function ProductDesignerModal({
       // Default single starter cube
       return [
         {
-          id: `b_${Date.now()}_0`,
+          id: `initial_0`,
           x: 0,
           y: 0,
           z: 0,
@@ -325,7 +325,7 @@ export function ProductDesignerModal({
     const cz = Math.round((minZ + maxZ) / 2);
 
     return initialBlocks.map((b, idx) => ({
-      id: `b_${Date.now()}_${idx}`,
+      id: `initial_${idx}`,
       x: Number(((b.x ?? 0) - cx).toFixed(2)),
       y: Number(((b.y ?? 0) - minY).toFixed(2)),
       z: Number(((b.z ?? 0) - cz).toFixed(2)),
@@ -468,7 +468,7 @@ export function ProductDesignerModal({
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6 overflow-hidden animate-fade-in">
       <div className="bg-white rounded-3xl shadow-2xl border border-white/40 flex flex-col w-full max-w-5xl h-[92vh] max-h-[820px] overflow-hidden relative">
-        
+
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-white to-amber-50">
           <div className="flex items-center gap-3">
@@ -487,7 +487,7 @@ export function ProductDesignerModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-semibold">
-                {isEditing 
+                {isEditing
                   ? "Modify the shapes, blocks, and colors of this product — placed items will update automatically!"
                   : "Design custom items using spheres, cylinders, boxes, and more, then use them anytime in your world"}
               </p>
@@ -505,7 +505,7 @@ export function ProductDesignerModal({
 
         {/* Studio Body */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-          
+
           {/* Left: 3D Viewport */}
           <div className="flex-1 bg-gradient-to-b from-sky-100/60 to-emerald-50/50 relative flex flex-col min-h-[300px]">
             {/* Quick 3D controls hint */}
@@ -531,11 +531,11 @@ export function ProductDesignerModal({
 
             {/* Canvas */}
             <div className="w-full h-full cursor-grab active:cursor-grabbing">
-              <Canvas shadows camera={{ position: [2.5, 3, 3.5], fov: 45 }}>
+              <Canvas shadows="percentage" dpr={[1, 1.5]} frameloop="demand" camera={{ position: [2.5, 3, 3.5], fov: 45 }}>
                 <ambientLight intensity={0.7} />
                 <directionalLight position={[5, 10, 5]} intensity={1.4} castShadow shadow-mapSize={[1024, 1024]} />
                 <directionalLight position={[-5, 5, -5]} intensity={0.5} />
-                
+
                 {/* Turntable Floor Grid */}
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow onClick={() => {}}>
                   <planeGeometry args={[10, 10]} />
@@ -609,7 +609,7 @@ export function ProductDesignerModal({
 
           {/* Right: Inspector & Product Info */}
           <div className="w-full md:w-80 lg:w-96 bg-white border-t md:border-t-0 md:border-l border-slate-200 flex flex-col h-auto md:h-full overflow-hidden">
-            
+
             {/* Top: Product Name, Emoji, Cost */}
             <div className="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-col gap-3">
               <div className="flex gap-2 items-center">
@@ -750,7 +750,7 @@ export function ProductDesignerModal({
                     {/* Position Sliders */}
                     <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col gap-2">
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Position</span>
-                      
+
                       {/* X */}
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-black text-slate-500 w-4">X</span>
@@ -800,7 +800,7 @@ export function ProductDesignerModal({
                     {/* Dimensions */}
                     <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col gap-2">
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Dimensions</span>
-                      
+
                       {/* Width */}
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-500 w-12">Width</span>
@@ -1059,7 +1059,7 @@ export function ProductDesignerModal({
               </div>
             ) : (
               <div className="flex-1 flex items-center justify-center text-xs font-bold text-slate-400 p-6 text-center">
-                Click "+ Add Block" to begin designing your product
+                Click &quot;+ Add Block&quot; to begin designing your product
               </div>
             )}
 

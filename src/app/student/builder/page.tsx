@@ -1,43 +1,29 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { blockId, type BuilderWorld } from "@/lib/builder-sync";
+import { WorldStore, type SyncState } from "./worldStore";
+import { BuildQuests, skies } from "./BuildQuests";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Sky, MapControls, Html, Text, BakeShadows, Instances, Instance } from "@react-three/drei";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Sky, MapControls, Html } from "@react-three/drei";
 import * as THREE from "three";
-import { AlertCircle, Pickaxe, Undo2, Lock, Eraser, Hammer, TreePine, PaintBucket, Triangle, Info, RotateCw, Share2, Gamepad2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X, LogIn, LogOut, MousePointer2, Copy, Box, Save, Sparkles, Plus, Trash2, Pencil } from "lucide-react";
+import { Crosshair, AlertCircle, Pickaxe, Undo2, Lock, Eraser, Hammer, TreePine, PaintBucket, Triangle, Info, RotateCw, Share2, Gamepad2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X, LogIn, LogOut, MousePointer2, Copy, Box, Save, Sparkles, Plus, Trash2, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMemo } from "react";
-import { Player, usePlayerKeyboardControls, MobileDPad, playerState } from '@/components/Player';
+import { openDoors, Player, usePlayerKeyboardControls, MobileDPad, playerState } from '@/components/Player';
 import { CameraBounds } from "@/components/CameraBounds";
 import { HelicopterModel } from "@/components/HelicopterModel";
 import { getCurvedGeometry, getRoofGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
 import { GroupGizmo } from "./GroupGizmo";
-import { ChunkedBlocks, getBoxProps } from "@/components/ChunkedBlocks";
+import { ChunkedBlocks, getBoxProps, type PlacedObject } from "@/components/ChunkedBlocks";
 import { ProductDesignerModal, CustomProductData } from "./ProductDesignerModal";
 
 // Returns true if the pointer moved enough to be considered a drag
 const DRAG_THRESHOLD = 10; // px
 
-export type PlacedObject = {
-  x: number; y: number; z: number;
-  color: string;
-  type?: 'block' | 'item' | 'roof' | 'large-roof';
-  itemId?: string;
-  rotationY?: number;
-  rotationX?: number;
-  rotationZ?: number;
-  thickness?: number;
-  depth?: number;
-  w?: number; d?: number; h?: number;
-  width?: number;
-  curveness?: number;
-  blockShape?: 'box' | 'wedge' | 'pyramid' | 'sphere' | 'cylinder' | 'cone' | 'torus' | 'dome';
-  isOpen?: boolean;
-  materialType?: 'color' | 'texture' | 'glass';
-  textureId?: string;
-};
+export type { PlacedObject } from "@/components/ChunkedBlocks";
 
 type Prefab = {
   id: string;
@@ -71,26 +57,84 @@ const AVAILABLE_AVATARS = [
 
 /* ─── 3D Components ─── */
 
-const textureLoader = typeof window !== 'undefined' ? new THREE.TextureLoader() : null;
 const TEXTURES: Record<string, THREE.Texture | null> = {};
+const textureListeners = new Set<() => void>();
 if (typeof window !== 'undefined') {
-  TEXTURES.wood = textureLoader!.load('/textures/wood.png');
-  TEXTURES.stone = textureLoader!.load('/textures/stone.png');
-  TEXTURES.brick = textureLoader!.load('/textures/brick.png');
-  TEXTURES.shingles = textureLoader!.load('/textures/shingles.png');
-  TEXTURES.tile = textureLoader!.load('/textures/tile.png');
-  Object.values(TEXTURES).forEach(t => { if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } });
+  const loader = new THREE.TextureLoader();
+  for (const { id, url } of AVAILABLE_TEXTURES) {
+    const texture = loader.load(url, () => textureListeners.forEach(render => render()));
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    TEXTURES[id] = texture;
+  }
+}
+
+function TextureRefresh() {
+  const invalidate = useThree(state => state.invalidate);
+  useEffect(() => {
+    textureListeners.add(invalidate);
+    invalidate();
+    return () => { textureListeners.delete(invalidate); };
+  }, [invalidate]);
+  return null;
+}
+
+// Render with device fonts, including emoji. No remote glyph requests or
+// suspended 3D scene while an external font service is unreachable.
+function WorldSign({ text }: { text: string }) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048;
+    canvas.height = 160;
+    const ctx = canvas.getContext("2d")!;
+    ctx.font = "bold 100px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#b45309";
+    ctx.fillStyle = "#fbbf24";
+    ctx.strokeText(text, 1024, 80, 2020);
+    ctx.fillText(text, 1024, 80, 2020);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }, [text]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh position={[0, 15, -60]} raycast={() => null}>
+      <planeGeometry args={[128, 10]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
 }
 
 /* ─── 3D Components ─── */
 
-function Ground({ landSize, onClick, isDragging }: { landSize: number, onClick: (x: number, y: number, z: number) => void, isDragging: () => boolean }) {
+function Ground({ landSize, showGrid, onClick, isDragging }: { landSize: number, showGrid: boolean, onClick: (x: number, y: number, z: number) => void, isDragging: () => boolean }) {
+  // Draw lines into the surface itself. Mipmaps soften distant cells and avoid
+  // two coplanar meshes flickering as the camera moves. Tiles centre on integers.
+  const grid = useMemo(() => {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 64;
+    const ctx = tile.getContext("2d")!;
+    ctx.fillStyle = "#86cb73";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = "#569d60";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, 0, 64, 64);
+    const texture = new THREE.CanvasTexture(tile);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(landSize, landSize);
+    texture.offset.setScalar(landSize % 2 === 0 ? 0.5 : 0);
+    texture.anisotropy = 4;
+    return texture;
+  }, [landSize]);
+  useEffect(() => () => grid.dispose(), [grid]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow
       onClick={(e) => { if (isDragging()) return; e.stopPropagation(); const p = e.point; onClick(Math.round(p.x), 0, Math.round(p.z)); }}>
       <planeGeometry args={[landSize, landSize]} />
-      <meshStandardMaterial color="#4ade80" />
-      <gridHelper args={[landSize, landSize, "#22c55e", "#22c55e"]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} />
+      <meshStandardMaterial key={showGrid ? "grid" : "grass"} color={showGrid ? "#ffffff" : "#86cb73"} map={showGrid ? grid : null} />
     </mesh>
   );
 }
@@ -103,9 +147,9 @@ function Block({ data, onClick, isDragging, isSelected }: { data: PlacedObject, 
     <mesh position={[data.x, data.y - 0.5 + thickness / 2, data.z]} rotation={[0, rotationY, 0]} castShadow receiveShadow
       onClick={(e) => { if (isDragging()) return; e.stopPropagation(); onClick(data, e.face?.normal, e.point); }}>
       <boxGeometry args={[1, thickness, depth]} />
-      <meshStandardMaterial 
-        color={data.color} 
-        transparent={data.color === "#ADD8E6"} 
+      <meshStandardMaterial
+        color={data.color}
+        transparent={data.color === "#ADD8E6"}
         opacity={data.color === "#ADD8E6" ? 0.6 : 1}
       />
       {isSelected && (
@@ -128,7 +172,6 @@ function RoofBlock({ data, onClick, isDragging }: { data: PlacedObject, onClick:
   );
 }
 
-
 function LargeRoofBlock({ data, onClick, isDragging }: { data: PlacedObject, onClick: (obj: PlacedObject, faceNormal?: THREE.Vector3, point?: THREE.Vector3) => void, isDragging: () => boolean }) {
   const { w = 1, h = 1, d = 1 } = data;
 
@@ -141,8 +184,8 @@ function LargeRoofBlock({ data, onClick, isDragging }: { data: PlacedObject, onC
   );
 }
 
-function InteractiveDoor({ data, handleClick, isExploreMode }: { data: PlacedObject; handleClick: any; isExploreMode?: boolean }) {
-  const [isOpen, setIsOpen] = useState(Boolean(data.isOpen));
+function InteractiveDoor({ data, handleClick, isExploreMode }: { data: PlacedObject; handleClick: (event: import("@react-three/fiber").ThreeEvent<MouseEvent>) => void; isExploreMode?: boolean }) {
+  const [isOpen, setIsOpen] = useState(openDoors.has(data));
   const [showUI, setShowUI] = useState(false);
   const frameCount = useRef(0);
 
@@ -166,14 +209,15 @@ function InteractiveDoor({ data, handleClick, isExploreMode }: { data: PlacedObj
     }
   });
 
-  const handleToggle = (e?: any) => {
+  const handleToggle = (e?: { stopPropagation(): void }) => {
     if (e?.stopPropagation) e.stopPropagation();
     const newIsOpen = !isOpen;
     setIsOpen(newIsOpen);
-    data.isOpen = newIsOpen;
+    if (newIsOpen) openDoors.add(data);
+    else openDoors.delete(data);
   };
 
-  const handleDoubleClick = (e: any) => {
+  const handleDoubleClick = (e: { stopPropagation(): void }) => {
     if (!isExploreMode) return;
     if (e?.stopPropagation) e.stopPropagation();
     handleToggle(e);
@@ -198,10 +242,10 @@ function InteractiveDoor({ data, handleClick, isExploreMode }: { data: PlacedObj
           <meshStandardMaterial color="#fbbf24" />
         </mesh>
       </group>
-      
+
       {showUI && (
         <Html position={[0, 1.3, 0]} center zIndexRange={[100, 0]}>
-          <button 
+          <button
             onClick={handleToggle}
             className="bg-sky-600/90 text-white text-xs font-bold px-3 py-2 rounded-lg pointer-events-auto hover:bg-sky-500 whitespace-nowrap shadow-xl border border-sky-300 transition-all cursor-pointer select-none"
           >
@@ -239,7 +283,7 @@ function InteractiveVehicle({ data, onEnterVehicle, isExploreMode, children }: {
       {children}
       {showUI && (
         <Html position={[data.x, data.y + 1.5, data.z]} center zIndexRange={[100, 0]}>
-          <button 
+          <button
             onClick={(e) => { e.stopPropagation(); onEnterVehicle(); }}
             className="bg-amber-500 text-white p-2.5 rounded-full pointer-events-auto hover:bg-amber-400 shadow-xl border-2 border-white transition-transform hover:scale-110 cursor-pointer"
             title="Enter Vehicle"
@@ -252,14 +296,14 @@ function InteractiveVehicle({ data, onEnterVehicle, isExploreMode, children }: {
   );
 }
 
-function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExploreMode }: { data: PlacedObject, itemDef: any, onClick: (obj: PlacedObject) => void, isDragging: () => boolean, onEnterVehicle?: () => void, isExploreMode?: boolean }) {
+function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExploreMode }: { data: PlacedObject, itemDef: D.ShopItem | undefined, onClick: (obj: PlacedObject) => void, isDragging: () => boolean, onEnterVehicle?: () => void, isExploreMode?: boolean }) {
   const w = itemDef?.width ?? 1;
   const h = itemDef?.height ?? 1;
   const d = itemDef?.depth ?? 1;
   // Position the item so its base sits on the ground (y=0 means bottom of item is at y=-0.5)
   const yPos = data.y + (h / 2) - 0.5;
 
-  const handleClick = (e: any) => {
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (isDragging()) return;
     e.stopPropagation();
     onClick(data);
@@ -275,19 +319,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
     return node;
   };
 
-  // Helper to wrap custom geometry
-  const ModelWrapper = ({ children }: { children: React.ReactNode }) => (
-    <group position={[data.x, data.y - 0.5, data.z]} rotation={[0, data.rotationY || 0, 0]} onClick={handleClick}>
-      {children}
-    </group>
-  );
+  // Keep the same Three.js group mounted when a toolbar or sync status changes.
+  const modelProps = {
+    position: [data.x, data.y - 0.5, data.z] as [number, number, number],
+    rotation: [0, data.rotationY || 0, 0] as [number, number, number],
+    onClick: handleClick,
+  };
 
   // Custom Product rendering (compound blocks designed by student)
   if (itemDef?.isCustomProduct || (itemDef?.blocks && itemDef.blocks.length > 0)) {
     const blocks = itemDef.blocks || [];
     return wrapIfVehicle(
-      <ModelWrapper>
-        {blocks.map((b: any, bIdx: number) => {
+      <group {...modelProps}>
+        {blocks.map((b, bIdx: number) => {
           const bw = b.width ?? b.w ?? 1;
           const bh = b.thickness ?? b.h ?? 1;
           const bd = b.depth ?? b.d ?? 1;
@@ -344,7 +388,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           );
         })}
-      </ModelWrapper>
+      </group>
     );
   }
 
@@ -354,9 +398,9 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
     const legX = bw/2 - lw/2;
     const legZ = bd/2 - ld/2;
     const bodyY = lh + bh/2;
-    
+
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, bodyY, 0]} castShadow receiveShadow>
           <boxGeometry args={bodyArgs} />
@@ -390,7 +434,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </>
         )}
-      </ModelWrapper>
+      </group>
     );
   };
 
@@ -407,7 +451,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
 
   if (isMatch("street_light", "street light", "💡")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Base */}
         <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.2, 0.3, 0.5, 8]} />
@@ -424,13 +468,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.5} roughness={0.2} transparent opacity={0.85} />
         </mesh>
         <pointLight position={[0, 3.2, 0]} intensity={0.8} distance={4} color="#fef08a" decay={2} />
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("fountain", "fountain", "⛲")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Base Pool - octagonal */}
         <mesh position={[0, 0.15, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[1.4, 1.5, 0.3, 8]} />
@@ -477,13 +521,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           );
         })}
         <pointLight position={[0, 1.5, 0]} intensity={0.3} distance={3} color="#bae6fd" decay={2} />
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("park_bench", "park bench")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 0.8]} />
           <meshStandardMaterial color="#a16207" />
@@ -499,13 +543,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#111827" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("gazebo", "gazebo", "🛖")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Base */}
         <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[2.0, 2.0, 0.2, 8]} />
@@ -526,13 +570,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <coneGeometry args={[2.2, 1.5, 8]} />
           <meshStandardMaterial color="#4b5563" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("fire_pit", "fire pit", "🔥")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Stone Ring */}
         <mesh position={[0, 0.2, 0]} rotation={[Math.PI/2, 0, 0]} castShadow receiveShadow>
           <torusGeometry args={[0.6, 0.2, 8, 16]} />
@@ -557,13 +601,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <meshStandardMaterial color="#ef4444" emissive="#f97316" emissiveIntensity={1.5} transparent opacity={0.85} />
         </mesh>
         <pointLight position={[0, 1, 0]} intensity={1.2} distance={4} color="#fb923c" decay={2} />
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("picnic_table", "picnic table")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Table Top */}
         <mesh position={[0, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.2, 0.1, 0.8]} />
@@ -587,13 +631,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
            <boxGeometry args={[0.1, 1.0, 1.4]} />
            <meshStandardMaterial color="#92400e" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("hedge", "hedge")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Main body */}
         <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.8, 1.0, 0.6]} />
@@ -613,13 +657,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#14532d" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bird_bath", "bird bath")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Square Base */}
         <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.1, 0.5]} />
@@ -664,13 +708,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <coneGeometry args={[0.015, 0.04, 4]} />
           <meshStandardMaterial color="#ea580c" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("mailbox", "mailbox", "📫")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Post */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 1.0, 0.1]} />
@@ -686,13 +730,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.02, 0.2, 0.05]} />
           <meshStandardMaterial color="#ef4444" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("trash_can", "trash can", "🗑️")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.3, 0.25, 1.0, 16]} />
           <meshStandardMaterial color="#374151" />
@@ -701,13 +745,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <cylinderGeometry args={[0.32, 0.32, 0.1, 16]} />
           <meshStandardMaterial color="#111827" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("flower", "flower", "🌸")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Stem */}
         <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.05, 0.05, 0.5, 8]} />
@@ -728,17 +772,16 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           );
         })}
-      </ModelWrapper>
+      </group>
     );
   }
 
-
   if (isMatch("grass_field", "grass field", "🌿")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Scattered small grass blades */}
         {[
-          [-0.3, 0, -0.3], [0.2, 0, -0.4], [-0.4, 0, 0.2], 
+          [-0.3, 0, -0.3], [0.2, 0, -0.4], [-0.4, 0, 0.2],
           [0.3, 0, 0.3], [0, 0, 0], [0.4, 0, -0.1], [-0.1, 0, 0.4]
         ].map((pos, i) => (
           <group key={i} position={pos as [number, number, number]} rotation={[0, (i * Math.PI) / 3, 0]}>
@@ -756,14 +799,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
-
   if (isMatch("cat", "cat", "🐈")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.3, 0.3, 0.6]} />
@@ -800,13 +842,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#d97706" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("horse", "horse", "🐎")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.8, 1.6]} />
@@ -872,13 +914,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("cow", "cow", "🐄")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body (White Base) */}
         <mesh position={[0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 0.8, 1.6]} />
@@ -897,7 +939,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.4, 0.02, 0.6]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        
+
         {/* Udder */}
         <mesh position={[0, 0.75, -0.2]} castShadow receiveShadow>
           <boxGeometry args={[0.4, 0.15, 0.4]} />
@@ -973,13 +1015,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("goat", "goat", "🐐")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.6, 1.0]} />
@@ -1049,13 +1091,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("pig", "pig", "🐖")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.7, 0.6, 1.1]} />
@@ -1107,13 +1149,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("dog", "dog", "🐕")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.35, 0.35, 0.7]} />
@@ -1169,13 +1211,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#854d0e" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("chicken", "chicken", "🐓")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.25, 0.25, 0.35]} />
@@ -1234,13 +1276,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("stool", "stool")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Seat */}
         <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
@@ -1258,13 +1300,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("sofa", "sofa", "🛋️")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Base / Seat */}
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.3, 0.8]} />
@@ -1303,13 +1345,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#1f2937" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bench", "bench", "")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 0.8]} />
           <meshStandardMaterial color="#8B5A2B" />
@@ -1324,13 +1366,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#4b5563" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("table_and_chair", "table and chair")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Table */}
         <mesh position={[0, 0.9, -0.4]} castShadow receiveShadow>
           <boxGeometry args={[1.5, 0.1, 1.0]} />
@@ -1357,13 +1399,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#8B5A2B" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("chair", "chair")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Seat */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.1, 0.6]} />
@@ -1384,13 +1426,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#451a03" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bookshelf", "bookshelf", "📚")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Main Frame */}
         <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 2.5, 0.6]} />
@@ -1418,7 +1460,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
@@ -1428,7 +1470,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
 
   if (itemId === "wardrobe" || (itemId !== "door" && !name.includes("door") && isMatch("wardrobe", "wardrobe", "🗄️"))) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Frame */}
         <mesh position={[0, 1.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 2.8, 1.0]} />
@@ -1453,13 +1495,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <cylinderGeometry args={[0.02, 0.02, 0.3]} />
           <meshStandardMaterial color="#d1d5db" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("table", "table")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 2.0]} />
           <meshStandardMaterial color="#8B5A2B" />
@@ -1470,13 +1512,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#8B5A2B" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("window", "window", "🪟")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Frame Outer */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.8, 0.1]} />
@@ -1497,13 +1539,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.8, 0.05, 0.15]} />
           <meshStandardMaterial color="#e5e7eb" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bed", "bed", "🛏️")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.4, 0.2, 1.9]} />
           <meshStandardMaterial color="#eff6ff" />
@@ -1520,29 +1562,29 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.8, 0.1, 0.4]} />
           <meshStandardMaterial color="#ffffff" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bush", "bush", "🌿")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <dodecahedronGeometry args={[0.5, 1]} />
           <meshStandardMaterial color="#22c55e" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("rock", "rock", "🪨")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <dodecahedronGeometry args={[0.5, 0]} />
           <meshStandardMaterial color="#6b7280" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
@@ -1551,12 +1593,12 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
     const isSmall = isMatch("small");
     const isOak = isMatch("oak", "🌳");
     const isPalm = isMatch("palm", "🌴");
-    
+
     // Pine tree (default)
     if (!isOak && !isPalm) {
       const scale = isBig ? 1.5 : isSmall ? 0.8 : 1.0;
       return (
-        <ModelWrapper>
+        <group {...modelProps}>
           <group scale={[scale, scale, scale]}>
             {/* Trunk */}
             <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
@@ -1575,15 +1617,15 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
               </mesh>
             )}
           </group>
-        </ModelWrapper>
+        </group>
       );
     }
-    
+
     // Oak Tree
     if (isOak) {
       const scale = isBig ? 1.5 : isSmall ? 0.7 : 1.0;
       return (
-        <ModelWrapper>
+        <group {...modelProps}>
           <group scale={[scale, scale, scale]}>
             <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[0.25, 0.3, 1.2, 8]} />
@@ -1594,14 +1636,14 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
               <meshStandardMaterial color="#15803d" />
             </mesh>
           </group>
-        </ModelWrapper>
+        </group>
       );
     }
 
     // Palm Tree
     if (isPalm) {
       return (
-        <ModelWrapper>
+        <group {...modelProps}>
           <group scale={[1.2, 1.2, 1.2]}>
              <mesh position={[0, 1.2, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
                <cylinderGeometry args={[0.15, 0.2, 2.5, 8]} />
@@ -1615,16 +1657,14 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
                 </mesh>
              ))}
           </group>
-        </ModelWrapper>
+        </group>
       )
     }
   }
 
-  
-
   if (isMatch("car", "car", "🚗")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Body */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.5, 0.4, 0.8]} />
@@ -1642,19 +1682,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             <meshStandardMaterial color="#1f2937" />
           </mesh>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("lemborgini", "lemborgini", "🏎️")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Chassis / Lower Body */}
         <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.8, 0.2, 1.4]} />
           <meshStandardMaterial color="#06b6d4" />
         </mesh>
-        
+
         {/* Front slope (Hood) */}
         <mesh position={[-0.8, 0.4, 0]} rotation={[0, 0, 0.15]} castShadow receiveShadow>
           <boxGeometry args={[1.2, 0.2, 1.3]} />
@@ -1672,7 +1712,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[1.0, 0.25, 1.0]} />
           <meshStandardMaterial color="#1e293b" />
         </mesh>
-        
+
         {/* Windshield */}
         <mesh position={[-0.6, 0.6, 0]} rotation={[0, 0, 0.4]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.25, 1.0]} />
@@ -1743,19 +1783,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.05, 0.05, 0.4]} />
           <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={1} />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("defender", "defender", "🚙")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Chassis / Lower Body */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.6, 0.6, 1.4]} />
           <meshStandardMaterial color="#475569" />
         </mesh>
-        
+
         {/* Front Hood */}
         <mesh position={[-0.8, 0.85, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 0.1, 1.35]} />
@@ -1767,7 +1807,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[1.6, 0.6, 1.35]} />
           <meshStandardMaterial color="#0f172a" />
         </mesh>
-        
+
         {/* Windows / Glass */}
         {/* Windshield */}
         <mesh position={[-0.51, 1.0, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
@@ -1794,7 +1834,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[1.6, 0.05, 1.35]} />
           <meshStandardMaterial color="#475569" />
         </mesh>
-        
+
         {/* Roof Rails */}
         <mesh position={[0.3, 1.36, 0.5]} castShadow receiveShadow>
           <boxGeometry args={[1.4, 0.05, 0.05]} />
@@ -1896,19 +1936,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.1, 0.15, 1.4]} />
           <meshStandardMaterial color="#1e293b" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("truck", "truck", "🛻")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Chassis / Lower Body Frame */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[3.2, 0.3, 1.2]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        
+
         {/* Cabin */}
         <mesh position={[-1.0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 1.3, 1.3]} />
@@ -1920,7 +1960,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[1.05, 0.1, 1.35]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
-        
+
         {/* Windshield */}
         <mesh position={[-1.51, 1.3, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.05, 0.6, 1.1]} />
@@ -1947,7 +1987,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.2, 0.2, 1.4]} />
           <meshStandardMaterial color="#fbbf24" />
         </mesh>
-        
+
         {/* Headlights */}
         <mesh position={[-1.66, 0.4, 0.5]} castShadow>
           <boxGeometry args={[0.05, 0.1, 0.2]} />
@@ -2034,32 +2074,32 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <meshStandardMaterial color="#94a3b8" />
         </mesh>
 
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bike", "bike", "🏍️")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Main Body (Fairing and Gas Tank) */}
         {/* Lower Fairing */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.6, 0.4, 0.5]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Gas Tank */}
         <mesh position={[0.2, 0.7, 0]} rotation={[0, 0, -0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.7, 0.3, 0.45]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Front Cowl / Nose */}
         <mesh position={[-0.7, 0.65, 0]} rotation={[0, 0, 0.2]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.4, 0.48]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Tail Section */}
         <mesh position={[0.8, 0.65, 0]} rotation={[0, 0, -0.15]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.25, 0.35]} />
@@ -2104,7 +2144,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <cylinderGeometry args={[0.03, 0.03, 0.8, 8]} />
           <meshStandardMaterial color="#cbd5e1" />
         </mesh>
-        
+
         {/* Rear Swingarm */}
         <mesh position={[0.5, 0.25, 0.15]} rotation={[0, 0, -0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.05, 0.05]} />
@@ -2168,19 +2208,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           </mesh>
         </group>
 
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("bus", "bus", "🚌")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Main Body */}
         <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
           <boxGeometry args={[4.8, 1.4, 1.4]} />
           <meshStandardMaterial color="#ffffff" /> {/* White body */}
         </mesh>
-        
+
         {/* Lower Front / Bumper area */}
         <mesh position={[-2.42, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.05, 0.5, 1.4]} />
@@ -2310,19 +2350,19 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <meshStandardMaterial color="#94a3b8" />
         </mesh>
 
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("jeep", "jeep", "🛻")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Main Body Lower */}
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.4, 0.5, 1.2]} />
           <meshStandardMaterial color="#9333ea" /> {/* Purple */}
         </mesh>
-        
+
         {/* Hood */}
         <mesh position={[-0.8, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.2, 1.2]} />
@@ -2334,7 +2374,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.05, 0.4, 1.2]} />
           <meshStandardMaterial color="#9333ea" />
         </mesh>
-        
+
         {/* Grill Slots (7 vertical slots) */}
         {[-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((zPos, idx) => (
           <mesh key={idx} position={[-1.22, 0.65, zPos]} castShadow>
@@ -2482,21 +2522,21 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("helicopter", "helicopter", "🚁")) {
     return wrapIfVehicle(
-      <ModelWrapper>
+      <group {...modelProps}>
         <HelicopterModel color={data.color || "#0284c7"} isSpinning={isExploreMode} />
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("lamp", "lamp", "🏮")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Post */}
         <mesh position={[0, 1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.05, 0.1, 2, 8]} />
@@ -2512,13 +2552,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <cylinderGeometry args={[0.25, 0.25, 0.05, 8]} />
           <meshStandardMaterial color="#4b5563" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("fence", "fence", "🏗️")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Posts */}
         <mesh position={[-0.6, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 0.8, 0.1]} />
@@ -2537,13 +2577,13 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[1.4, 0.1, 0.05]} />
           <meshStandardMaterial color="#8B5A2B" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
   if (isMatch("fence-side", "fence side", "🚧")) {
     return (
-      <ModelWrapper>
+      <group {...modelProps}>
         {/* Posts */}
         <mesh position={[0, 0.4, -0.6]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 0.8, 0.1]} />
@@ -2562,7 +2602,7 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
           <boxGeometry args={[0.05, 0.1, 1.4]} />
           <meshStandardMaterial color="#8B5A2B" />
         </mesh>
-      </ModelWrapper>
+      </group>
     );
   }
 
@@ -2589,19 +2629,26 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
 /* ─── Main Component ─── */
 
 export default function VoxelBuilder() {
-  const { user } = useAuth();
-  const [studentDataState, setStudentDataState] = useState<any>(null);
-  const studentDataRef = useRef<any>(null);
-  const studentData = studentDataState;
-  const setStudentData = useCallback((valOrFn: any) => {
-    setStudentDataState((prev: any) => {
-      const next = typeof valOrFn === 'function' ? valOrFn(prev) : valOrFn;
-      studentDataRef.current = next;
-      return next;
-    });
+  const { user, offlineBuilderId } = useAuth();
+  return <BuilderEditor key={user?.id ?? offlineBuilderId ?? "guest"} />;
+}
+
+function BuilderEditor() {
+  const { user, offlineBuilderId, loading: authLoading } = useAuth();
+  const studentId = user?.role === "student" ? user.id : offlineBuilderId;
+  const [studentData, setStudentDataState] = useState<BuilderWorld | null>(null);
+  const studentDataRef = useRef<BuilderWorld | null>(null);
+  const setStudentData = useCallback((value: BuilderWorld | ((prev: BuilderWorld | null) => BuilderWorld | null)) => {
+    const next = typeof value === "function" ? value(studentDataRef.current) : value;
+    studentDataRef.current = next;
+    setStudentDataState(next);
   }, []);
-  const [settings, setSettings] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState<D.Settings | null>(null);
+  const store = useRef<WorldStore | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SyncState>("loading");
+  const [storageError, setStorageError] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [sky, setSky] = useState(0);
   const [activeColor, setActiveColor] = useState<string>("#8B5A2B");
   const [activeMaterialType, setActiveMaterialType] = useState<'color' | 'texture' | 'glass'>('color');
   const [activeTexture, setActiveTexture] = useState<string>('wood');
@@ -2615,24 +2662,15 @@ export default function VoxelBuilder() {
   const [actionMessage, setActionMessage] = useState<{text: string, type: 'error'|'success'} | null>(null);
   const [undosRemaining, setUndosRemaining] = useState(3);
   const [sessionPlaced, setSessionPlaced] = useState<PlacedObject[]>([]);
-  const isSavingRef = useRef(false);
-  const initialLoadedRef = useRef(false);
-  const pendingSaveRef = useRef<{
-    objects: PlacedObject[];
-    balance: number;
-    desc: string[];
-    pointsDeducted: number;
-  } | null>(null);
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const pointerDownPos = useRef<{x: number; y: number} | null>(null);
 
   // Stable ref-based isDragging check used by 3D components
   const draggedRef = useRef(false);
   const isDraggingFn = useCallback(() => draggedRef.current, []);
+  const canvasPointers = useRef(new Set<number>());
   const [isRotating, setIsRotating] = useState(false);
 
-  const [toolMode, setToolMode] = useState<ToolMode>('build');
+  const [toolMode, setTool] = useState<ToolMode>('build');
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [newColorInput, setNewColorInput] = useState<string>("#ffffff");
   const [isAddingColor, setIsAddingColor] = useState(false);
@@ -2645,22 +2683,29 @@ export default function VoxelBuilder() {
   const [showLandscapeDropdown, setShowLandscapeDropdown] = useState(false);
   const [showItemsMenu, setShowItemsMenu] = useState(true);
   const [showProductDesigner, setShowProductDesigner] = useState(false);
-  const [designerInitialBlocks, setDesignerInitialBlocks] = useState<any[]>([]);
+  const [designerInitialBlocks, setDesignerInitialBlocks] = useState<PlacedObject[]>([]);
   const [isConvertingSelection, setIsConvertingSelection] = useState(false);
   const [showCustomProductsDropdown, setShowCustomProductsDropdown] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [editingProduct, setEditingProduct] = useState<CustomProductData | null>(null);
 
   const [showAvatars, setShowAvatars] = useState(false);
   const [showLandUpgrade, setShowLandUpgrade] = useState(false);
   const [isExploreMode, setIsExploreMode] = useState(false);
-  const mapControlsRef = useRef<any>(null);
+  const mapControlsRef = useRef<React.ComponentRef<typeof MapControls>>(null);
 
-  useEffect(() => {
-    if (!isExploreMode && mapControlsRef.current && playerState.pos && (playerState.pos.x !== 0 || playerState.pos.z !== 0)) {
-      mapControlsRef.current.target.set(playerState.pos.x, 0, playerState.pos.z);
-      mapControlsRef.current.update();
-    }
-  }, [isExploreMode]);
+  const resetView = useCallback(() => {
+    const controls = mapControlsRef.current;
+    if (!controls) return;
+    controls.target.set(0, 0, 0);
+    controls.object.position.set(0, 18, 24);
+    controls.update();
+  }, []);
+  // The Canvas is a separate React root. Wait for controls to actually mount
+  // before restoring the overhead view when leaving Explore mode.
+  const attachControls = useCallback((controls: React.ComponentRef<typeof MapControls> | null) => {
+    mapControlsRef.current = controls;
+    if (controls) resetView();
+  }, [resetView]);
   const [activeWidth, setActiveWidth] = useState<number>(1);
   const [activeThickness, setActiveThickness] = useState<number>(1);
   const [activeDepth, setActiveDepth] = useState<number>(1);
@@ -2672,37 +2717,42 @@ export default function VoxelBuilder() {
   useEffect(() => { isEditingRef.current = isEditingBlocks; }, [isEditingBlocks]);
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);
   const [drivingVehicle, setDrivingVehicle] = useState<PlacedObject | null>(null);
-  const drivingVehicleRef = useRef<PlacedObject | null>(null);
-  useEffect(() => { drivingVehicleRef.current = drivingVehicle; }, [drivingVehicle]);
+
   const [prefabSelectionIds, setPrefabSelectionIds] = useState<string[]>([]);
   const [showPrefabsDropdown, setShowPrefabsDropdown] = useState(false);
   const [isGizmoDragging, setIsGizmoDragging] = useState(false);
   const [activePrefabId, setActivePrefabId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (toolMode !== 'select') setPrefabSelectionIds([]);
-    if (toolMode !== 'build' && toolMode !== 'roof') setSelectedBlockIds([]);
-  }, [toolMode]);
-  
+  const setToolMode = (next: ToolMode) => {
+    if (next !== toolMode) {
+      if (isEditingBlocks) handleEditSave();
+      setIsEditingBlocks(false);
+      setSelectedBlockIds([]);
+      setSelectedRoofCorners([]);
+      setPrefabSelectionIds([]);
+    }
+    setTool(next);
+  };
+
   const getBlockId = (obj: PlacedObject) => `${obj.x},${obj.y},${obj.z}`;
 
   const updateSelectedBlocks = (updates: Partial<PlacedObject>) => {
     if (selectedBlockIds.length === 0) return null;
-    
+
     const hasHeightUpdate = updates.thickness !== undefined || updates.h !== undefined;
-    let newObjects = [...objectsRef.current];
-    
+    const newObjects = [...objectsRef.current];
+
     const selectedIndices = newObjects
       .map((o, idx) => selectedBlockIds.includes(getBlockId(o)) ? idx : -1)
       .filter(idx => idx !== -1);
-    
+
     if (hasHeightUpdate) {
       for (const i of selectedIndices) {
         const o = newObjects[i];
         const oldHeight = (o.type === 'large-roof' ? o.h : o.thickness) || 1;
         const newHeight = (o.type === 'large-roof' ? updates.h : updates.thickness) ?? oldHeight;
         const delta = newHeight - oldHeight;
-        
+
         if (delta !== 0) {
           const oW = o.w || 1;
           const oD = o.d || 1;
@@ -2753,7 +2803,10 @@ export default function VoxelBuilder() {
 
   const handleShapeChange = (shape: 'box' | 'wedge' | 'pyramid' | 'sphere' | 'cylinder' | 'cone' | 'torus' | 'dome') => {
     setActiveShape(shape);
-    if (isEditingBlocks) updateSelectedBlocks({ blockShape: shape });
+    if (isEditingBlocks) {
+      updateSelectedBlocks({ blockShape: shape });
+      handleEditSave();
+    }
   };
 
   const handleRotationChange = (val: number) => {
@@ -2765,13 +2818,13 @@ export default function VoxelBuilder() {
   const dragCenter = useRef<THREE.Vector3>(new THREE.Vector3());
   const dragStartMouse = useRef<{x: number, y: number}>({x: 0, y: 0});
 
-  const handleHighlightPointerDown = (e: any, data: PlacedObject) => {
+  const handleHighlightPointerDown = (e: ThreeEvent<PointerEvent>, data: PlacedObject) => {
     if (toolMode !== 'build' && toolMode !== 'roof') return;
     e.stopPropagation();
-    e.target.setPointerCapture(e.pointerId);
+    (e.target as Element).setPointerCapture(e.pointerId);
     setIsRotating(true);
     dragStartMouse.current = { x: e.clientX, y: e.clientY };
-    
+
     const selectedIndices = objectsRef.current
       .map((o, idx) => selectedBlockIds.includes(getBlockId(o)) ? idx : -1)
       .filter(idx => idx !== -1);
@@ -2789,7 +2842,7 @@ export default function VoxelBuilder() {
         h: h
       };
     });
-    
+
     const center = new THREE.Vector3();
     dragStartRotations.current.forEach(b => center.add(b.pos));
     if (dragStartRotations.current.length > 0) {
@@ -2798,31 +2851,31 @@ export default function VoxelBuilder() {
     dragCenter.current = center;
   };
 
-  const handleHighlightPointerMove = (e: any) => {
+  const handleHighlightPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (!isRotating) return;
     e.stopPropagation();
     const dx = e.clientX - dragStartMouse.current.x;
     const dy = e.clientY - dragStartMouse.current.y;
-    
+
     const angleX = dy * 0.01;
     const angleY = dx * 0.01;
     const deltaQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(angleX, angleY, 0, 'YXZ'));
-    
-    let newObjects = [...objectsRef.current];
+
+    const newObjects = [...objectsRef.current];
     let changed = false;
     const newSelectedIds: string[] = [];
-    
+
     for (const state of dragStartRotations.current) {
       const o = newObjects[state.index];
       const relativePos = state.pos.clone().sub(dragCenter.current);
       relativePos.applyQuaternion(deltaQ);
       const newPos = dragCenter.current.clone().add(relativePos);
-      
+
       const newRot = state.rot.clone().premultiply(deltaQ);
       const euler = new THREE.Euler().setFromQuaternion(newRot, 'XYZ');
-      
+
       const newDataY = newPos.y + 0.5 - state.h / 2;
-      
+
       newObjects[state.index] = {
         ...o,
         x: Number(newPos.x.toFixed(2)),
@@ -2835,7 +2888,7 @@ export default function VoxelBuilder() {
       changed = true;
       newSelectedIds.push(getBlockId(newObjects[state.index]));
     }
-    
+
     if (changed) {
       setObjects(newObjects);
       objectsRef.current = newObjects;
@@ -2843,37 +2896,37 @@ export default function VoxelBuilder() {
     }
   };
 
-  const handleHighlightPointerUp = (e: any) => {
+  const handleHighlightPointerUp = (e: React.PointerEvent<HTMLElement>) => {
     if (!isRotating) return;
     e.stopPropagation();
-    if (e.target && e.target.releasePointerCapture) {
-      e.target.releasePointerCapture(e.pointerId);
+    if (e.target && e.currentTarget.releasePointerCapture) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
     }
     setIsRotating(false);
     handleEditSave();
   };
 
-  const handleSavePrefab = async () => {
+  const handleSavePrefab = () => {
     if (prefabSelectionIds.length === 0) return;
-    
+
     // Get selected objects
     const selectedObjects = objects.filter(o => prefabSelectionIds.includes(getBlockId(o)));
     if (selectedObjects.length === 0) return;
-    
+
     // Find min Y to use as anchor, and center X/Z
     const minY = Math.min(...selectedObjects.map(o => o.y));
     const minX = Math.min(...selectedObjects.map(o => o.x));
     const maxX = Math.max(...selectedObjects.map(o => o.x));
     const minZ = Math.min(...selectedObjects.map(o => o.z));
     const maxZ = Math.max(...selectedObjects.map(o => o.z));
-    
+
     const cx = Math.round((minX + maxX) / 2);
     const cz = Math.round((minZ + maxZ) / 2);
-    
+
     // Create new prefab
     const newPrefab: Prefab = {
-      id: `prefab_${Date.now()}`,
-      name: `Prefab ${settings?.prefabs?.length ? settings.prefabs.length + 1 : 1}`,
+      id: `prefab_${blockId()}`,
+      name: `Prefab ${(settings?.prefabs?.length ?? 0) + 1}`,
       emoji: "📦",
       objects: selectedObjects.map(o => ({
         ...o,
@@ -2882,36 +2935,32 @@ export default function VoxelBuilder() {
         z: o.z - cz
       }))
     };
-    
+
     const updatedSettings = {
       ...settings,
       prefabs: [...(settings?.prefabs || []), newPrefab]
     };
-    
-    setSettings(updatedSettings);
+
+    if (settings) setSettings({ ...settings, prefabs: updatedSettings.prefabs });
     setPrefabSelectionIds([]);
     setToolMode('prefab');
     setActivePrefabId(newPrefab.id);
     setShowItemsMenu(true);
-    
+
+    // The teacher's settings are read-only for students.
     try {
-      await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prefabs: updatedSettings.prefabs })
-      });
-      setActionMessage({text: `Prefab Saved!`, type: 'success'});
-      setTimeout(() => setActionMessage(null), 3000);
-    } catch (e) {
-      console.error(e);
-      setActionMessage({text: `Error saving prefab`, type: 'error'});
-      setTimeout(() => setActionMessage(null), 3000);
+      const own = updatedSettings.prefabs.filter((p: Prefab) => localPrefabIds.current.has(p.id) || p.id === newPrefab.id);
+      localStorage.setItem("builder:prefabs:" + studentId, JSON.stringify(own));
+      localPrefabIds.current.add(newPrefab.id);
+      showMessage("Prefab saved on this device", "success");
+    } catch {
+      showMessage("Storage full. Prefab available this session only.", "error");
     }
   };
 
   const handleEditSave = () => {
     if (isEditingBlocks && selectedBlockIds.length > 0) {
-      saveObjects(objectsRef.current, studentData.pointsBalance, "Edited block properties", 0);
+      saveObjects(objectsRef.current, studentDataRef.current?.pointsBalance ?? 0, "Edited block properties");
     }
   };
 
@@ -2919,65 +2968,58 @@ export default function VoxelBuilder() {
     setActiveColor(color);
     if (isEditingBlocks) {
       const newObjects = updateSelectedBlocks({ color });
-      if (newObjects) saveObjects(newObjects, studentData.pointsBalance, "Edited block color", 0);
+      if (newObjects) saveObjects(newObjects, studentDataRef.current?.pointsBalance ?? 0, "Edited block color");
     }
   };
 
   /* ─── Keyboard Listeners ─── */
   usePlayerKeyboardControls();
 
+  function enterClassMode() {
+    setShowAvatars(false);
+    setShowLandUpgrade(false);
+    setShowProductDesigner(false);
+    setIsExploreMode(true);
+  }
+
+  const localPrefabIds = useRef(new Set<string>());
   useEffect(() => {
-    if (studentData?.isClassTime) {
-      setIsExploreMode(true);
-    }
-  }, [studentData?.isClassTime]);
-
-  /* ─── Data Fetching ─── */
-
-  const fetchData = async () => {
-    if (!user) return;
-    try {
-      const studentUrl = !initialLoadedRef.current ? `/api/students?id=${user.id}&includeBlocks=true` : `/api/students?id=${user.id}`;
-      const [studentRes, settingsRes] = await Promise.all([fetch(studentUrl), fetch("/api/settings")]);
-      const students = await studentRes.json();
-      const currentStudent = Array.isArray(students) ? (students.find((s: any) => s._id === user.id) || students[0]) : students;
-      const config = await settingsRes.json();
-      setSettings(config);
-
-      if (currentStudent) {
-        if (!initialLoadedRef.current) {
-          initialLoadedRef.current = true;
-          setStudentData(currentStudent);
-          studentDataRef.current = currentStudent;
-          setObjects(currentStudent.worldBlocks || []);
-          if (!activeColor) {
-            setActiveColor(BASE_COLORS[0].color);
-          }
-        } else {
-          // Never overwrite objects on background polling! Only sync class time, custom colors, etc.
-          setStudentData((prev: any) => {
-            if (!prev) return currentStudent;
-            const updated = {
-              ...prev,
-              isClassTime: currentStudent.isClassTime,
-              customColors: currentStudent.customColors || prev.customColors,
-              customProducts: currentStudent.customProducts || prev.customProducts,
-              unlockedAvatars: currentStudent.unlockedAvatars || prev.unlockedAvatars,
-              pointsBalance: pendingSaveRef.current ? prev.pointsBalance : currentStudent.pointsBalance,
-              landSize: currentStudent.landSize ?? prev.landSize,
-            };
-            studentDataRef.current = updated;
-            return updated;
-          });
+    if (!studentId) return;
+    const sync = new WorldStore(studentId, {
+      world: world => {
+        if (world.isClassTime && !studentDataRef.current?.isClassTime) enterClassMode();
+        setStudentData(world);
+        setObjects(world.worldBlocks);
+      },
+      settings: config => {
+        let own: Prefab[] = [];
+        try { own = JSON.parse(localStorage.getItem("builder:prefabs:" + studentId) || "[]"); } catch {}
+        localPrefabIds.current = new Set(own.map(p => p.id));
+        setSettings({ ...config, prefabs: [...(config.prefabs || []), ...own] });
+      },
+      status: setSaveStatus,
+      live: (isClassTime, pointsBalance) => {
+        const data = studentDataRef.current;
+        if (!data) return;
+        if (isClassTime && !data.isClassTime) enterClassMode();
+        const balance = pointsBalance ?? data.pointsBalance;
+        if (data.pointsBalance !== balance || data.isClassTime !== isClassTime) {
+          setStudentData({ ...data, isClassTime, pointsBalance: balance });
         }
-      }
-    } catch (e) {
-      console.error("fetchData error:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+      },
+      storageError: () => setStorageError(true),
+    });
+    store.current = sync;
+    void sync.start();
+    return () => sync.stop();
+  }, [studentId, setStudentData, setObjects]);
 
+  const saveObjects = useCallback((worldBlocks: PlacedObject[], pointsBalance: number, description: string, undoId?: string) => {
+    const data = studentDataRef.current;
+    if (data) store.current?.queue({ ...data, worldBlocks, pointsBalance }, description, undoId);
+  }, []);
+
+  const visibleObjects = useMemo(() => drivingVehicle ? objects.filter(o => o !== drivingVehicle) : objects, [objects, drivingVehicle]);
 
   const handleEnterVehicle = (obj: PlacedObject) => {
     setDrivingVehicle(obj);
@@ -2987,7 +3029,7 @@ export default function VoxelBuilder() {
     if (!drivingVehicle) return;
     const newPos = playerState.pos;
     const newRot = playerState.rotation + Math.PI / 2;
-    
+
     const origId = getBlockId(drivingVehicle);
     let found = false;
     const updatedObjects = objectsRef.current.map(o => {
@@ -3002,24 +3044,24 @@ export default function VoxelBuilder() {
       updatedObjects.push({ ...drivingVehicle, x: newPos.x, y: newPos.y, z: newPos.z, rotationY: newRot });
     }
 
-    setObjects(updatedObjects);
-    saveObjects(updatedObjects, studentDataRef.current?.pointsBalance || 0, "Exited vehicle", 0);
+    if (!studentDataRef.current?.isClassTime) {
+      setObjects(updatedObjects);
+      saveObjects(updatedObjects, studentDataRef.current?.pointsBalance || 0, "Parked vehicle");
+    }
     setDrivingVehicle(null);
   };
 
-  useEffect(() => { fetchData(); const i = setInterval(fetchData, 15000); return () => clearInterval(i); }, [user]);
-
-  const showMessage = (text: string, type: 'error'|'success') => {
+  function showMessage(text: string, type: 'error'|'success') {
     setActionMessage({ text, type }); setTimeout(() => setActionMessage(null), 3000);
   };
 
   const blockCost = settings?.builderBlockCost ?? 50;
   const blockRefund = settings?.builderBlockRefund ?? 0;
-  const shopItems: any[] = settings?.builderItems ?? [];
-  const customProducts: any[] = studentData?.customProducts ?? [];
+  const shopItems: D.ShopItem[] = settings?.builderItems ?? [];
+  const customProducts = studentData?.customProducts ?? [];
 
-  const allItems: any[] = useMemo(() => {
-    const customAsItems = customProducts.map((p: any) => ({
+  const allItems: D.ShopItem[] = useMemo(() => {
+    const customAsItems = customProducts.map((p) => ({
       id: p.id,
       name: p.name,
       emoji: p.emoji || "📦",
@@ -3034,7 +3076,7 @@ export default function VoxelBuilder() {
     return [...shopItems, ...customAsItems];
   }, [shopItems, customProducts]);
 
-    const handleStartEditProduct = (prod: any, e?: React.MouseEvent) => {
+    const handleStartEditProduct = (prod: CustomProductData, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setEditingProduct(prod);
     setDesignerInitialBlocks(prod.blocks || []);
@@ -3046,8 +3088,8 @@ export default function VoxelBuilder() {
   const handleSaveCustomProduct = async (productData: CustomProductData, removeOriginals?: boolean) => {
     if (!studentDataRef.current) return;
     const existingProducts = studentDataRef.current.customProducts || [];
-    const updatedProducts = existingProducts.some((p: any) => p.id === productData.id)
-      ? existingProducts.map((p: any) => p.id === productData.id ? productData : p)
+    const updatedProducts = existingProducts.some((p) => p.id === productData.id)
+      ? existingProducts.map((p) => p.id === productData.id ? productData : p)
       : [...existingProducts, productData];
 
     let updatedObjects = objectsRef.current;
@@ -3074,24 +3116,9 @@ export default function VoxelBuilder() {
     setShowItemsMenu(true);
     setShowCustomProductsDropdown(true);
 
-    try {
-      const res = await fetch('/api/students', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user?.id,
-          customProducts: updatedProducts,
-          ...(removeOriginals ? { worldBlocks: updatedObjects } : {})
-        })
-      });
-      if (!res.ok) throw new Error("Failed to save product");
-      const wasEditing = Boolean(editingProduct);
-      setEditingProduct(null);
-      showMessage(wasEditing ? `Product "${productData.name}" updated!` : `Product "${productData.name}" added to Items!`, "success");
-    } catch (err) {
-      console.error(err);
-      showMessage("Failed to save product", "error");
-    }
+    saveObjects(updatedObjects, newStudentData.pointsBalance, "Designed an item");
+    setEditingProduct(null);
+    showMessage(`Product "${productData.name}" ready!`, "success");
   };
 
   const handleDeleteCustomProduct = async (productId: string, e?: React.MouseEvent) => {
@@ -3100,7 +3127,7 @@ export default function VoxelBuilder() {
     if (!studentDataRef.current) return;
 
     const existingProducts = studentDataRef.current.customProducts || [];
-    const updatedProducts = existingProducts.filter((p: any) => p.id !== productId);
+    const updatedProducts = existingProducts.filter((p) => p.id !== productId);
 
     const newStudentData = {
       ...studentDataRef.current,
@@ -3113,214 +3140,59 @@ export default function VoxelBuilder() {
       setActiveItemId(null);
     }
 
-    try {
-      await fetch('/api/students', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user?.id,
-          customProducts: updatedProducts
-        })
-      });
-      showMessage("Product deleted", "success");
-    } catch (err) {
-      console.error(err);
-    }
+    saveObjects(objectsRef.current, newStudentData.pointsBalance, "Removed a custom item");
+    showMessage("Product deleted", "success");
   };
-
 
   const isCustomColor = studentData?.customColors?.includes(activeColor);
   const actualBlockCost = isCustomColor ? 0 : blockCost;
   const actualRoofCost = isCustomColor ? 0 : (settings?.builderRoofCost ?? 100);
 
-  const handleAvatarPurchase = async (avatarId: string, cost: number) => {
-    await flushSave();
-    const curBalance = studentDataRef.current?.pointsBalance ?? 0;
-    if (curBalance < cost) {
-      showMessage("Not enough points!", "error");
+  const updateProfile = (updates: Partial<BuilderWorld>, cost: number, description: string) => {
+    const data = studentDataRef.current;
+    if (!data || data.isClassTime) return;
+    if (data.pointsBalance < cost) {
+      showMessage(`You need ${cost} points.`, "error");
       return;
     }
-    const newUnlocked = [...(studentDataRef.current?.unlockedAvatars || ['boy']), avatarId];
-    const newBalance = curBalance - cost;
-    
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance, unlockedAvatars: newUnlocked, activeAvatar: avatarId } : prev);
-    if (studentDataRef.current) {
-      studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance, unlockedAvatars: newUnlocked, activeAvatar: avatarId };
-    }
-    
-    try {
-      const res = await fetch("/api/students", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: user?.id, pointsBalance: newBalance, unlockedAvatars: newUnlocked, activeAvatar: avatarId })
-      });
-      if (!res.ok) throw new Error("Save failed");
-      
-      if (cost > 0) {
-        await fetch("/api/withdrawals", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ studentId: user?.id, pointsDeducted: cost, rewardDescription: `Bought Avatar: ${avatarId}` })
-        });
-      }
-      showMessage("Avatar purchased!", "success");
-    } catch (e) {
-      showMessage("Failed to buy avatar", "error");
-    }
+    const next = { ...data, ...updates, pointsBalance: data.pointsBalance - cost };
+    setStudentData(next);
+    saveObjects(objectsRef.current, next.pointsBalance, description);
+    showMessage(description, "success");
+    return true;
   };
 
-  const handleAvatarEquip = async (avatarId: string) => {
-    setStudentData((prev: any) => prev ? { ...prev, activeAvatar: avatarId } : prev);
-    if (studentDataRef.current) {
-      studentDataRef.current = { ...studentDataRef.current, activeAvatar: avatarId };
-    }
-    try {
-      await fetch("/api/students", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: user?.id, activeAvatar: avatarId })
-      });
-    } catch (e) {
-      showMessage("Failed to equip avatar", "error");
-    }
+  const handleAvatarPurchase = (id: string, cost: number) => {
+    const unlocked = studentDataRef.current?.unlockedAvatars || ["boy"];
+    if (!unlocked.includes(id)) updateProfile({ unlockedAvatars: [...unlocked, id], activeAvatar: id }, cost, "Unlocked " + id);
   };
 
-  const handleLandPurchase = async () => {
-    await flushSave();
-    const curBalance = studentDataRef.current?.pointsBalance ?? 0;
-    const cost = settings?.landUpgradeCost ?? 1000;
-    if (curBalance < cost) {
-      showMessage(`Need ${cost} points to buy more land!`, "error");
-      return;
-    }
+  const handleAvatarEquip = (activeAvatar: string) => updateProfile({ activeAvatar }, 0, "Avatar equipped");
 
-    setLoading(true);
-    try {
-      const newBalance = curBalance - cost;
-      const currentLandSize = studentDataRef.current?.landSize ?? 50;
-      const amount = settings?.landUpgradeAmount ?? 50;
-      const newLandSize = currentLandSize + amount;
-      
-      const res = await fetch("/api/students", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: user?.id, pointsBalance: newBalance, landSize: newLandSize })
-      });
-      if (!res.ok) throw new Error();
-      
-      await fetch("/api/withdrawals", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: user?.id, pointsDeducted: cost, rewardDescription: `Expanded land to ${newLandSize}x${newLandSize}` })
-      });
-
-      setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance, landSize: newLandSize } : prev);
-      if (studentDataRef.current) {
-        studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance, landSize: newLandSize };
-      }
-      showMessage("Land expanded!", "success");
-    } catch (e) { showMessage("Failed to expand land", "error"); } finally { setLoading(false); }
+  const handleLandPurchase = () => {
+    const landSize = (studentDataRef.current?.landSize ?? 50) + (settings?.landUpgradeAmount ?? 50);
+    if (updateProfile({ landSize }, settings?.landUpgradeCost ?? 1000, "Expanded land")) setShowLandUpgrade(false);
   };
 
-  /* ─── Save helper (Minecraft-grade Debounced FIFO Saver) ─── */
-
-  const executeSave = useCallback(async (data: { objects: PlacedObject[], balance: number, desc: string[], pointsDeducted: number }) => {
-    isSavingRef.current = true;
-    setSaveStatus('saving');
-    try {
-      const res = await fetch("/api/students", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: user?.id, pointsBalance: data.balance, worldBlocks: data.objects })
-      });
-      if (!res.ok) throw new Error("Save failed");
-
-      if (data.pointsDeducted > 0) {
-        await fetch("/api/withdrawals", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId: user?.id,
-            pointsDeducted: data.pointsDeducted,
-            rewardDescription: data.desc.filter(Boolean).slice(-3).join("; ") || "Building action"
-          })
-        });
-      }
-      setSaveStatus('saved');
-      setTimeout(() => {
-        setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev));
-      }, 2000);
-    } catch (e) {
-      console.error("Save error:", e);
-      setSaveStatus('idle');
-      showMessage("Save failed. Will retry.", "error");
-    } finally {
-      isSavingRef.current = false;
-    }
-  }, [user?.id]);
-
-  const flushSave = useCallback(async () => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-    const pending = pendingSaveRef.current;
-    if (!pending) return;
-    pendingSaveRef.current = null;
-    await executeSave(pending);
-  }, [executeSave]);
-
-  const saveObjects = useCallback((newObjects: PlacedObject[], newBalance: number, desc: string, pointsDeducted: number) => {
-    const prev = pendingSaveRef.current;
-    pendingSaveRef.current = {
-      objects: newObjects,
-      balance: newBalance,
-      desc: prev ? [...prev.desc, desc] : [desc],
-      pointsDeducted: (prev ? prev.pointsDeducted : 0) + (pointsDeducted || 0)
-    };
-    setSaveStatus('saving');
-
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    saveTimeoutRef.current = setTimeout(() => {
-      flushSave();
-    }, 1200);
-  }, [flushSave]);
-
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (pendingSaveRef.current && user?.id) {
-        const data = pendingSaveRef.current;
-        const blob = new Blob([JSON.stringify({ id: user.id, pointsBalance: data.balance, worldBlocks: data.objects })], { type: 'application/json' });
-        navigator.sendBeacon("/api/students", blob);
-      }
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      if (pendingSaveRef.current) {
-        flushSave();
-      }
-    };
-  }, [flushSave, user?.id]);
-
-  const toggleExploreMode = useCallback(async () => {
-    await flushSave();
+  const toggleExploreMode = () => {
+    if (drivingVehicle) handleExitVehicle();
+    void store.current?.flush();
     setIsExploreMode(prev => !prev);
-  }, [flushSave]);
+  };
 
   const placePrefab = (anchorX: number, anchorY: number, anchorZ: number) => {
-    const prefab = settings?.prefabs?.find((p: any) => p.id === activePrefabId);
+    const prefab = settings?.prefabs?.find((p) => p.id === activePrefabId);
     if (!prefab || !studentDataRef.current) return;
 
     let cost = 0;
-    prefab.objects.forEach((o: any) => {
+    prefab.objects.forEach((o) => {
       if (o.type === 'item') {
-        const iDef = shopItems.find(i => i.id === o.itemId);
-        cost += iDef ? iDef.price : 0;
+        const iDef = allItems.find(i => i.id === o.itemId);
+        cost += iDef?.cost ?? 0;
       } else if (o.type === 'large-roof') {
         cost += (studentDataRef.current?.customColors?.includes(o.color) ? 0 : (settings?.builderRoofCost ?? 100));
       } else {
-        cost += (studentDataRef.current?.customColors?.includes(o.color) ? 0 : actualBlockCost);
+        cost += (studentDataRef.current?.customColors?.includes(o.color) ? 0 : blockCost);
       }
     });
 
@@ -3331,13 +3203,14 @@ export default function VoxelBuilder() {
       return;
     }
 
-    const newObjs = prefab.objects.map((o: any) => ({
+    const newObjs = prefab.objects.map((o) => ({
       ...o,
+      _id: blockId(),
       x: anchorX + o.x,
       y: anchorY + o.y,
       z: anchorZ + o.z,
     }));
-    
+
     const currentObjects = objectsRef.current;
     const newWorld = [...currentObjects, ...newObjs];
     const newBalance = curBalance - cost;
@@ -3346,8 +3219,8 @@ export default function VoxelBuilder() {
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newWorld);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
-    saveObjects(newWorld, newBalance, `Placed prefab ${prefab.name}`, cost);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    saveObjects(newWorld, newBalance, `Placed prefab ${prefab.name}`);
   };
 
   /* ─── Click Handlers ─── */
@@ -3358,16 +3231,16 @@ export default function VoxelBuilder() {
 
     if (studentData?.isClassTime || isExploreMode) return;
     if (toolMode === 'eraser' || toolMode === 'paint' || toolMode === 'select') return;
-    
+
     if ((toolMode === 'build' || toolMode === 'roof') && isEditingRef.current) {
       return;
     }
-    
+
     if (toolMode === 'prefab' && activePrefabId) {
       placePrefab(x, y, z);
       return;
     }
-    
+
     if (toolMode === 'roof') return;
 
     if (toolMode === 'build') placeBlock(x, y, z, 'block');
@@ -3381,7 +3254,7 @@ export default function VoxelBuilder() {
     const newObjects = currentObjects.map(o => (o === obj || (Math.abs(o.x - obj.x) < 0.05 && Math.abs(o.y - obj.y) < 0.05 && Math.abs(o.z - obj.z) < 0.05)) ? { ...o, color: activeColor, materialType: activeMaterialType, textureId: activeTexture } : o);
     objectsRef.current = newObjects;
     setObjects(newObjects);
-    saveObjects(newObjects, studentDataRef.current?.pointsBalance || 0, `Painted block/roof`, 0);
+    saveObjects(newObjects, studentDataRef.current?.pointsBalance || 0, "Painted block");
   };
 
   const rotateObject = (obj: PlacedObject) => {
@@ -3396,12 +3269,12 @@ export default function VoxelBuilder() {
     });
     objectsRef.current = newObjects;
     setObjects(newObjects);
-    saveObjects(newObjects, studentDataRef.current?.pointsBalance || 0, `Rotated object`, 0);
+    saveObjects(newObjects, studentDataRef.current?.pointsBalance || 0, "Rotated object");
   };
 
   const handleRoofSelection = (obj: PlacedObject) => {
     if (selectedRoofCorners.some(c => c.x === obj.x && c.y === obj.y && c.z === obj.z)) return;
-    
+
     const newSelection = [...selectedRoofCorners, obj];
     if (newSelection.length < 4) {
       setSelectedRoofCorners(newSelection);
@@ -3433,13 +3306,13 @@ export default function VoxelBuilder() {
     if (toolMode === 'paint') { paintObject(obj); return; }
     if (toolMode === 'roof' && !isEditingRef.current) { handleRoofSelection(obj); return; }
     if (toolMode === 'rotate') { rotateObject(obj); return; }
-    
+
     if ((toolMode === 'build' || toolMode === 'roof') && isEditingRef.current) {
       const id = getBlockId(obj);
       setSelectedBlockIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
       return;
     }
-    
+
     if (toolMode === 'select') {
       const id = getBlockId(obj);
       setPrefabSelectionIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -3447,12 +3320,12 @@ export default function VoxelBuilder() {
     }
 
     if (!faceNormal) return;
-    
+
     // For large flat roofs, calculate adjacent block center accurately using point and normal
     let nx = obj.x + faceNormal.x;
     let nz = obj.z + faceNormal.z;
     let ny = obj.y + faceNormal.y;
-    
+
     if (obj.type === 'large-roof' && point && faceNormal) {
       nx = Math.round(point.x + faceNormal.x * 0.5);
       nz = Math.round(point.z + faceNormal.z * 0.5);
@@ -3480,7 +3353,7 @@ export default function VoxelBuilder() {
     if (toolMode === 'paint') return; // Cannot paint items
     if (toolMode === 'roof') return; // Cannot use items as roof corners
     if (toolMode === 'rotate') { rotateObject(obj); return; }
-    
+
     if (toolMode === 'select') {
       const id = getBlockId(obj);
       setPrefabSelectionIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -3506,7 +3379,7 @@ export default function VoxelBuilder() {
     const curBalance = studentDataRef.current.pointsBalance ?? 0;
     if (curBalance < cost) { showMessage(`Need ${cost} pts!`, "error"); return; }
 
-    const obj: PlacedObject = { x, y, z, color: activeColor, type: 'large-roof', w, d, h, curveness };
+    const obj: PlacedObject = { _id: blockId(), paidCost: cost, x, y, z, color: activeColor, type: 'large-roof', w, d, h, curveness };
     const currentObjects = objectsRef.current;
     const newObjects = [...currentObjects, obj];
     const newBalance = curBalance - cost;
@@ -3515,10 +3388,10 @@ export default function VoxelBuilder() {
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newObjects);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
     setSessionPlaced(prev => [...prev, obj].slice(-3));
     setUndosRemaining(prev => Math.min(3, prev + 1));
-    saveObjects(newObjects, newBalance, "Placed a large roof", cost);
+    saveObjects(newObjects, newBalance, "Placed a large roof");
   };
 
   const placeBlock = (x: number, y: number, z: number, type: 'block' | 'roof') => {
@@ -3529,11 +3402,11 @@ export default function VoxelBuilder() {
     const currentObjects = objectsRef.current;
     const overlaps = currentObjects.filter(o => Math.abs(o.x - rx) < 0.05 && Math.abs(o.y - ry) < 0.05 && Math.abs(o.z - rz) < 0.05);
     if (overlaps.length > 0 && !overlaps.every(o => o.itemId === 'grass_field')) return;
-    
+
     const curBalance = studentDataRef.current.pointsBalance ?? 0;
     if (curBalance < actualBlockCost) { showMessage(`Need ${actualBlockCost} pts!`, "error"); return; }
 
-    const obj: PlacedObject = { x: rx, y: ry, z: rz, color: activeColor, type, width: activeWidth, thickness: activeThickness, depth: activeDepth, curveness: activeCurveness, rotationY: (activeRotation * Math.PI) / 180, blockShape: activeShape, materialType: activeMaterialType, textureId: activeTexture };
+    const obj: PlacedObject = { _id: blockId(), paidCost: actualBlockCost, x: rx, y: ry, z: rz, color: activeColor, type, width: activeWidth, thickness: activeThickness, depth: activeDepth, curveness: activeCurveness, rotationY: (activeRotation * Math.PI) / 180, blockShape: activeShape, materialType: activeMaterialType, textureId: activeTexture };
     const newObjects = [...currentObjects, obj];
     const newBalance = curBalance - actualBlockCost;
 
@@ -3541,17 +3414,17 @@ export default function VoxelBuilder() {
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newObjects);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
     setSessionPlaced(prev => [...prev, obj].slice(-3));
     setUndosRemaining(prev => Math.min(3, prev + 1));
-    saveObjects(newObjects, newBalance, "Placed a block in World Builder", actualBlockCost);
+    saveObjects(newObjects, newBalance, "Placed a block in World Builder");
   };
 
   /* ─── Place Item ─── */
 
   const placeItem = (x: number, y: number, z: number) => {
     if (!studentDataRef.current || !activeItemId) { showMessage("Select an item first!", "error"); return; }
-    const itemDef = allItems.find((i: any) => i.id === activeItemId);
+    const itemDef = allItems.find((i) => i.id === activeItemId);
     if (!itemDef) return;
     const rx = Number(x.toFixed(2));
     const ry = Number(y.toFixed(2));
@@ -3571,7 +3444,7 @@ export default function VoxelBuilder() {
     const curBalance = studentDataRef.current.pointsBalance ?? 0;
     if (curBalance < itemDef.cost) { showMessage(`Need ${itemDef.cost} pts for ${itemDef.name}!`, "error"); return; }
 
-    const obj: PlacedObject = { x: rx, y: ry, z: rz, color: '', type: 'item', itemId: activeItemId };
+    const obj: PlacedObject = { _id: blockId(), paidCost: itemDef.cost, x: rx, y: ry, z: rz, color: '', type: 'item', itemId: activeItemId };
     const newObjects = [...currentObjects, obj];
     const newBalance = curBalance - itemDef.cost;
 
@@ -3579,10 +3452,10 @@ export default function VoxelBuilder() {
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newObjects);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
     setSessionPlaced(prev => [...prev, obj].slice(-3));
     setUndosRemaining(prev => Math.min(3, prev + 1));
-    saveObjects(newObjects, newBalance, `Placed ${itemDef.name} in World Builder`, itemDef.cost);
+    saveObjects(newObjects, newBalance, `Placed ${itemDef.name} in World Builder`);
   };
 
   /* ─── Erase ─── */
@@ -3590,24 +3463,26 @@ export default function VoxelBuilder() {
   const eraseObject = (obj: PlacedObject) => {
     if (!studentDataRef.current) return;
     const currentObjects = objectsRef.current;
-    const newObjects = currentObjects.filter(o => o !== obj && !(Math.abs(o.x - obj.x) < 0.05 && Math.abs(o.y - obj.y) < 0.05 && Math.abs(o.z - obj.z) < 0.05));
+    const newObjects = currentObjects.filter(o => o._id !== obj._id);
+    setSessionPlaced(prev => prev.filter(o => o._id !== obj._id));
     let refund = 0;
     if (obj.type === 'item' && obj.itemId) {
-      const itemDef = allItems.find((i: any) => i.id === obj.itemId);
+      const itemDef = allItems.find((i) => i.id === obj.itemId);
       refund = itemDef?.refundOnErase ?? 0;
     } else {
       refund = blockRefund;
     }
     const curBalance = studentDataRef.current.pointsBalance ?? 0;
+    refund = Math.min(refund, obj.paidCost ?? refund);
     const newBalance = curBalance + refund;
 
     objectsRef.current = newObjects;
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newObjects);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
     showMessage(refund > 0 ? `Erased! +${refund} pts refunded.` : "Erased!", "success");
-    saveObjects(newObjects, newBalance, refund > 0 ? `Erased object, refunded ${refund} pts` : "Erased object", 0);
+    saveObjects(newObjects, newBalance, refund > 0 ? `Erased object, refunded ${refund} pts` : "Erased object");
   };
 
   /* ─── Undo ─── */
@@ -3616,18 +3491,13 @@ export default function VoxelBuilder() {
     if (undosRemaining <= 0 || sessionPlaced.length === 0 || !studentDataRef.current) { showMessage("No undos available.", "error"); return; }
     const last = sessionPlaced[sessionPlaced.length - 1];
     const currentObjects = objectsRef.current;
-    const newObjects = currentObjects.filter(o => o.x !== last.x || o.y !== last.y || o.z !== last.z);
-    
-    let refund = 0;
-    if (last.type === 'item' && last.itemId) {
-      const itemDef = allItems.find((i: any) => i.id === last.itemId);
-      refund = itemDef?.cost ?? 0;
-    } else if (last.type === 'large-roof') {
-      refund = studentDataRef.current.customColors?.includes(last.color) ? 0 : (settings?.builderRoofCost ?? 100);
-    } else {
-      refund = studentDataRef.current.customColors?.includes(last.color) ? 0 : blockCost;
+    if (!currentObjects.some(o => o._id === last._id)) {
+      setSessionPlaced(prev => prev.slice(0, -1));
+      return;
     }
-    
+    const newObjects = currentObjects.filter(o => o._id !== last._id);
+    const refund = last.paidCost ?? 0;
+
     const curBalance = studentDataRef.current.pointsBalance ?? 0;
     const newBalance = curBalance + refund;
     const newSession = sessionPlaced.slice(0, -1);
@@ -3636,41 +3506,25 @@ export default function VoxelBuilder() {
     if (studentDataRef.current) studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance };
 
     setObjects(newObjects);
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance } : prev);
+    setStudentData((prev) => prev ? { ...prev, pointsBalance: newBalance } : prev);
     setSessionPlaced(newSession);
     setUndosRemaining(prev => prev - 1);
     showMessage(`Undone! +${refund} pts refunded.`, "success");
-    saveObjects(newObjects, newBalance, `Undo: refunded ${refund} pts`, 0);
+    saveObjects(newObjects, newBalance, `Undo refunded ${refund} pts`, last._id);
   };
 
   /* ─── Buy Color ─── */
 
-  const handleBuyColor = async (hexColor: string) => {
-    await flushSave();
-    const curBalance = studentDataRef.current?.pointsBalance ?? 0;
-    const cost = settings?.customColorCost ?? 100;
-    if (curBalance < cost) { showMessage(`Need ${cost} pts!`, "error"); return; }
-    if (studentDataRef.current?.customColors?.includes(hexColor) || BASE_COLORS.some(c => c.color.toLowerCase() === hexColor.toLowerCase())) {
-      showMessage("You already have this color!", "error"); return;
+  const handleBuyColor = (hexColor: string) => {
+    const customColors = studentDataRef.current?.customColors || [];
+    if (customColors.includes(hexColor) || BASE_COLORS.some(c => c.color.toLowerCase() === hexColor.toLowerCase())) {
+      showMessage("You already have this color!", "error");
+      return;
     }
-    
-    isSavingRef.current = true;
-    const newBalance = curBalance - cost;
-    const newCustomColors = [...(studentDataRef.current?.customColors || []), hexColor];
-    setStudentData((prev: any) => prev ? { ...prev, pointsBalance: newBalance, customColors: newCustomColors } : prev);
-    if (studentDataRef.current) {
-      studentDataRef.current = { ...studentDataRef.current, pointsBalance: newBalance, customColors: newCustomColors };
+    if (updateProfile({ customColors: [...customColors, hexColor] }, settings?.customColorCost ?? 100, "Unlocked color")) {
+      setActiveColor(hexColor);
+      setIsAddingColor(false);
     }
-    setActiveColor(hexColor);
-    setIsAddingColor(false);
-    showMessage(`Unlocked color!`, "success");
-    try {
-      await fetch("/api/students", { method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: user?.id, pointsBalance: newBalance, customColors: newCustomColors }) });
-      await fetch("/api/withdrawals", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: user?.id, pointsDeducted: cost, rewardDescription: `Unlocked Custom Color: ${hexColor}` }) });
-      setTimeout(() => { isSavingRef.current = false; }, 500);
-    } catch (e) { isSavingRef.current = false; showMessage("Failed to unlock.", "error"); }
   };
 
   /* ─── Share ─── */
@@ -3685,18 +3539,45 @@ export default function VoxelBuilder() {
 
   /* ─── Render Guards ─── */
 
-  if (!user || user.role !== "student") return null;
-  if (loading && !studentData) return (
-    <div className="min-h-screen bg-sky-100 flex items-center justify-center">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-sky-500"></div>
+  if ((authLoading && !studentData) || (studentId && saveStatus === "loading")) return (
+    <div className="min-h-screen bg-sky-100 flex items-center justify-center" role="status">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-sky-500" />
+      <span className="sr-only">Opening your world</span>
     </div>
   );
+  if (!studentId || !studentData || saveStatus === "signin") {
+    const signIn = saveStatus === "signin" || (!studentId && saveStatus !== "unavailable");
+    return <main className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-sky-50 text-center p-6 text-sky-950">
+      <Box size={36} />
+      <h1 className="font-black text-xl">World Builder</h1>
+      <p>{signIn ? "Connect and sign in as a student to open your world." : "Connect once to download your world on this device."}</p>
+      <button className="bg-sky-700 rounded-xl text-white px-5 py-3 font-bold" onClick={() => window.location.reload()}>Try again</button>
+    </main>;
+  }
 
   const cursorClass = toolMode === 'eraser' ? 'cursor-pointer' : 'cursor-crosshair';
 
   return (
-    <div className="h-screen bg-sky-100 flex flex-col relative overflow-hidden">
+    <div className="h-dvh bg-sky-100 flex flex-col relative overflow-hidden overscroll-none">
       <div className="absolute top-0 left-0 right-0 z-50"><Navbar /></div>
+      {saveStatus === "conflict" && (
+        <div role="alertdialog" aria-label="World sync stopped" className="absolute inset-0 z-[150] grid place-items-center bg-slate-950/50 p-4">
+          <section className="rounded-3xl bg-white p-6 max-w-sm text-slate-900 space-y-4">
+            <h2 className="font-black text-xl">Your world needs a refresh</h2>
+            <p>The world or available points changed. Keep a copy of any unsynced edits and open the latest saved world.</p>
+            <button className="rounded-xl bg-sky-700 text-white font-bold px-4 py-3" onClick={() => store.current?.reload()}>Back up draft and reload</button>
+          </section>
+        </div>
+      )}
+      {(storageError || saveStatus === "offline" || saveStatus === "queued" || saveStatus === "paused") && (
+        <div role="status" className="absolute top-[4.2rem] z-40 self-center bg-amber-100 text-amber-950 text-xs font-bold px-3 py-1 rounded-full shadow pointer-events-none">
+          {storageError ? "Device storage unavailable. Stay online." : saveStatus === "queued" ? "Saved here · Waiting to sync" :
+            saveStatus === "paused" ? "Sync paused during class" : "Offline · Building on this device"}
+        </div>
+      )}
+      <div className="absolute right-3 md:right-6 top-24 z-[60]">
+        <BuildQuests key={studentId} id={studentId} objects={objects} sky={sky} onSky={setSky} />
+      </div>
 
       {toolMode === 'roof' && selectedRoofCorners.length > 0 && !studentData?.isClassTime && (
         <div className="absolute top-24 left-1/2 -translate-x-1/2 z-20 bg-sky-600/90 backdrop-blur-md text-white px-6 py-3 rounded-full shadow-lg border border-sky-400 flex items-center gap-4">
@@ -3710,12 +3591,12 @@ export default function VoxelBuilder() {
             {toolMode === 'items' && activeItemId && !showItemsMenu && !studentData?.isClassTime && (
         <div className="absolute top-24 left-1/2 -translate-x-1/2 z-20 bg-amber-600/90 backdrop-blur-md text-white px-6 py-3 rounded-full shadow-lg border border-amber-400 flex items-center gap-4">
           <span className="font-bold flex items-center gap-2">
-            Selected: <span className="text-xl">{allItems.find((i: any) => i.id === activeItemId)?.emoji}</span> {allItems.find((i: any) => i.id === activeItemId)?.name}
+            Selected: <span className="text-xl">{allItems.find((i) => i.id === activeItemId)?.emoji}</span> {allItems.find((i) => i.id === activeItemId)?.name}
           </span>
-          {customProducts.some((p: any) => p.id === activeItemId) && (
+          {customProducts.some((p) => p.id === activeItemId) && (
             <button
               onClick={() => {
-                const prod = customProducts.find((p: any) => p.id === activeItemId);
+                const prod = customProducts.find((p) => p.id === activeItemId);
                 if (prod) handleStartEditProduct(prod);
               }}
               className="bg-amber-700/80 hover:bg-amber-700 px-3 py-1.5 rounded-xl text-xs font-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
@@ -3738,27 +3619,24 @@ export default function VoxelBuilder() {
 
       {/* ─── Left Panel: Points, Tools, Undo ─── */}
       {(!studentData?.isClassTime && !isExploreMode) && (
-        <div className="absolute top-24 left-4 md:left-6 z-10 flex flex-col gap-3 pointer-events-none max-h-[calc(100vh-7rem)] overflow-y-auto pb-4 [&::-webkit-scrollbar]:hidden">
+        <div className="absolute top-24 left-3 md:left-6 z-30 flex flex-col gap-2 pointer-events-none max-h-[calc(100dvh-7rem)] overflow-y-auto pb-4 [&::-webkit-scrollbar]:hidden">
         {/* Points */}
-        <div className="bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-white pointer-events-auto shrink-0 flex items-center justify-between">
+        <div className="bg-white/90 backdrop-blur-md p-2 md:p-4 rounded-2xl shadow-lg border border-white pointer-events-auto shrink-0 flex gap-2 items-center justify-between">
           <div>
             <p className="text-xs text-sky-600 font-bold uppercase tracking-wider">Points</p>
-            <p className="text-3xl font-black text-amber-500">{studentData?.pointsBalance || 0}</p>
+            <p className="text-lg md:text-3xl font-black text-amber-600">{studentData?.pointsBalance || 0}</p>
           </div>
-          {saveStatus === 'saving' && (
-            <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 animate-pulse">
-              Saving...
-            </span>
-          )}
-          {saveStatus === 'saved' && (
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              Saved ✓
-            </span>
-          )}
+          <span role="status" className="text-xs font-bold text-sky-800 bg-sky-50 px-2 py-1 rounded-full">
+            {saveStatus === "saved" ? "Saved ✓" : saveStatus === "saving" ? "Saving…" : storageError ? "Unsaved" : "On device"}
+          </span>
         </div>
 
+        <button className="md:hidden flex items-center gap-2 justify-between bg-sky-700 text-white pointer-events-auto rounded-xl px-3 py-3 text-sm font-bold shadow-md" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+          <Hammer size={16} /> <span className="capitalize">{toolMode}</span> {toolsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
+        <div className={`${toolsOpen ? "flex" : "hidden"} md:flex flex-col gap-2 shrink-0`}>
         {/* Tool Selector */}
-        <div className="bg-white/80 backdrop-blur rounded-2xl p-4 shadow-sm border border-slate-100 mb-4 pointer-events-auto shrink-0">
+        <div className="bg-white/80 backdrop-blur rounded-2xl p-4 shadow-sm border border-slate-100 pointer-events-auto shrink-0">
                     <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Block Shape</h4>
                     <div className="grid grid-cols-3 gap-2">
                       {[
@@ -3768,10 +3646,10 @@ export default function VoxelBuilder() {
                       ].map((shape) => (
                         <button
                           key={shape.id}
-                          onClick={() => handleShapeChange(shape.id as any)}
+                          onClick={() => handleShapeChange(shape.id as typeof activeShape)}
                           className={`py-2 px-1 rounded-xl text-xs font-bold transition-all ${
-                            activeShape === shape.id 
-                              ? 'bg-sky-500 text-white shadow-md shadow-sky-500/30' 
+                            activeShape === shape.id
+                              ? 'bg-sky-500 text-white shadow-md shadow-sky-500/30'
                               : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                           }`}
                         >
@@ -3781,7 +3659,7 @@ export default function VoxelBuilder() {
                     </div>
                   </div>
 
-                  <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg border border-white pointer-events-auto flex flex-col overflow-hidden shrink-0">
+                  <div onClick={() => setToolsOpen(false)} className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white pointer-events-auto grid grid-cols-2 md:flex md:flex-col overflow-hidden shrink-0">
           <button onClick={() => { setToolMode('build'); setActiveItemId(null); }}
             className={`flex items-center gap-2 px-4 py-3 font-bold text-sm transition-colors ${toolMode === 'build' ? 'bg-sky-500 text-white' : 'text-sky-700 hover:bg-sky-50'}`}>
             <Hammer className="w-4 h-4" /> Build
@@ -3817,7 +3695,7 @@ export default function VoxelBuilder() {
             className={`flex items-center gap-2 px-4 py-3 font-bold text-sm transition-colors border-t border-sky-100 ${toolMode === 'eraser' ? 'bg-rose-500 text-white' : 'text-rose-600 hover:bg-rose-50'}`}>
             <Eraser className="w-4 h-4" /> <span>Eraser</span>
           </button>
-          
+
           {/* Select Tool (Prefabs) */}
           <button onClick={() => { setToolMode('select'); setActiveItemId(null); }}
             className={`flex items-center gap-2 px-4 py-3 font-bold text-sm transition-colors border-t border-sky-100 ${toolMode === 'select' ? 'bg-fuchsia-500 text-white' : 'text-fuchsia-600 hover:bg-fuchsia-50'}`}>
@@ -3846,6 +3724,7 @@ export default function VoxelBuilder() {
           <span className="text-[10px] font-black bg-sky-100 text-sky-600 px-1.5 py-0.5 rounded">{undosRemaining}</span>
         </button>
 
+        </div>
         {/* Action Message */}
         {actionMessage && (
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}
@@ -3858,8 +3737,8 @@ export default function VoxelBuilder() {
 
       {/* ─── Bottom Bar: Color Palette / Item Palette ─── */}
       {(!studentData?.isClassTime && !isExploreMode && (toolMode === 'build' || toolMode === 'roof' || toolMode === 'paint' || toolMode === 'eraser' || toolMode === 'rotate' || toolMode === 'select' || toolMode === 'prefab' || (toolMode === 'items' && showItemsMenu))) && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[92%] md:w-auto max-w-3xl z-10 bg-white/80 backdrop-blur-md p-3 rounded-2xl shadow-xl border border-white flex flex-wrap justify-center items-center gap-3 pointer-events-auto">
-        
+        <div className="absolute bottom-3 md:bottom-6 left-1/2 -translate-x-1/2 w-[96%] md:w-[min(94%,48rem)] z-10 bg-white/95 backdrop-blur-md p-2 md:p-3 rounded-2xl shadow-xl border border-white flex flex-wrap justify-center items-center gap-x-3 gap-y-1 pointer-events-auto">
+
         {(toolMode === 'build' || toolMode === 'roof' || toolMode === 'paint' || toolMode === 'select') && (
           <>
             {(toolMode !== 'select') && (
@@ -3871,9 +3750,9 @@ export default function VoxelBuilder() {
                 </div>
               </div>
             )}
-            <div className="flex gap-2 overflow-x-auto custom-scrollbar pb-1 px-1 items-center">
+            <div className="contents">
               {(toolMode === 'build' || toolMode === 'roof') && (
-                <div className="flex items-center gap-3 pr-3 border-r border-sky-200">
+                <div className="flex max-w-full overflow-x-auto custom-scrollbar items-center gap-2 order-last md:order-none py-1 [&>div]:shrink-0 [&>div]:w-[4.75rem] md:[&>div]:w-24">
                   <button onClick={() => {
                     if (isEditingBlocks) {
                       handleEditSave();
@@ -3921,7 +3800,7 @@ export default function VoxelBuilder() {
                       <input type="range" min="0" max="4" step="1" value={activeCurveness} onChange={e => handleCurvenessChange(parseInt(e.target.value))} onPointerUp={handleEditSave} onKeyUp={handleEditSave} className="accent-sky-500" />
                     </div>
                   )}
-                  
+
                   {(isEditingBlocks && selectedBlockIds.length > 0) && (
                     <div className="flex flex-col gap-1 w-24 border-l border-sky-100 pl-3">
                       <div className="flex justify-between items-center text-[9px] font-bold text-gray-500 uppercase">
@@ -3933,11 +3812,12 @@ export default function VoxelBuilder() {
                   )}
                 </div>
               )}
-              <div className="flex gap-2 mb-2 w-full max-w-md bg-white p-1 rounded-xl shadow-sm border border-gray-100 shrink-0">
+              <div className="flex gap-1 bg-white text-slate-700 p-1 rounded-xl shadow-sm border border-gray-100 shrink-0">
                 <button onClick={() => setActiveMaterialType('color')} className={`flex-1 py-1 px-3 text-xs font-bold rounded-lg transition-colors ${activeMaterialType === 'color' ? 'bg-sky-500 text-white' : 'hover:bg-gray-100'}`}>Color</button>
                 <button onClick={() => setActiveMaterialType('texture')} className={`flex-1 py-1 px-3 text-xs font-bold rounded-lg transition-colors ${activeMaterialType === 'texture' ? 'bg-sky-500 text-white' : 'hover:bg-gray-100'}`}>Texture</button>
                 <button onClick={() => setActiveMaterialType('glass')} className={`flex-1 py-1 px-3 text-xs font-bold rounded-lg transition-colors ${activeMaterialType === 'glass' ? 'bg-sky-500 text-white' : 'hover:bg-gray-100'}`}>Glass</button>
               </div>
+              <div className="flex gap-2 overflow-x-auto max-w-full custom-scrollbar py-1 px-1 items-center">
               {activeMaterialType === 'color' && (
                 <>
                   {BASE_COLORS.map((b) => (
@@ -3947,7 +3827,7 @@ export default function VoxelBuilder() {
                       style={{ backgroundColor: b.color }} title={b.name}
                     />
                   ))}
-                  
+
                   {studentData?.customColors?.map((color: string, idx: number) => (
                     <button key={`custom-${idx}`}
                       onClick={() => handleColorChange(color)}
@@ -3988,7 +3868,7 @@ export default function VoxelBuilder() {
                   ))}
                 </>
               )}
-              
+
               {activeMaterialType === 'glass' && (
                 <div className="flex items-center gap-2">
                    <button
@@ -4003,6 +3883,7 @@ export default function VoxelBuilder() {
                     />
                 </div>
               )}
+              </div>
             </div>
           </>
         )}
@@ -4030,7 +3911,7 @@ export default function VoxelBuilder() {
         )}
 
         {toolMode === 'items' && showItemsMenu && (
-          <div className="flex flex-wrap justify-center gap-2 pb-1 px-1 relative items-center w-full">
+          <div className="flex flex-wrap justify-center gap-2 pb-1 px-1 relative items-center w-full max-md:[&>div]:static">
             {/* Design New Product Button */}
             <button
               onClick={() => {
@@ -4051,7 +3932,7 @@ export default function VoxelBuilder() {
               <button
                 onClick={() => setShowCustomProductsDropdown(!showCustomProductsDropdown)}
                 className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 cursor-pointer ${
-                  customProducts.some((p: any) => p.id === activeItemId)
+                  customProducts.some((p) => p.id === activeItemId)
                     ? 'border-amber-500 bg-amber-50 scale-105'
                     : 'border-amber-300 bg-white hover:bg-amber-50'
                 }`}
@@ -4068,7 +3949,7 @@ export default function VoxelBuilder() {
                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                    className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-xl border border-amber-300 z-50 w-max max-w-lg overflow-x-auto items-center"
+                    className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-xl border border-amber-300 z-50 w-max max-w-[min(86vw,32rem)] overflow-x-auto items-center"
                   >
                     <button
                       onClick={() => {
@@ -4087,7 +3968,7 @@ export default function VoxelBuilder() {
                         No custom items yet! Click &quot;Design New&quot; to build one.
                       </span>
                     ) : (
-                      customProducts.map((prod: any) => (
+                      customProducts.map((prod) => (
                         <div key={prod.id} className="relative group shrink-0">
                           <button
                             onClick={() => {
@@ -4132,7 +4013,7 @@ export default function VoxelBuilder() {
               </AnimatePresence>
             </div>
 
-            {shopItems.filter((i: any) => !['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter', 'cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken', 'tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree', 'bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe', 'street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)).map((item: any) => (
+            {shopItems.filter((i) => !['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter', 'cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken', 'tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree', 'bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe', 'street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)).map((item) => (
               <button key={item.id}
                 onClick={() => { setActiveItemId(item.id); setShowItemsMenu(false); }}
                 className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4144,9 +4025,9 @@ export default function VoxelBuilder() {
             ))}
 
             {/* Vehicles Dropdown Button */}
-            {shopItems.some((i: any) => ['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter'].includes(i.id)) && (
+            {shopItems.some((i) => ['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter'].includes(i.id)) && (
               <div className="relative shrink-0 flex flex-col items-center">
-                 <button 
+                 <button
                     onClick={() => setShowVehiclesDropdown(!showVehiclesDropdown)}
                     className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter'].includes(activeItemId || '') ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-white'}`}
                     title="Vehicles Menu">
@@ -4154,15 +4035,15 @@ export default function VoxelBuilder() {
                     <span className="text-[10px] font-black text-gray-600">Vehicles</span>
                     <span className="text-[9px] font-black text-amber-500">Menu</span>
                  </button>
-                 
+
                  <AnimatePresence>
                    {showVehiclesDropdown && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max origin-bottom items-center">
-                         {shopItems.filter((i: any) => ['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter'].includes(i.id)).map((item: any) => (
+                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max max-w-[min(86vw,40rem)] overflow-x-auto origin-bottom items-center">
+                         {shopItems.filter((i) => ['lemborgini', 'defender', 'truck', 'bike', 'bus', 'jeep', 'helicopter'].includes(i.id)).map((item) => (
                             <button key={item.id}
                               onClick={() => { setActiveItemId(item.id); setShowVehiclesDropdown(false); setShowItemsMenu(false); }}
                               className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4179,9 +4060,9 @@ export default function VoxelBuilder() {
             )}
 
             {/* Pets & Animals Dropdown Button */}
-            {shopItems.some((i: any) => ['cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken'].includes(i.id)) && (
+            {shopItems.some((i) => ['cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken'].includes(i.id)) && (
               <div className="relative shrink-0 flex flex-col items-center">
-                 <button 
+                 <button
                     onClick={() => setShowAnimalsDropdown(!showAnimalsDropdown)}
                     className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${['cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken'].includes(activeItemId || '') ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-white'}`}
                     title="Pets & Animals Menu">
@@ -4189,15 +4070,15 @@ export default function VoxelBuilder() {
                     <span className="text-[10px] font-black text-gray-600">Animals</span>
                     <span className="text-[9px] font-black text-amber-500">Menu</span>
                  </button>
-                 
+
                  <AnimatePresence>
                    {showAnimalsDropdown && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max origin-bottom items-center">
-                         {shopItems.filter((i: any) => ['cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken'].includes(i.id)).map((item: any) => (
+                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max max-w-[min(86vw,40rem)] overflow-x-auto origin-bottom items-center">
+                         {shopItems.filter((i) => ['cat', 'horse', 'cow', 'goat', 'pig', 'dog', 'chicken'].includes(i.id)).map((item) => (
                             <button key={item.id}
                               onClick={() => { setActiveItemId(item.id); setShowAnimalsDropdown(false); setShowItemsMenu(false); }}
                               className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4214,9 +4095,9 @@ export default function VoxelBuilder() {
             )}
 
             {/* Trees Dropdown Button */}
-            {shopItems.some((i: any) => ['tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree'].includes(i.id)) && (
+            {shopItems.some((i) => ['tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree'].includes(i.id)) && (
               <div className="relative shrink-0 flex flex-col items-center">
-                 <button 
+                 <button
                     onClick={() => setShowTreesDropdown(!showTreesDropdown)}
                     className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${['tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree'].includes(activeItemId || '') ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-white'}`}
                     title="Trees Menu">
@@ -4224,15 +4105,15 @@ export default function VoxelBuilder() {
                     <span className="text-[10px] font-black text-gray-600">Trees</span>
                     <span className="text-[9px] font-black text-amber-500">Menu</span>
                  </button>
-                 
+
                  <AnimatePresence>
                    {showTreesDropdown && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max origin-bottom items-center">
-                         {shopItems.filter((i: any) => ['tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree'].includes(i.id)).map((item: any) => (
+                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max max-w-[min(86vw,40rem)] overflow-x-auto origin-bottom items-center">
+                         {shopItems.filter((i) => ['tree', 'pine_tree_big', 'pine_tree_small', 'oak_tree_big', 'oak_tree_small', 'palm_tree'].includes(i.id)).map((item) => (
                             <button key={item.id}
                               onClick={() => { setActiveItemId(item.id); setShowTreesDropdown(false); setShowItemsMenu(false); }}
                               className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4249,9 +4130,9 @@ export default function VoxelBuilder() {
             )}
 
             {/* Furnitures Dropdown Button */}
-            {shopItems.some((i: any) => ['bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe'].includes(i.id)) && (
+            {shopItems.some((i) => ['bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe'].includes(i.id)) && (
               <div className="relative shrink-0 flex flex-col items-center">
-                 <button 
+                 <button
                     onClick={() => setShowFurnituresDropdown(!showFurnituresDropdown)}
                     className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${['bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe'].includes(activeItemId || '') ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-white'}`}
                     title="Furnitures Menu">
@@ -4259,15 +4140,15 @@ export default function VoxelBuilder() {
                     <span className="text-[10px] font-black text-gray-600">Furnitures</span>
                     <span className="text-[9px] font-black text-amber-500">Menu</span>
                  </button>
-                 
+
                  <AnimatePresence>
                    {showFurnituresDropdown && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max origin-bottom items-center">
-                         {shopItems.filter((i: any) => ['bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe'].includes(i.id)).map((item: any) => (
+                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max max-w-[min(86vw,40rem)] overflow-x-auto origin-bottom items-center">
+                         {shopItems.filter((i) => ['bench', 'bed', 'table', 'stool', 'sofa', 'chair', 'bookshelf', 'wardrobe'].includes(i.id)).map((item) => (
                             <button key={item.id}
                               onClick={() => { setActiveItemId(item.id); setShowFurnituresDropdown(false); setShowItemsMenu(false); }}
                               className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4284,9 +4165,9 @@ export default function VoxelBuilder() {
             )}
 
             {/* Landscaping Dropdown Button */}
-            {shopItems.some((i: any) => ['street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)) && (
+            {shopItems.some((i) => ['street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)) && (
               <div className="relative shrink-0 flex flex-col items-center">
-                 <button 
+                 <button
                     onClick={() => setShowLandscapeDropdown(!showLandscapeDropdown)}
                     className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${['street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(activeItemId || '') ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-white'}`}
                     title="Landscaping Menu">
@@ -4294,15 +4175,15 @@ export default function VoxelBuilder() {
                     <span className="text-[10px] font-black text-gray-600">Outdoors</span>
                     <span className="text-[9px] font-black text-amber-500">Menu</span>
                  </button>
-                 
+
                  <AnimatePresence>
                    {showLandscapeDropdown && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max origin-bottom items-center">
-                         {shopItems.filter((i: any) => ['street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)).map((item: any) => (
+                        className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-sky-200 z-50 w-max max-w-[min(86vw,40rem)] overflow-x-auto origin-bottom items-center">
+                         {shopItems.filter((i) => ['street_light', 'fountain', 'park_bench', 'gazebo', 'fire_pit', 'picnic_table', 'hedge', 'bird_bath', 'mailbox', 'trash_can'].includes(i.id)).map((item) => (
                             <button key={item.id}
                               onClick={() => { setActiveItemId(item.id); setShowLandscapeDropdown(false); setShowItemsMenu(false); }}
                               className={`relative shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl border-[3px] transition-transform hover:scale-105 ${activeItemId === item.id ? 'border-amber-500 bg-amber-50 scale-105' : 'border-transparent bg-white'}`}
@@ -4328,17 +4209,17 @@ export default function VoxelBuilder() {
                 <span className="text-[9px] font-bold text-sky-500 uppercase tracking-widest">Prefabs</span>
               </div>
             </div>
-            {settings?.prefabs?.length ? settings.prefabs.map((p: any) => {
+            {settings?.prefabs?.length ? settings.prefabs.map((p) => {
               // Calculate prefab cost
               let cost = 0;
-              p.objects.forEach((o: any) => {
+              p.objects.forEach((o) => {
                 if (o.type === 'item') {
-                  const iDef = shopItems.find(i => i.id === o.itemId);
-                  cost += iDef ? iDef.price : 0;
+                  const iDef = allItems.find(i => i.id === o.itemId);
+                  cost += iDef?.cost ?? 0;
                 } else if (o.type === 'large-roof') {
                   cost += (studentData?.customColors?.includes(o.color) ? 0 : (settings?.builderRoofCost ?? 100));
                 } else {
-                  cost += (studentData?.customColors?.includes(o.color) ? 0 : actualBlockCost);
+                  cost += (studentData?.customColors?.includes(o.color) ? 0 : blockCost);
                 }
               });
 
@@ -4375,7 +4256,8 @@ export default function VoxelBuilder() {
       )}
 
       {/* ─── Top Right Actions ─── */}
-      <div className="absolute top-24 right-4 md:right-6 z-10 flex flex-col items-end gap-2">
+      <div className="absolute top-[9.25rem] right-3 md:right-6 z-10 flex flex-col items-end gap-2 max-h-[calc(100dvh-10rem)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
+        {!isExploreMode && <button title="Reset view" onClick={resetView} className="bg-white/90 text-sky-800 p-3 rounded-full shadow-lg"><Crosshair size={20} /></button>}
         {!studentData?.isClassTime && (
           <>
             <button onClick={() => setShowAvatars(!showAvatars)} className="bg-white/80 backdrop-blur-md p-3 rounded-full shadow-lg text-fuchsia-600 hover:text-fuchsia-800 transition-colors pointer-events-auto flex items-center justify-center" title="Avatar Shop">
@@ -4421,7 +4303,7 @@ export default function VoxelBuilder() {
               {AVAILABLE_AVATARS.map((avatar) => {
                 const isUnlocked = (studentData?.unlockedAvatars || ['boy']).includes(avatar.id);
                 const isEquipped = (studentData?.activeAvatar || 'boy') === avatar.id;
-                
+
                 return (
                   <div key={avatar.id} className="flex items-center justify-between p-2 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition-colors">
                     <div className="flex items-center gap-3">
@@ -4466,8 +4348,8 @@ export default function VoxelBuilder() {
               <p className="text-sm font-bold text-slate-600 text-center">
                 Current Size: {studentData?.landSize ?? 50}x{studentData?.landSize ?? 50}
               </p>
-              <button 
-                onClick={handleLandPurchase} 
+              <button
+                onClick={handleLandPurchase}
                 className="w-full py-2 bg-amber-400 hover:bg-amber-500 text-white rounded-xl font-bold shadow-sm flex items-center justify-center gap-2 transition-transform hover:scale-105"
               >
                 Buy (+{settings?.landUpgradeAmount ?? 50})
@@ -4491,7 +4373,7 @@ export default function VoxelBuilder() {
               <span><strong>Flight:</strong> [W/S] Pitch/Fly &bull; [A/D] Steer &bull; [Space] Climb &bull; [Shift] Descend</span>
             </div>
           )}
-          <button 
+          <button
             onClick={handleExitVehicle}
             className="bg-red-500 hover:bg-red-600 text-white p-4 rounded-full shadow-2xl border-4 border-white transition-transform hover:scale-105 animate-bounce cursor-pointer"
             title="Exit Vehicle"
@@ -4502,10 +4384,12 @@ export default function VoxelBuilder() {
       )}
 
       {/* ─── 3D Canvas ─── */}
-      <main className={`flex-1 w-full h-full ${cursorClass}`}
+      <main className={`flex-1 w-full h-full touch-none ${cursorClass}`}
         onPointerDown={(e) => {
+          canvasPointers.current.add(e.pointerId);
           pointerDownPos.current = { x: e.clientX, y: e.clientY };
-          draggedRef.current = false;
+          draggedRef.current = canvasPointers.current.size > 1;
+          setToolsOpen(false);
         }}
         onPointerMove={(e) => {
           handleHighlightPointerMove(e);
@@ -4517,35 +4401,30 @@ export default function VoxelBuilder() {
           }
         }}
         onPointerUp={(e) => {
+          canvasPointers.current.delete(e.pointerId);
           handleHighlightPointerUp(e);
           pointerDownPos.current = null;
         }}
+        onPointerCancel={(e) => {
+          canvasPointers.current.delete(e.pointerId);
+          draggedRef.current = true;
+          pointerDownPos.current = null;
+          setIsRotating(false);
+        }}
       >
-        <Canvas shadows camera={{ position: [0, 18, 24], fov: 50 }}>
-          <Sky sunPosition={[100, 20, 100]} />
-          <ambientLight intensity={0.5} />
-          <directionalLight castShadow position={[10, 20, 10]} intensity={1.5} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0001} />
-          
-          {settings?.builderQuote && (
-            <Text
-              position={[0, 15, -60]}
-              fontSize={8}
-              color="#fbbf24"
-              anchorX="center"
-              anchorY="middle"
-              outlineWidth={0.2}
-              outlineColor="#b45309"
-              castShadow
-            >
-              {settings.builderQuote}
-            </Text>
-          )}
+        <Canvas shadows="percentage" dpr={[1, 1.5]} frameloop={isExploreMode ? "always" : "demand"} camera={{ position: [0, 18, 24], fov: 50 }}>
+          <Sky sunPosition={skies[sky].sun as [number, number, number]} />
+          <hemisphereLight args={["#ffffff", "#bddbb0", 1.4]} />
+          <directionalLight castShadow color={skies[sky].light} position={[10, 20, 10]} intensity={1.5} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0001} />
+
+          {settings?.builderQuote && <WorldSign text={settings.builderQuote} />}
+          <TextureRefresh />
 
           {!isExploreMode && <CameraBounds landSize={studentData?.landSize ?? 50} />}
-          <Ground landSize={studentData?.landSize ?? 50} onClick={handleGroundClick} isDragging={isDraggingFn} />
-          
+          <Ground showGrid={!isExploreMode} landSize={studentData?.landSize ?? 50} onClick={handleGroundClick} isDragging={isDraggingFn} />
+
           {(() => {
-            const validObjects = objects.filter(o => o !== drivingVehicle);
+            const validObjects = visibleObjects;
             const items = validObjects.filter(o => o.type === 'item');
 
             return (
@@ -4561,24 +4440,24 @@ export default function VoxelBuilder() {
                 />
 
                 {/* Selected Highlights */}
-                {(selectedBlockIds.length > 0 || prefabSelectionIds.length > 0) && validObjects.map((data, idx) => {
+                {!isExploreMode && (selectedBlockIds.length > 0 || prefabSelectionIds.length > 0) && validObjects.map((data, idx) => {
                   const isBlockEdited = selectedBlockIds.includes(getBlockId(data));
                   const isPrefabSelected = prefabSelectionIds.includes(getBlockId(data));
                   if (!isBlockEdited && !isPrefabSelected) return null;
-                  
+
                   const isItem = data.type === 'item';
                   if (isItem && !isPrefabSelected) return null;
 
-                  const props = isItem ? { 
-                    position: [data.x, data.y, data.z] as [number, number, number], 
-                    scale: [1, 1, 1] as [number, number, number], 
-                    rotation: [0, data.rotationY || 0, 0] as [number, number, number] 
+                  const props = isItem ? {
+                    position: [data.x, data.y, data.z] as [number, number, number],
+                    scale: [1, 1, 1] as [number, number, number],
+                    rotation: [0, data.rotationY || 0, 0] as [number, number, number]
                   } : getBoxProps(data);
-                  
+
                   return (
-                    <mesh 
-                      key={`sel-${idx}`} 
-                      position={props.position} 
+                    <mesh
+                      key={`sel-${idx}`}
+                      position={props.position}
                       rotation={props.rotation}
                       onPointerDown={(e) => handleHighlightPointerDown(e, data)}
                       raycast={(toolMode === 'build' && isEditingBlocks) ? undefined : () => null}
@@ -4590,8 +4469,8 @@ export default function VoxelBuilder() {
                 })}
 
                 {items.map((obj, idx) => {
-                  const itemDef = allItems.find((i: any) => i.id === obj.itemId);
-                  return <ItemObject key={idx} data={obj} itemDef={itemDef} onClick={handleItemClick} isDragging={isDraggingFn} onEnterVehicle={() => handleEnterVehicle(obj)} isExploreMode={isExploreMode} />;
+                  const itemDef = allItems.find((i) => i.id === obj.itemId);
+                  return <ItemObject key={obj._id ?? idx} data={obj} itemDef={itemDef} onClick={handleItemClick} isDragging={isDraggingFn} onEnterVehicle={() => handleEnterVehicle(obj)} isExploreMode={isExploreMode} />;
                 })}
               </>
             );
@@ -4604,42 +4483,39 @@ export default function VoxelBuilder() {
             </mesh>
           ))}
 
-          {isExploreMode && <Player 
-            objects={objects.filter(o => o !== drivingVehicle)} 
-            activeAvatar={studentData?.activeAvatar || 'boy'} 
+          {isExploreMode && <Player
+            objects={visibleObjects}
+            activeAvatar={studentData?.activeAvatar || 'boy'}
             drivingVehicle={drivingVehicle}
             landSize={studentData?.landSize ?? 50}
             vehicleMesh={
-              drivingVehicle ? 
-              <ItemObject 
-                data={{ ...drivingVehicle, x: 0, y: 0.5, z: 0, rotationY: 0 }} 
-                itemDef={allItems.find((i: any) => i.id === drivingVehicle.itemId)} 
-                onClick={() => {}} 
-                isDragging={() => false} 
+              drivingVehicle ?
+              <ItemObject
+                data={{ ...drivingVehicle, x: 0, y: 0.5, z: 0, rotationY: 0 }}
+                itemDef={allItems.find((i) => i.id === drivingVehicle.itemId)}
+                onClick={() => {}}
+                isDragging={() => false}
               /> : undefined
             }
           />}
 
-          {(toolMode === 'select' && prefabSelectionIds.length > 0) && (
-            <GroupGizmo 
-              objects={objects} 
-              selectedIds={prefabSelectionIds} 
-              onUpdateObjects={setObjects} 
-              isGizmoDragging={isGizmoDragging} 
-              setIsGizmoDragging={setIsGizmoDragging} 
-              onDragEnd={() => saveObjects(objectsRef.current, studentData?.pointsBalance || 0, "Resized/Rotated Prefab Group", 0)}
+          {(!isExploreMode && toolMode === 'select' && prefabSelectionIds.length > 0) && (
+            <GroupGizmo
+              objects={objects}
+              selectedIds={prefabSelectionIds}
             />
           )}
 
           {!isExploreMode && (
-            <MapControls 
-              ref={mapControlsRef}
-              makeDefault 
-              maxPolarAngle={Math.PI / 2 - 0.05} 
-              enablePan={!isGizmoDragging} 
+            <MapControls
+              ref={attachControls}
+              makeDefault
+              maxPolarAngle={Math.PI / 2 - 0.05}
+              enableDamping={false}
+              minDistance={2}
               rotateSpeed={0.5}
               maxDistance={(studentData?.landSize ?? 50) * 1.5}
-              enabled={!isGizmoDragging}
+              enabled={!isGizmoDragging && !isRotating}
             />
           )}
         </Canvas>

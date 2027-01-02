@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No tasks found for student" }, { status: 404 });
     }
 
-    const task = student.tasks.find((t: any) => t.id === taskId);
+    const task = student.tasks.find((t) => t.id === taskId);
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
@@ -105,10 +105,10 @@ export async function POST(req: Request) {
       student,
       task,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/tasks/complete error:", error);
     return NextResponse.json(
-      { error: "Failed to complete task", details: error.message },
+      { error: "Failed to complete task", details: (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

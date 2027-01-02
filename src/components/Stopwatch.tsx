@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { scheduleLoad } from "@/lib/client-events";
 import { RotateCcw, Play, Square, Check, X } from "lucide-react";
 
 interface StopwatchProps {
@@ -14,28 +15,19 @@ interface StopwatchProps {
 export default function Stopwatch({ onScore, onCancel, isRunning, setIsRunning, studentStopTime }: StopwatchProps) {
   const [time, setTime] = useState(0);
   const [isPendingScore, setIsPendingScore] = useState(false);
-  const startTimeRef = useRef<number | null>(null);
   const requestRef = useRef<number | null>(null);
   const lastProcessedStopTime = useRef<number | null>(null);
   const isStoppedRef = useRef<boolean>(false);
 
-  const updateTimer = () => {
-    if (isStoppedRef.current) return;
-    if (startTimeRef.current !== null) {
-      const currentTime = performance.now();
-      setTime((currentTime - startTimeRef.current) / 1000);
-      requestRef.current = requestAnimationFrame(updateTimer);
-    }
-  };
-
   useEffect(() => {
-    if (isRunning) {
-      startTimeRef.current = performance.now();
+    if (!isRunning) return;
+    const startedAt = performance.now();
+    function updateTimer(now: number) {
+      if (isStoppedRef.current) return;
+      setTime(Math.max(0, now - startedAt) / 1000);
       requestRef.current = requestAnimationFrame(updateTimer);
-      setIsPendingScore(false);
-    } else {
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
     }
+    requestRef.current = requestAnimationFrame(updateTimer);
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
@@ -46,9 +38,11 @@ export default function Stopwatch({ onScore, onCancel, isRunning, setIsRunning, 
       isStoppedRef.current = true;
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
       lastProcessedStopTime.current = studentStopTime;
-      setTime(studentStopTime);
-      setIsRunning(false);
-      setIsPendingScore(true);
+      return scheduleLoad(() => {
+        setTime(studentStopTime);
+        setIsRunning(false);
+        setIsPendingScore(true);
+      });
     }
     if (!studentStopTime) {
       lastProcessedStopTime.current = null;

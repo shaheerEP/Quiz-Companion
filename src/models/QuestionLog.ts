@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IQuestionLog extends Document {
+  createdAt?: Date;
   teacherId: mongoose.Types.ObjectId;
   sessionId: mongoose.Types.ObjectId;
   logType?: 'question' | 'bonus' | 'deduction';

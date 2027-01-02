@@ -601,11 +601,14 @@ export default function StudentEPosterModal({
 
   useEffect(() => {
     if (isOpen && student) {
-      setDownloadReady(false);
+      const reset = requestAnimationFrame(() => setDownloadReady(false));
       const timer = setTimeout(() => {
         drawPoster();
       }, 100);
-      return () => clearTimeout(timer);
+      return () => {
+        cancelAnimationFrame(reset);
+        clearTimeout(timer);
+      };
     }
   }, [isOpen, student, theme, drawPoster]);
 

@@ -36,10 +36,13 @@ export type PlacedObject = {
   isOpen?: boolean;
   materialType?: 'color' | 'texture' | 'glass';
   textureId?: string;
-  _id?: any;
+  _id?: string;
+  paidCost?: number;
 };
 
 const CHUNK_SIZE = 16; // 16x16 Minecraft-style chunk partitioning
+const curvenessLevels = [0, 1, 2, 3, 4];
+const boxShapes = ['box', undefined];
 
 export function getBoxProps(data: PlacedObject) {
   if (data.type === 'large-roof') {
@@ -200,8 +203,6 @@ export function ChunkedBlocks({
   isDraggingFn,
   disableOcclusionCulling
 }: ChunkedBlocksProps) {
-  const curvenessLevels = [0, 1, 2, 3, 4];
-  const boxShapes = ['box', undefined];
 
   // Pre-process and chunk blocks whenever objects or selections change
   const renderChunks: RenderChunk[] = useMemo(() => {
@@ -361,7 +362,7 @@ export function ChunkedBlocks({
     });
 
     return chunks;
-  }, [objects, textures, selectedBlockIds, prefabSelectionIds]);
+  }, [objects, textures, selectedBlockIds, prefabSelectionIds, disableOcclusionCulling]);
 
   return (
     <>

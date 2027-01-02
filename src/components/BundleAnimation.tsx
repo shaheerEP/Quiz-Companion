@@ -7,7 +7,7 @@ export default function BundleAnimation({ itemName }: { itemName: string }) {
 
   useEffect(() => {
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
       if (AudioContext) {
         const ctx = new AudioContext();
         const playNote = (freq: number, startTime: number, duration: number) => {
@@ -43,7 +43,7 @@ export default function BundleAnimation({ itemName }: { itemName: string }) {
   return (
     <div className="fixed inset-0 pointer-events-none z-[100] flex items-center justify-center overflow-hidden">
       <div className="absolute inset-0 bg-purple-900/60 backdrop-blur-sm animate-[fadeIn_0.5s_ease-out]"></div>
-      
+
       <div className="relative animate-[bounce_1s_infinite] flex flex-col items-center justify-center transform scale-125">
         <div className="text-[12rem] filter drop-shadow-[0_0_50px_rgba(255,255,255,0.8)] mb-8 animate-[pulse_0.5s_ease-in-out_infinite]">
           {isEmoji ? itemName.split(" ")[0] : "🎁"}

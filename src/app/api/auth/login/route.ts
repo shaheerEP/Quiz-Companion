@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Login failed", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Login failed", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

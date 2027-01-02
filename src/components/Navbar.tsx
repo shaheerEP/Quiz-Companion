@@ -4,20 +4,19 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { 
-  Settings, 
-  LogOut, 
-  Menu, 
-  X, 
-  BookOpen, 
-  LayoutDashboard, 
-  Globe, 
-  Gamepad2, 
+import {
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  BookOpen,
+  LayoutDashboard,
+  Globe,
+  Gamepad2,
   Sun,
   Moon,
   Monitor,
   Check,
-  Volume2,
   Layers
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -53,7 +52,7 @@ export default function Navbar() {
     { mode: "system", label: "System", icon: <Monitor className="w-4 h-4 text-slate-500 dark:text-slate-400" /> },
   ];
 
-  const currentThemeIcon = 
+  const currentThemeIcon =
     theme === "light" ? <Sun className="w-5 h-5 text-amber-500" /> :
     theme === "dark" ? <Moon className="w-5 h-5 text-indigo-400" /> :
     resolvedTheme === "dark" ? <Moon className="w-5 h-5 text-indigo-400" /> :
@@ -71,20 +70,6 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Tajweed Studio Link */}
-          <Link
-            href="/tajweed"
-            title="Tajweed Studio (مخارج الحروف)"
-            aria-label="Tajweed Studio"
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-              pathname === '/tajweed'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
-                : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
-            }`}
-          >
-            <Volume2 className="w-5 h-5 text-emerald-500" />
-          </Link>
-
           {/* Theme Selector for non-logged in users */}
           <div className="relative" ref={themeMenuRef}>
           <button
@@ -106,8 +91,8 @@ export default function Navbar() {
                     setIsThemeMenuOpen(false);
                   }}
                   className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold transition-colors ${
-                    theme === opt.mode 
-                      ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40" 
+                    theme === opt.mode
+                      ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40"
                       : "text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800"
                   }`}
                 >
@@ -139,18 +124,18 @@ export default function Navbar() {
             {user.role}
           </span>
         </div>
-        
+
         {/* Desktop Menu - Icon-only buttons with tooltips */}
         <div className="hidden md:flex items-center gap-2">
           {user.role === "teacher" && (
             <>
-              <Link 
-                href="/teacher" 
+              <Link
+                href="/teacher"
                 title="Dashboard"
                 aria-label="Dashboard"
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                  pathname === '/teacher' 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25' 
+                  pathname === '/teacher'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
                     : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                 }`}
               >
@@ -161,8 +146,8 @@ export default function Navbar() {
                 title="Settings"
                 aria-label="Settings"
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                  pathname === '/settings' 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25' 
+                  pathname === '/settings'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
                     : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                 }`}
               >
@@ -173,25 +158,25 @@ export default function Navbar() {
 
           {user.role === "student" && (
             <>
-              <Link 
-                href="/student" 
+              <Link
+                href="/student"
                 title="Dashboard"
                 aria-label="Dashboard"
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                  pathname === '/student' 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25' 
+                  pathname === '/student'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
                     : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                 }`}
               >
                 <LayoutDashboard className="w-5 h-5" />
               </Link>
-              <Link 
+              <Link
                 href={user.student?.assignedGame === 'builder' ? '/student/builder' : '/student/pet'}
                 title={user.student?.assignedGame === 'builder' ? 'World Builder' : 'My Pet'}
                 aria-label={user.student?.assignedGame === 'builder' ? 'World Builder' : 'My Pet'}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                  pathname.includes(user.student?.assignedGame === 'builder' ? '/builder' : '/pet') 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25' 
+                  pathname.includes(user.student?.assignedGame === 'builder' ? '/builder' : '/pet')
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
                     : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                 }`}
               >
@@ -201,28 +186,28 @@ export default function Navbar() {
                   <Gamepad2 className="w-5 h-5" />
                 )}
               </Link>
-              {(user.student as any)?.revisionEnabled && (
+              {user.student?.revisionEnabled && (
                 <Link
                   href="/student/revision"
                   title="Revision"
                   aria-label="Revision"
                   className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                    pathname === '/student/revision' 
-                      ? 'bg-violet-600 text-white shadow-md shadow-violet-500/25' 
+                    pathname === '/student/revision'
+                      ? 'bg-violet-600 text-white shadow-md shadow-violet-500/25'
                       : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                   }`}
                 >
                   <BookOpen className="w-5 h-5" />
                 </Link>
               )}
-              {(user.student as any)?.selfRevisionEnabled && (
+              {user.student?.selfRevisionEnabled && (
                 <Link
                   href="/self-revision"
                   title="Self Revision"
                   aria-label="Self Revision"
                   className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-                    pathname === '/self-revision' 
-                      ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/25' 
+                    pathname === '/self-revision'
+                      ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/25'
                       : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
                   }`}
                 >
@@ -231,20 +216,6 @@ export default function Navbar() {
               )}
             </>
           )}
-
-          {/* Tajweed Studio Link */}
-          <Link
-            href="/tajweed"
-            title="Tajweed Studio (مخارج الحروف)"
-            aria-label="Tajweed Studio"
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
-              pathname === '/tajweed'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
-                : 'bg-slate-100 dark:bg-gray-800/80 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/60 dark:border-gray-700'
-            }`}
-          >
-            <Volume2 className="w-5 h-5 text-emerald-500" />
-          </Link>
 
           {/* Theme Selector Popover (Light / Dark / System) */}
           <div className="relative" ref={themeMenuRef}>
@@ -267,8 +238,8 @@ export default function Navbar() {
                       setIsThemeMenuOpen(false);
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold transition-colors ${
-                      theme === opt.mode 
-                        ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40" 
+                      theme === opt.mode
+                        ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40"
                         : "text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800"
                     }`}
                   >
@@ -284,7 +255,7 @@ export default function Navbar() {
           </div>
 
           {/* Logout */}
-          <button 
+          <button
             onClick={logout}
             title="Logout"
             aria-label="Logout"
@@ -309,7 +280,7 @@ export default function Navbar() {
             {currentThemeIcon}
           </button>
 
-          <button 
+          <button
             onClick={toggleMenu}
             className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors focus:outline-none text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800"
             aria-label="Toggle Menu"
@@ -329,8 +300,8 @@ export default function Navbar() {
                 key={opt.mode}
                 onClick={() => setTheme(opt.mode)}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all ${
-                  theme === opt.mode 
-                    ? "bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-sm" 
+                  theme === opt.mode
+                    ? "bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-sm"
                     : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
@@ -342,12 +313,12 @@ export default function Navbar() {
 
           {user.role === "teacher" && (
             <>
-              <Link 
-                href="/teacher" 
+              <Link
+                href="/teacher"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                  pathname === '/teacher' 
-                    ? 'bg-indigo-600 text-white' 
+                  pathname === '/teacher'
+                    ? 'bg-indigo-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                 }`}
               >
@@ -358,8 +329,8 @@ export default function Navbar() {
                 href="/settings"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                  pathname === '/settings' 
-                    ? 'bg-indigo-600 text-white' 
+                  pathname === '/settings'
+                    ? 'bg-indigo-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                 }`}
               >
@@ -370,37 +341,37 @@ export default function Navbar() {
           )}
           {user.role === "student" && (
             <>
-              <Link 
-                href="/student" 
+              <Link
+                href="/student"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                  pathname === '/student' 
-                    ? 'bg-indigo-600 text-white' 
+                  pathname === '/student'
+                    ? 'bg-indigo-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                 }`}
               >
                 <LayoutDashboard className="w-5 h-5" />
                 <span>Dashboard</span>
               </Link>
-              <Link 
+              <Link
                 href={user.student?.assignedGame === 'builder' ? '/student/builder' : '/student/pet'}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                  pathname.includes(user.student?.assignedGame === 'builder' ? '/builder' : '/pet') 
-                    ? 'bg-indigo-600 text-white' 
+                  pathname.includes(user.student?.assignedGame === 'builder' ? '/builder' : '/pet')
+                    ? 'bg-indigo-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                 }`}
               >
                 {user.student?.assignedGame === 'builder' ? <Globe className="w-5 h-5" /> : <Gamepad2 className="w-5 h-5" />}
                 <span>{user.student?.assignedGame === 'builder' ? 'World Builder' : 'My Pet'}</span>
               </Link>
-              {(user.student as any)?.revisionEnabled && (
+              {user.student?.revisionEnabled && (
                 <Link
                   href="/student/revision"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                    pathname === '/student/revision' 
-                      ? 'bg-violet-600 text-white' 
+                    pathname === '/student/revision'
+                      ? 'bg-violet-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                   }`}
                 >
@@ -408,13 +379,13 @@ export default function Navbar() {
                   <span>Revision</span>
                 </Link>
               )}
-              {(user.student as any)?.selfRevisionEnabled && (
+              {user.student?.selfRevisionEnabled && (
                 <Link
                   href="/self-revision"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-                    pathname === '/self-revision' 
-                      ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white' 
+                    pathname === '/self-revision'
+                      ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white'
                     : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
                   }`}
                 >
@@ -424,20 +395,8 @@ export default function Navbar() {
               )}
             </>
           )}
-          <Link
-            href="/tajweed"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-              pathname === '/tajweed'
-                ? 'bg-emerald-600 text-white'
-                : 'text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <Volume2 className="w-5 h-5 text-emerald-500" />
-            <span>Tajweed Studio</span>
-          </Link>
           <hr className="border-slate-200 dark:border-gray-800 my-2" />
-          <button 
+          <button
             onClick={() => {
               setIsMobileMenuOpen(false);
               logout();

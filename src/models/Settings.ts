@@ -30,7 +30,7 @@ export interface ISettingsValue {
   isClassTime?: boolean;
   landUpgradeCost?: number;
   landUpgradeAmount?: number;
-  prefabs?: any[];
+  prefabs?: { id: string; name: string; emoji: string; objects: import("@/components/ChunkedBlocks").PlacedObject[] }[];
   mannersList?: { task: string; maxStars: number; id: string }[];
   spinnerEnabledForStudents?: boolean;
   spinnerMaxDuration?: number;
@@ -43,6 +43,7 @@ export interface ISettingsValue {
 }
 
 export interface ISettings extends Document {
+  updatedAt?: Date;
   teacherId: mongoose.Types.ObjectId;
   key: string;
   value: ISettingsValue;

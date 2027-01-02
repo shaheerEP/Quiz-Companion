@@ -38,9 +38,9 @@ export default function Home() {
         <p className="text-gray-400 text-center mb-8">
           Welcome to the ultimate learning experience. Please log in to your account to continue.
         </p>
-        
-        <Link 
-          href="/login" 
+
+        <Link
+          href="/login"
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-xl transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-blue-900/20"
         >
           Login to Continue

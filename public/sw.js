@@ -1,182 +1,135 @@
 const CACHE_NAME = 'quiz-revision-offline-v3';
+// Bump when replacing a non-hashed texture or app icon.
+const ASSETS = 'quiz-assets-v1';
+const BUILDER = '/student/builder';
+const REVISION = ['/revision', '/self-revision', '/student/revision'];
+const TEXTURES = ['brick', 'shingles', 'stone', 'tile', 'wood'].map(name => '/textures/' + name + '.png');
+const ICONS = ['/icon-192.png', '/icon-512.png', '/logo.png', '/favicon.ico'];
+const RELEASE = '/__builder-release';
 
-// Essential initial URLs to cache
-const PRECACHE_URLS = [
-  '/',
-  '/revision',
-  '/self-revision',
-  '/student/revision',
-  '/favicon.ico',
-];
+function cacheable(response) {
+  return response.status === 200 && !response.redirected;
+}
 
-self.addEventListener('install', (event) => {
+// A cache miss is also a normal browser fetch. Storage failures (including
+// private browsing and quota limits) must not stop a page from loading.
+async function store(cache, request, response) {
+  if (cache && cacheable(response)) {
+    await cache.put(request, response.clone()).catch(() => {});
+  }
+  return response;
+}
+
+const inflight = new Map();
+async function asset(request) {
+  const cache = await caches.open(ASSETS).catch(() => null);
+  const hit = await cache?.match(request);
+  if (hit) return hit;
+  const key = new URL(request.url || request, self.location.origin).href;
+  if (!inflight.has(key)) {
+    inflight.set(key, fetch(request).then(response => store(cache, request, response))
+      .finally(() => inflight.delete(key)));
+  }
+  return (await inflight.get(key)).clone();
+}
+
+async function preparePage(path) {
+  const response = await fetch(path);
+  if (!cacheable(response) || !response.headers.get('Content-Type')?.includes('text/html')) return false;
+  // A client-side Next navigation can load RSC without ever fetching the HTML.
+  // Cache the actual document and the exact hashed dependencies it references.
+  const html = await response.clone().text();
+  const files = new Set();
+  for (const [, src] of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) {
+    files.add(src.replaceAll('&amp;', '&'));
+  }
+  if (!files.size) return false;
+  const deps = await Promise.all([...files].map(asset));
+  if (!deps.every(cacheable)) return false;
+  await (await caches.open(CACHE_NAME)).put(path, response);
+  return true;
+}
+
+let preparing;
+async function prepareBuilder(release) {
+  const cache = await caches.open(ASSETS);
+  const marker = await cache.match(RELEASE);
+  if (marker && await marker.text() === release && await caches.match(BUILDER) && await caches.match('/revision')) return true;
+  const [ready, textures, launch] = await Promise.all([
+    preparePage(BUILDER), Promise.all(TEXTURES.map(asset)),
+    // Installation can precede login, when /revision redirects to /login.
+    caches.match('/revision').then(hit => hit || preparePage('/revision')),
+  ]);
+  if (!ready || !launch || !textures.every(cacheable)) return false;
+  await cache.put(RELEASE, new Response(release));
+  return true;
+}
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'PREPARE_BUILDER' || !event.data.release) return;
+  preparing ??= prepareBuilder(event.data.release).finally(() => { preparing = undefined; });
+  event.waitUntil(preparing.then(ready => {
+    if (ready) event.source?.postMessage({ type: 'BUILDER_ASSETS_READY' });
+  }).catch(() => {}));
+});
+
+self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS).catch((err) => {
-        // Precache error is non-fatal if offline during install
-        console.warn('[SW] Precache notice:', err);
-      });
-    })
-  );
+  event.waitUntil(Promise.allSettled([
+    ...['/', ...REVISION].map(preparePage),
+    ...ICONS.map(asset),
+  ]));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('quiz-assets-') && name !== ASSETS) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', (event) => {
+async function navigate(request, path) {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  const base = REVISION.find(route => path.startsWith(route));
+  try {
+    const response = await fetch(request);
+    if (cacheable(response)) {
+      await store(cache, request, response);
+      if (base && request.url !== self.location.origin + base) await store(cache, base, response);
+    }
+    return response;
+  } catch {
+    return await cache?.match(request) || await cache?.match(path) ||
+      (base && await cache?.match(base)) || await cache?.match('/') ||
+      new Response('Connect once to download this page.', { status: 503 });
+  }
+}
+
+async function revisionData(request) {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  try {
+    return await store(cache, request, await fetch(request));
+  } catch {
+    return await cache?.match(request) || Response.json([]);
+  }
+}
+
+self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
-
-  // We only cache GET requests
-  if (request.method !== 'GET') {
-    return;
-  }
-
-  // 1. Navigation requests (loading pages like /revision?studentId=...)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  const path = url.pathname;
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, clone);
-              // If it's any revision route, also cache under base /revision
-              if (url.pathname.startsWith('/revision')) {
-                cache.put('/revision', response.clone());
-              }
-              if (url.pathname.startsWith('/self-revision')) {
-                cache.put('/self-revision', response.clone());
-              }
-              if (url.pathname.startsWith('/student/revision')) {
-                cache.put('/student/revision', response.clone());
-              }
-            });
-          }
-          return response;
-        })
-        .catch(async () => {
-          // Offline navigation fallback:
-          // Try exact request
-          const exactMatch = await caches.match(request);
-          if (exactMatch) return exactMatch;
-
-          // Try pathname without search parameters
-          const pathMatch = await caches.match(url.pathname, { ignoreSearch: true });
-          if (pathMatch) return pathMatch;
-
-          // If navigation is for /student/revision*, return cached /student/revision shell
-          if (url.pathname.startsWith('/student/revision')) {
-            const studentRevMatch = await caches.match('/student/revision', { ignoreSearch: true });
-            if (studentRevMatch) return studentRevMatch;
-          }
-
-          // If navigation is for /revision*, return cached /revision shell
-          if (url.pathname.startsWith('/revision')) {
-            const revisionMatch = await caches.match('/revision', { ignoreSearch: true });
-            if (revisionMatch) return revisionMatch;
-          }
-
-          // If navigation is for /self-revision*, return cached /self-revision shell
-          if (url.pathname.startsWith('/self-revision')) {
-            const selfRevisionMatch = await caches.match('/self-revision', { ignoreSearch: true });
-            if (selfRevisionMatch) return selfRevisionMatch;
-          }
-
-          // Fallback to cached home page
-          const homeMatch = await caches.match('/');
-          if (homeMatch) return homeMatch;
-
-          return new Response('Offline: Page not cached yet. Please connect to internet to load this page first.', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          });
-        })
-    );
-    return;
+    event.respondWith(navigate(request, path));
+  } else if (path.startsWith('/_next/static/') || TEXTURES.includes(path) || ICONS.includes(path) ||
+             (path === '/_next/image' && url.searchParams.get('url') === '/logo.png')) {
+    // Immutable build outputs and the versioned game pack never revalidate on hit.
+    event.respondWith(asset(ICONS.includes(path) ? path : request));
+  } else if (/^\/api\/(self-)?revision\/(notes|due)/.test(path) ||
+             (path === '/api/students' && !url.searchParams.has('includeBlocks'))) {
+    event.respondWith(revisionData(request));
   }
-
-  // 2. Next.js static assets and media (_next/static/*, fonts, images, icons)
-  if (
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.ico') ||
-    url.pathname.endsWith('.woff') ||
-    url.pathname.endsWith('.woff2')
-  ) {
-    event.respondWith(
-      caches.match(request).then((cachedResponse) => {
-        if (cachedResponse) {
-          // Stale-while-revalidate in background
-          fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
-                caches.open(CACHE_NAME).then((cache) => {
-                  cache.put(request, networkResponse);
-                });
-              }
-            })
-            .catch(() => {});
-          return cachedResponse;
-        }
-
-        return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, clone);
-            });
-          }
-          return networkResponse;
-        });
-      })
-    );
-    return;
-  }
-
-  // 3. API requests relevant to revision and self-revision (Network-first with Cache fallback)
-  if (
-    url.pathname.startsWith('/api/revision/notes') ||
-    url.pathname.startsWith('/api/revision/due') ||
-    url.pathname.startsWith('/api/self-revision/notes') ||
-    url.pathname.startsWith('/api/self-revision/due') ||
-    url.pathname.startsWith('/api/students')
-  ) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, clone);
-            });
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          return new Response(JSON.stringify([]), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        })
-    );
-    return;
-  }
+  // Auth, builder data, settings, writes and RSC requests stay outside Cache Storage.
 });

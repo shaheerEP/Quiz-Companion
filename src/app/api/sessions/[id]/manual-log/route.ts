@@ -18,7 +18,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     }
 
     await connectToDatabase();
-    
+
     const newLog = await QuestionLog.create({
       sessionId,
       teacherId,
@@ -30,8 +30,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     const session = await Session.findOne({ _id: sessionId, teacherId });
     if (!session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    
-    // Add manual points to final score? 
+
+    // Add manual points to final score?
     // Usually manual points just go to the student's balance, but we can add it to the final score of the quiz.
     // If it's a deduction, points will be passed as a positive number (points to deduct), so we subtract it from finalScore.
     const actualPoints = logType === 'bonus' ? points : -points;
@@ -46,8 +46,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     }
 
     return NextResponse.json(newLog, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error(error);
-    return NextResponse.json({ error: "Failed to log manual points", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to log manual points", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

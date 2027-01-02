@@ -142,7 +142,7 @@ export async function PUT(req: NextRequest) {
 
   await connectToDatabase();
 
-  const filter: any = { _id: noteId };
+  const filter: Record<string, unknown> = { _id: noteId };
   if (session.role === "student") {
     filter.studentId = session.id;
   }
@@ -172,7 +172,7 @@ export async function DELETE(req: NextRequest) {
 
   await connectToDatabase();
 
-  const filter: any = { _id: noteId };
+  const filter: Record<string, unknown> = { _id: noteId };
   if (session.role === "student") {
     filter.studentId = session.id;
   }

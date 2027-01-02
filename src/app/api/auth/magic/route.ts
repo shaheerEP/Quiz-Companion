@@ -10,11 +10,11 @@ export async function GET(req: Request) {
     if (!token) return NextResponse.redirect(new URL("/login", req.url));
 
     await connectToDatabase();
-    
+
     // Decode base64 student ID
     const studentId = Buffer.from(token, "base64").toString();
     const student = await Student.findById(studentId).select("name teacherId").lean();
-    
+
     if (!student) return NextResponse.redirect(new URL("/login", req.url));
 
     const sessionData = { role: "student", id: student._id.toString(), name: student.name, teacherId: student.teacherId.toString() };
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.redirect(new URL("/student", req.url));
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 }

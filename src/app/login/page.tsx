@@ -52,7 +52,7 @@ export default function Login() {
     setTheme(next);
   };
 
-  const currentThemeIcon = 
+  const currentThemeIcon =
     theme === "light" ? <Sun className="w-4 h-4 text-amber-500" /> :
     theme === "dark" ? <Moon className="w-4 h-4 text-indigo-400" /> :
     resolvedTheme === "dark" ? <Moon className="w-4 h-4 text-indigo-400" /> :
@@ -88,8 +88,8 @@ export default function Login() {
             type="button"
             onClick={() => setRole("student")}
             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-bold transition-all text-xs sm:text-sm ${
-              role === "student" 
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25" 
+              role === "student"
+                ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
                 : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
@@ -99,8 +99,8 @@ export default function Login() {
             type="button"
             onClick={() => setRole("teacher")}
             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-bold transition-all text-xs sm:text-sm ${
-              role === "teacher" 
-                ? "bg-rose-600 text-white shadow-md shadow-rose-500/25" 
+              role === "teacher"
+                ? "bg-rose-600 text-white shadow-md shadow-rose-500/25"
                 : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
@@ -110,8 +110,8 @@ export default function Login() {
             type="button"
             onClick={() => setRole("admin")}
             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-bold transition-all text-xs sm:text-sm ${
-              role === "admin" 
-                ? "bg-amber-600 text-white shadow-md shadow-amber-500/25" 
+              role === "admin"
+                ? "bg-amber-600 text-white shadow-md shadow-amber-500/25"
                 : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
@@ -125,7 +125,7 @@ export default function Login() {
               {error}
             </div>
           )}
-          
+
           {role === "student" && (
             <>
               <div>
@@ -186,8 +186,8 @@ export default function Login() {
           <button
             type="submit"
             className={`w-full py-3.5 rounded-xl font-black text-base text-white transition-all mt-2 shadow-md hover:scale-[1.01] active:scale-[0.99] ${
-              role === "teacher" 
-                ? "bg-rose-600 hover:bg-rose-500 shadow-rose-500/20" 
+              role === "teacher"
+                ? "bg-rose-600 hover:bg-rose-500 shadow-rose-500/20"
                 : "bg-indigo-600 hover:bg-indigo-500 shadow-indigo-500/20"
             }`}
           >

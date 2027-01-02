@@ -21,9 +21,9 @@ export async function PUT(req: NextRequest) {
   const student = await Student.findOne({ _id: studentId, teacherId });
   if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
 
-  const wasEnabled = (student as any).revisionEnabled ?? false;
-  (student as any).revisionEnabled = revisionEnabled;
-  if (rewindDays !== undefined) (student as any).revisionRewindDays = rewindDays;
+  const wasEnabled = student.revisionEnabled ?? false;
+  student.revisionEnabled = revisionEnabled;
+  if (rewindDays !== undefined) student.revisionRewindDays = rewindDays;
   await student.save();
 
   // If enabling for first time, seed all existing notes

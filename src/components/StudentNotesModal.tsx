@@ -1,4 +1,6 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
+import { scheduleLoad } from "@/lib/client-events";
 
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -24,8 +26,8 @@ export interface StudentNoteItem {
 interface StudentNotesModalProps {
   isOpen: boolean;
   onClose: () => void;
-  student: any;
-  students?: any[];
+  student: D.Student;
+  students?: D.Student[];
   onSelectStudent?: (studentId: string) => void;
 }
 
@@ -51,19 +53,27 @@ export default function StudentNotesModal({
     if (!isOpen || !student?._id) return;
 
     currentStudentIdRef.current = student._id;
-    setLoading(true);
-    setSaved(false);
+    const cancel = scheduleLoad(() => {
+      setLoading(true);
+      setSaved(false);
 
-    fetch(`/api/notes?studentId=${student._id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (currentStudentIdRef.current === student._id) {
-          setNotesText(data.notesText || "");
-          setItems(data.notes || []);
-        }
-      })
-      .catch((err) => console.error("Failed to load notes", err))
-      .finally(() => setLoading(false));
+      fetch(`/api/notes?studentId=${student._id}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (currentStudentIdRef.current === student._id) {
+            setNotesText(data.notesText || "");
+            setItems(data.notes || []);
+          }
+        })
+        .catch((err) => console.error("Failed to load notes", err))
+        .finally(() => {
+          if (currentStudentIdRef.current === student._id) setLoading(false);
+        });
+    });
+    return () => {
+      cancel();
+      currentStudentIdRef.current = null;
+    };
   }, [isOpen, student?._id]);
 
   // Handle escape key to close

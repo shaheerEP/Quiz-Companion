@@ -1,0 +1,22 @@
+import type { Document } from "mongoose";
+import type { IStudent, ITaskItem } from "@/models/Student";
+import type { ISession } from "@/models/Session";
+import type { IQuestionLog } from "@/models/QuestionLog";
+import type { IMannersLog } from "@/models/MannersLog";
+import type { IWithdrawalLog } from "@/models/WithdrawalLog";
+import type { ISettingsValue } from "@/models/Settings";
+import type { PlacedObject } from "@/components/ChunkedBlocks";
+
+type Wire<T> = Omit<T, keyof Document | "teacherId" | "studentId" | "date"> & { _id: string; date: string };
+export type Student = Wire<IStudent>;
+export type Session = Wire<ISession> & { studentId: string };
+export type Question = Wire<IQuestionLog>;
+export type Manners = Wire<IMannersLog>;
+export type Withdrawal = Wire<IWithdrawalLog>;
+export type Task = ITaskItem & { completedToday?: boolean };
+export type Settings = ISettingsValue;
+export type HistoryItem = { _id: string; type: string; points: number; title: string; details: string };
+export type Day = { dayString: string; totalPoints: number; items: HistoryItem[] };
+export type Week = { weekKey: string; weekLabel: string; itemsCount: number; totalPoints: number; diffPrevWeek: number; isBestWeek: boolean };
+export type Stats = { thisWeekPoints: number; bestWeekPoints: number; lastWeekPoints: number; diffLastWeek: number };
+export type ShopItem = NonNullable<Settings["builderItems"]>[number] & { blocks?: PlacedObject[]; isCustomProduct?: boolean };

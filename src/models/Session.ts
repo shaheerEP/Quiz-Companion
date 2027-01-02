@@ -10,7 +10,7 @@ export interface ISession extends Document {
   isCompleted: boolean;
   currentTimerStartTime?: number;
   isTimerRunning: boolean;
-  studentStopTime?: number;
+  studentStopTime?: number | null;
   stoppedByStudent: boolean;
   lastQuestionResult?: {
     points?: number;
@@ -19,7 +19,7 @@ export interface ISession extends Document {
     stars?: number;
     compliment?: string;
     cancelled?: boolean;
-  };
+  } | null;
 }
 
 const SessionSchema = new Schema<ISession>(

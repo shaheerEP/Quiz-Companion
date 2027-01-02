@@ -20,7 +20,7 @@ export default function MysteryGiftModal({ gifts, badgeType, onClose }: MysteryG
     const randomGift = gifts[Math.floor(Math.random() * gifts.length)];
     setSelectedGift(randomGift);
     setIsOpen(true);
-    
+
     // Grand explosion
     confetti({
       particleCount: 150,
@@ -33,7 +33,7 @@ export default function MysteryGiftModal({ gifts, badgeType, onClose }: MysteryG
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/90 backdrop-blur-md">
       <div className="flex flex-col items-center max-w-3xl w-full p-8 text-center">
-        
+
         <motion.div
           initial={{ scale: 0, y: 50 }}
           animate={{ scale: 1, y: 0 }}
@@ -62,7 +62,7 @@ export default function MysteryGiftModal({ gifts, badgeType, onClose }: MysteryG
             onClick={handleOpenGift}
           >
             {/* Front of card */}
-            <div 
+            <div
               className={`absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-indigo-500 to-purple-600 rounded-[2rem] shadow-[0_20px_50px_rgba(99,102,241,0.3)] border-4 border-indigo-400/50 ${isOpen ? 'invisible' : 'visible'}`}
               style={{ backfaceVisibility: "hidden" }}
             >
@@ -74,7 +74,7 @@ export default function MysteryGiftModal({ gifts, badgeType, onClose }: MysteryG
             </div>
 
             {/* Back of card */}
-            <div 
+            <div
               className={`absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-yellow-400 to-orange-500 rounded-[2rem] shadow-[0_20px_50px_rgba(250,204,21,0.3)] border-4 border-yellow-300 ${!isOpen ? 'invisible' : 'visible'}`}
               style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
             >

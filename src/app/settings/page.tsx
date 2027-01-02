@@ -1,4 +1,5 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useMemo } from "react";
 import Navbar from "@/components/Navbar";
@@ -244,9 +245,9 @@ function AppleGroupedRow({
 type SettingsPane = "students" | "rating" | "rewards" | "builder" | "spinner" | "general";
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<any>(null);
-  const [originalSettings, setOriginalSettings] = useState<any>(null);
-  const [students, setStudents] = useState<any[]>([]);
+  const [settings, setSettings] = useState<D.Settings | null>(null);
+  const [originalSettings, setOriginalSettings] = useState<D.Settings | null>(null);
+  const [students, setStudents] = useState<D.Student[]>([]);
   const [loading, setLoading] = useState(false);
   const [activePane, setActivePane] = useState<SettingsPane>("students");
   const [searchQuery, setSearchQuery] = useState("");
@@ -255,7 +256,7 @@ export default function SettingsPage() {
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentPassword, setNewStudentPassword] = useState("");
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
-  const [editingStudent, setEditingStudent] = useState<any>(null);
+  const [editingStudent, setEditingStudent] = useState<D.Student | null>(null);
 
   // Dynamic Island / Capsule Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -277,7 +278,7 @@ export default function SettingsPage() {
     fetchStudents();
   }, []);
 
-  const fetchStudents = async () => {
+  async function fetchStudents() {
     fetch("/api/students")
       .then((res) => res.json())
       .then(setStudents);
@@ -878,7 +879,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="flex flex-col gap-4">
-                {(settings.ratingTiers || []).map((tier: any, index: number) => (
+                {(settings.ratingTiers || []).map((tier, index: number) => (
                   <AppleGroupedSection
                     key={index}
                     title={`Tier #${index + 1}`}
@@ -887,7 +888,7 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => {
                           const newTiers = settings.ratingTiers.filter(
-                            (_: any, i: number) => i !== index
+                            (_, i: number) => i !== index
                           );
                           setSettings({ ...settings, ratingTiers: newTiers });
                         }}
@@ -1069,7 +1070,7 @@ export default function SettingsPage() {
                   </div>
                 </AppleGroupedRow>
 
-                {(settings.tieredRewards || []).map((reward: any, index: number) => (
+                {(settings.tieredRewards || []).map((reward, index: number) => (
                   <div
                     key={index}
                     className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-3"
@@ -1328,7 +1329,7 @@ export default function SettingsPage() {
                   </div>
                 </AppleGroupedRow>
 
-                {(settings.builderItems || []).map((item: any, index: number) => (
+                {(settings.builderItems || []).map((item, index: number) => (
                   <div
                     key={index}
                     className="flex flex-col gap-3 px-4 py-3.5 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors"
@@ -1338,7 +1339,7 @@ export default function SettingsPage() {
                         type="text"
                         value={item.emoji}
                         onChange={(e) => {
-                          const items = [...settings.builderItems];
+                          const items = [...(settings.builderItems ?? [])];
                           items[index].emoji = e.target.value;
                           setSettings({ ...settings, builderItems: items });
                         }}
@@ -1348,7 +1349,7 @@ export default function SettingsPage() {
                         type="text"
                         value={item.name}
                         onChange={(e) => {
-                          const items = [...settings.builderItems];
+                          const items = [...(settings.builderItems ?? [])];
                           items[index].name = e.target.value;
                           setSettings({ ...settings, builderItems: items });
                         }}
@@ -1358,8 +1359,8 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          const items = settings.builderItems.filter(
-                            (_: any, i: number) => i !== index
+                          const items = (settings.builderItems ?? []).filter(
+                            (_, i: number) => i !== index
                           );
                           setSettings({ ...settings, builderItems: items });
                         }}
@@ -1378,7 +1379,7 @@ export default function SettingsPage() {
                           type="number"
                           value={item.cost}
                           onChange={(e) => {
-                            const items = [...settings.builderItems];
+                            const items = [...(settings.builderItems ?? [])];
                             items[index].cost = Number(e.target.value);
                             setSettings({ ...settings, builderItems: items });
                           }}
@@ -1393,7 +1394,7 @@ export default function SettingsPage() {
                           type="number"
                           value={item.refundOnErase}
                           onChange={(e) => {
-                            const items = [...settings.builderItems];
+                            const items = [...(settings.builderItems ?? [])];
                             items[index].refundOnErase = Number(e.target.value);
                             setSettings({ ...settings, builderItems: items });
                           }}
@@ -1409,7 +1410,7 @@ export default function SettingsPage() {
                           step="0.1"
                           value={item.width}
                           onChange={(e) => {
-                            const items = [...settings.builderItems];
+                            const items = [...(settings.builderItems ?? [])];
                             items[index].width = Number(e.target.value);
                             setSettings({ ...settings, builderItems: items });
                           }}
@@ -1425,7 +1426,7 @@ export default function SettingsPage() {
                           step="0.1"
                           value={item.height}
                           onChange={(e) => {
-                            const items = [...settings.builderItems];
+                            const items = [...(settings.builderItems ?? [])];
                             items[index].height = Number(e.target.value);
                             setSettings({ ...settings, builderItems: items });
                           }}
@@ -1441,7 +1442,7 @@ export default function SettingsPage() {
                           step="0.1"
                           value={item.depth}
                           onChange={(e) => {
-                            const items = [...settings.builderItems];
+                            const items = [...(settings.builderItems ?? [])];
                             items[index].depth = Number(e.target.value);
                             setSettings({ ...settings, builderItems: items });
                           }}
@@ -2012,7 +2013,7 @@ export default function SettingsPage() {
                       </button>
                     </div>
 
-                    {(editingStudent.mannersList || []).map((task: any, index: number) => (
+                    {(editingStudent.mannersList || []).map((task, index: number) => (
                       <div
                         key={index}
                         className="flex items-center gap-3 bg-white border border-slate-200 dark:bg-[#242426] p-2.5 rounded-xl dark:border-white/[0.06]"
@@ -2022,7 +2023,7 @@ export default function SettingsPage() {
                           value={task.task}
                           placeholder="Task Description"
                           onChange={(e) => {
-                            const tasks = [...editingStudent.mannersList];
+                            const tasks = [...(editingStudent.mannersList ?? [])];
                             tasks[index].task = e.target.value;
                             setEditingStudent({ ...editingStudent, mannersList: tasks });
                           }}
@@ -2038,7 +2039,7 @@ export default function SettingsPage() {
                             max="10"
                             value={task.maxStars}
                             onChange={(e) => {
-                              const tasks = [...editingStudent.mannersList];
+                              const tasks = [...(editingStudent.mannersList ?? [])];
                               tasks[index].maxStars = Number(e.target.value);
                               setEditingStudent({ ...editingStudent, mannersList: tasks });
                             }}
@@ -2049,8 +2050,8 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const tasks = editingStudent.mannersList.filter(
-                              (_: any, i: number) => i !== index
+                            const tasks = (editingStudent.mannersList ?? []).filter(
+                              (_, i: number) => i !== index
                             );
                             setEditingStudent({ ...editingStudent, mannersList: tasks });
                           }}

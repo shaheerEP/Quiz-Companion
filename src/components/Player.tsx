@@ -3,6 +3,12 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { PlacedObject } from './ChunkedBlocks';
+
+type CollisionObject = Omit<PlacedObject, 'type'> & { type?: PlacedObject['type'] | 'door' };
+type ModelRefs = Record<'leftArmRef' | 'rightArmRef' | 'leftLegRef' | 'rightLegRef', React.RefObject<THREE.Group | null>>;
+
+export const openDoors = new WeakSet<CollisionObject>();
 
 export const controlsRef = { forward: false, backward: false, left: false, right: false, up: false, down: false };
 
@@ -28,9 +34,15 @@ export function usePlayerKeyboardControls() {
         case 'ShiftLeft': case 'ShiftRight': case 'KeyQ': case 'KeyC': controlsRef.down = false; break;
       }
     };
+    const reset = () => Object.assign(controlsRef, { forward: false, backward: false, left: false, right: false, up: false, down: false });
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', reset);
     return () => {
+      reset();
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', reset);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
@@ -40,17 +52,18 @@ export function usePlayerKeyboardControls() {
 export function MobileDPad({ isFlying }: { isFlying?: boolean }) {
   const baseRef = useRef<HTMLDivElement>(null);
   const [knobPos, setKnobPos] = useState({ x: 0, y: 0 });
-  const isDragging = useRef(false);
+  const pointer = useRef<number | null>(null);
   const maxDistance = 35; // Max pixels the knob can move from center
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    isDragging.current = true;
+    if (pointer.current !== null) return;
+    pointer.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
     updateJoystick(e);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging.current) return;
+    if (pointer.current !== e.pointerId) return;
     updateJoystick(e);
   };
 
@@ -79,8 +92,8 @@ export function MobileDPad({ isFlying }: { isFlying?: boolean }) {
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
-    isDragging.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    if (pointer.current !== e.pointerId) return;
+    pointer.current = null;
     setKnobPos({ x: 0, y: 0 });
     controlsRef.forward = false;
     controlsRef.backward = false;
@@ -93,7 +106,8 @@ export function MobileDPad({ isFlying }: { isFlying?: boolean }) {
       {isFlying && (
         <div className="flex flex-col gap-2">
           <button
-            onPointerDown={(e) => { e.preventDefault(); controlsRef.up = true; }}
+            onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); controlsRef.up = true; }}
+            onLostPointerCapture={() => { controlsRef.up = false; }}
             onPointerUp={(e) => { e.preventDefault(); controlsRef.up = false; }}
             onPointerCancel={(e) => { e.preventDefault(); controlsRef.up = false; }}
             className="w-13 h-13 bg-sky-600/90 active:bg-sky-500 text-white rounded-2xl shadow-xl flex items-center justify-center font-black text-xl border-2 border-white/60 touch-none select-none backdrop-blur-sm transition-transform active:scale-95"
@@ -102,7 +116,8 @@ export function MobileDPad({ isFlying }: { isFlying?: boolean }) {
             ▲
           </button>
           <button
-            onPointerDown={(e) => { e.preventDefault(); controlsRef.down = true; }}
+            onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); controlsRef.down = true; }}
+            onLostPointerCapture={() => { controlsRef.down = false; }}
             onPointerUp={(e) => { e.preventDefault(); controlsRef.down = false; }}
             onPointerCancel={(e) => { e.preventDefault(); controlsRef.down = false; }}
             className="w-13 h-13 bg-amber-600/90 active:bg-amber-500 text-white rounded-2xl shadow-xl flex items-center justify-center font-black text-xl border-2 border-white/60 touch-none select-none backdrop-blur-sm transition-transform active:scale-95"
@@ -117,6 +132,7 @@ export function MobileDPad({ isFlying }: { isFlying?: boolean }) {
         className="w-32 h-32 bg-white/20 backdrop-blur-md border-2 border-white/40 rounded-full flex items-center justify-center touch-none shadow-xl relative cursor-pointer"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onLostPointerCapture={handlePointerUp}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
@@ -150,11 +166,11 @@ interface CachedBlock {
   rotY: number;
   sinRot: number;
   cosRot: number;
-  blockShape?: 'box' | 'wedge' | 'pyramid';
+  blockShape?: PlacedObject['blockShape'];
   type?: string;
   curveness?: number;
   checkId: number;
-  sourceObj?: any;
+  sourceObj?: CollisionObject;
 }
 
 const COLLISION_CELL_SIZE = 3;
@@ -163,7 +179,7 @@ class SpatialCollisionGrid {
   private cells = new Map<string, CachedBlock[]>();
   private queryId = 0;
 
-  constructor(objects: any[]) {
+  constructor(objects: CollisionObject[]) {
     for (let i = 0; i < objects.length; i++) {
       const o = objects[i];
 
@@ -264,7 +280,7 @@ class SpatialCollisionGrid {
     let top = 0;
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
-      if (b.sourceObj?.isOpen) continue;
+      if (b.sourceObj && openDoors.has(b.sourceObj)) continue;
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
         if (b.topY > top) top = b.topY;
       }
@@ -273,7 +289,7 @@ class SpatialCollisionGrid {
   }
 }
 
-export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleMesh, landSize = 50 }: { objects: any[], activeAvatar?: string, drivingVehicle?: any | null, vehicleMesh?: React.ReactNode, landSize?: number }) {
+export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleMesh, landSize = 50 }: { objects: PlacedObject[], activeAvatar?: string, drivingVehicle?: PlacedObject | null, vehicleMesh?: React.ReactNode, landSize?: number }) {
   const groupRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
@@ -292,7 +308,10 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
   const currentYaw = useRef(0);
   const currentPitch = useRef(0.2);
   const targetLookAt = useRef(new THREE.Vector3());
-  const idealCamPos = useRef(new THREE.Vector3());
+  const cameraYaw = useRef(0);
+  const cameraPitch = useRef(0.2);
+  const cameraDistance = useRef(2.8);
+  const cameraHeight = useRef(1.35);
 
   // Memoize spatial collision grid so it only rebuilds when objects change
   const spatialGrid = useMemo(() => new SpatialCollisionGrid(objects), [objects]);
@@ -307,71 +326,53 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
       }
       targetRotation.current = vehicleRot;
       currentYaw.current = vehicleRot;
+      cameraYaw.current = vehicleRot;
       playerState.rotation = vehicleRot;
       logicalY.current = drivingVehicle.y;
     }
   }, [drivingVehicle]);
 
-  // Pointer drag listener to look around in explore mode
+  // Only the finger that started on the canvas can turn the camera. A second
+  // finger operating the joystick must never become the next look sample.
   useEffect(() => {
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
+    let pointer: number | null = null;
     let lastX = 0;
     let lastY = 0;
-    const DRAG_THRESHOLD = 4;
-
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
-      if (target?.closest('button, input, select, textarea, .pointer-events-auto')) {
-        return;
-      }
-      isDragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
+    const down = (e: PointerEvent) => {
+      if (pointer !== null || !(e.target instanceof HTMLCanvasElement)) return;
+      pointer = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
     };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
-      const totalDist = Math.hypot(e.clientX - startX, e.clientY - startY);
-      if (totalDist < DRAG_THRESHOLD) return;
-
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-
       currentYaw.current -= dx * 0.005;
-      currentPitch.current = THREE.MathUtils.clamp(
-        currentPitch.current - dy * 0.003,
-        -0.15,
-        0.65
-      );
+      currentPitch.current = THREE.MathUtils.clamp(currentPitch.current - dy * 0.003, -0.15, 0.65);
     };
-
-    const onPointerUp = () => {
-      isDragging = false;
-    };
-
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    const release = (e: PointerEvent) => { if (pointer === e.pointerId) pointer = null; };
+    const reset = () => { pointer = null; };
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', reset);
     return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', reset);
+      Object.assign(controlsRef, { forward: false, backward: false, left: false, right: false, up: false, down: false });
     };
   }, []);
 
-  useFrame((state, delta) => {
+  useFrame((state, elapsed) => {
     if (!groupRef.current) return;
-
-    // Keep MapControls strictly disabled throughout explore mode
-    if (state.controls && (state.controls as any).enabled) {
-      (state.controls as any).enabled = false;
-    }
+    const delta = Math.min(elapsed, 0.05);
 
     // ─── Initial Spawn: Corner of Bottom Surface (No falling from sky) ───
     if (!initialized.current) {
@@ -405,27 +406,8 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
       playerState.pos.copy(pos.current);
       playerState.rotation = startRot;
 
-      // Snap camera directly behind player at ground level (prevents falling from the sky)
-      const initCamDist = isHelicopter ? 8.5 : drivingVehicle ? 6.0 : 2.8;
-      const initCamHeight = isHelicopter ? 3.5 : drivingVehicle ? 2.5 : 1.35;
-      const cosPitch = Math.cos(0.2);
-      const sinPitch = Math.sin(0.2);
-      const initCamX = startX - Math.sin(startRot) * initCamDist * cosPitch;
-      const initCamZ = startZ - Math.cos(startRot) * initCamDist * cosPitch;
-      const initCamY = startY + initCamHeight + initCamDist * sinPitch;
+      cameraYaw.current = startRot;
       targetLookAt.current.set(startX, startY + 1.1, startZ);
-      idealCamPos.current.set(initCamX, initCamY, initCamZ);
-
-      state.camera.position.set(initCamX, initCamY, initCamZ);
-      state.camera.lookAt(targetLookAt.current);
-
-      if (state.controls) {
-        (state.controls as any).enabled = false;
-        if ((state.controls as any).target) {
-          (state.controls as any).target.copy(targetLookAt.current);
-        }
-      }
-
       initialized.current = true;
     }
 
@@ -500,7 +482,7 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
 
       for (let i = 0; i < nearby.length; i++) {
         const b = nearby[i];
-        if (b.sourceObj?.isOpen) continue; // Walk directly through open doors
+        if (b.sourceObj && openDoors.has(b.sourceObj)) continue; // Walk directly through open doors
 
         const playerMinX = x - r;
         const playerMaxX = x + r;
@@ -509,7 +491,7 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
 
         if (playerMaxX > b.minX && playerMinX < b.maxX &&
             playerMaxZ > b.minZ && playerMinZ < b.maxZ) {
-          
+
           let topY = b.topY;
           const bottomY = b.bottomY;
 
@@ -564,13 +546,13 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
         const maxHelicopterY = Math.max(75, (landSize ?? 50) * 1.5);
         targetY = THREE.MathUtils.clamp(targetY, minHelicopterY, maxHelicopterY);
 
-        let { wallHit: wallHitX } = checkCollision(targetX, pos.current.z, targetY);
+        const { wallHit: wallHitX } = checkCollision(targetX, pos.current.z, targetY);
         if (wallHitX) targetX = pos.current.x;
 
-        let { wallHit: wallHitZ } = checkCollision(pos.current.x, targetZ, targetY);
+        const { wallHit: wallHitZ } = checkCollision(pos.current.x, targetZ, targetY);
         if (wallHitZ) targetZ = pos.current.z;
 
-        let { wallHit: finalWallHit } = checkCollision(targetX, targetZ, targetY);
+        const { wallHit: finalWallHit } = checkCollision(targetX, targetZ, targetY);
         if (finalWallHit) {
           targetX = pos.current.x;
           targetZ = pos.current.z;
@@ -585,18 +567,18 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
         logicalY.current = targetY;
         finalFloorY = targetY;
       } else {
-        let { wallHit: wallHitX } = checkCollision(targetX, pos.current.z, currentY);
+        const { wallHit: wallHitX } = checkCollision(targetX, pos.current.z, currentY);
         if (wallHitX) targetX = pos.current.x;
 
-        let { wallHit: wallHitZ } = checkCollision(pos.current.x, targetZ, currentY);
+        const { wallHit: wallHitZ } = checkCollision(pos.current.x, targetZ, currentY);
         if (wallHitZ) targetZ = pos.current.z;
 
-        let { floorY: compFloorY, wallHit: finalWallHit } = checkCollision(targetX, targetZ, currentY);
+        const { floorY: compFloorY, wallHit: finalWallHit } = checkCollision(targetX, targetZ, currentY);
         finalFloorY = compFloorY;
 
         if (finalWallHit) {
-          let { wallHit: slideX, floorY: floorX } = checkCollision(targetX, pos.current.z, currentY);
-          let { wallHit: slideZ, floorY: floorZ } = checkCollision(pos.current.x, targetZ, currentY);
+          const { wallHit: slideX, floorY: floorX } = checkCollision(targetX, pos.current.z, currentY);
+          const { wallHit: slideZ, floorY: floorZ } = checkCollision(pos.current.x, targetZ, currentY);
           if (!slideX) {
             targetZ = pos.current.z;
             finalFloorY = floorX;
@@ -620,15 +602,14 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
       }
     }
 
-    playerState.pos.copy(pos.current);
-    playerState.rotation = targetRotation.current;
-
     const yDiff = Math.abs(pos.current.y - finalFloorY);
     if (!moving && yDiff < 0.005) {
       pos.current.y = finalFloorY;
     } else {
-      pos.current.y = THREE.MathUtils.lerp(pos.current.y, finalFloorY, Math.min(1, delta * (isHelicopter ? 20 : 15)));
+      pos.current.y = THREE.MathUtils.damp(pos.current.y, finalFloorY, isHelicopter ? 20 : 15, delta);
     }
+    playerState.pos.copy(pos.current);
+    playerState.rotation = targetRotation.current;
 
     // Compute pitch & roll for vehicles
     if (isHelicopter) {
@@ -682,34 +663,25 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
       rightArmRef.current.rotation.x = swing;
     }
 
-    // ─── Responsive Chase Camera Logic ───
-    const camDist = isHelicopter ? 8.5 : drivingVehicle ? 6.0 : 2.8;
-    const camHeight = isHelicopter ? 3.5 : drivingVehicle ? 2.5 : 1.35;
-    const cosPitch = Math.cos(currentPitch.current);
-    const sinPitch = Math.sin(currentPitch.current);
-
-    const idealCamX = pos.current.x - Math.sin(currentYaw.current) * camDist * cosPitch;
-    const idealCamZ = pos.current.z - Math.cos(currentYaw.current) * camDist * cosPitch;
-    const idealCamY = pos.current.y + camHeight + camDist * sinPitch;
-
-    targetLookAt.current.set(pos.current.x, pos.current.y + 1.1, pos.current.z);
-    idealCamPos.current.set(idealCamX, idealCamY, idealCamZ);
-
-    const distToIdeal = state.camera.position.distanceTo(idealCamPos.current);
-    if (!moving && !controlsRef.left && !controlsRef.right && distToIdeal < 0.005) {
-      state.camera.position.copy(idealCamPos.current);
-    } else {
-      const lerpFactor = 1 - Math.exp(-15 * Math.min(delta, 0.1));
-      state.camera.position.lerp(idealCamPos.current, lerpFactor);
-    }
-    state.camera.lookAt(targetLookAt.current);
-
-    if (state.controls) {
-      (state.controls as any).enabled = false;
-      if ((state.controls as any).target) {
-        (state.controls as any).target.copy(targetLookAt.current);
-      }
-    }
+    // Smooth the pivot and angles, then derive both ends of a single rigid
+    // camera arm. Following an unsmoothed target with a lagging camera made
+    // the horizon pitch up and down on stairs and during speed changes.
+    const damp = THREE.MathUtils.damp;
+    const pivot = targetLookAt.current;
+    pivot.x = pos.current.x;
+    pivot.z = pos.current.z;
+    pivot.y = damp(pivot.y, pos.current.y + 1.1, 12, delta);
+    cameraYaw.current = damp(cameraYaw.current, currentYaw.current, 20, delta);
+    cameraPitch.current = damp(cameraPitch.current, currentPitch.current, 20, delta);
+    cameraDistance.current = damp(cameraDistance.current, isHelicopter ? 8.5 : drivingVehicle ? 6 : 2.8, 10, delta);
+    cameraHeight.current = damp(cameraHeight.current, isHelicopter ? 3.5 : drivingVehicle ? 2.5 : 1.35, 10, delta);
+    const radius = cameraDistance.current * Math.cos(cameraPitch.current);
+    state.camera.position.set(
+      pivot.x - Math.sin(cameraYaw.current) * radius,
+      pivot.y + cameraHeight.current - 1.1 + cameraDistance.current * Math.sin(cameraPitch.current),
+      pivot.z - Math.cos(cameraYaw.current) * radius,
+    );
+    state.camera.lookAt(pivot);
   });
 
   return (
@@ -747,7 +719,7 @@ export function Player({ objects, activeAvatar = 'boy', drivingVehicle, vehicleM
 
 // Sub-components for models
 
-function BoyModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: any) {
+function BoyModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: ModelRefs) {
   return (
     <>
       <group position={[0, 1.4, 0]}>
@@ -773,7 +745,7 @@ function BoyModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: any) {
   );
 }
 
-function KnightModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: any) {
+function KnightModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: ModelRefs) {
   return (
     <>
       <group position={[0, 1.4, 0]}>
@@ -816,7 +788,7 @@ function KnightModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: any) 
   );
 }
 
-function RobotModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: any) {
+function RobotModel({ leftArmRef, rightArmRef, leftLegRef, rightLegRef }: ModelRefs) {
   return (
     <>
       <group position={[0, 1.5, 0]}>

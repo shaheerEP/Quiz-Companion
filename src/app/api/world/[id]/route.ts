@@ -22,14 +22,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       landSize: student.landSize || 50,
       builderQuote: settings?.value?.builderQuote || "",
       builderItems: settings?.value?.builderItems || [],
-      customProducts: (student as any).customProducts || [],
+      customProducts: student.customProducts || [],
     });
 
     // Cache at Vercel Edge for 60s with stale-while-revalidate for fast CDN delivery
     response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     return response;
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch world", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to fetch world", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

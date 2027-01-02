@@ -1,4 +1,6 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
+import { scheduleLoad } from "@/lib/client-events";
 
 import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
@@ -24,7 +26,7 @@ const SHOP_ITEMS = [
 
 export default function PetDashboard() {
   const { user, refreshAuth } = useAuth();
-  const [studentData, setStudentData] = useState<any>(null);
+  const [studentData, setStudentData] = useState<D.Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"pet" | "shop" | "inventory">("pet");
   const [actionMessage, setActionMessage] = useState<{text: string, type: 'success'|'error'} | null>(null);
@@ -37,7 +39,7 @@ export default function PetDashboard() {
       // Wait, the AuthContext `user` might have `student` data attached. Let's see.
       const res = await fetch(`/api/students?id=${user.id}`);
       const students = await res.json();
-      const currentStudent = Array.isArray(students) ? (students.find((s: any) => s._id === user.id) || students[0]) : students;
+      const currentStudent = Array.isArray(students) ? (students.find((s) => s._id === user.id) || students[0]) : students;
       if (currentStudent) {
         // Auto-evolve check
         let newLevel = 1;
@@ -68,13 +70,16 @@ export default function PetDashboard() {
   };
 
   useEffect(() => {
-    fetchStudentData();
+    const cancel = scheduleLoad(fetchStudentData);
     // Poll every 20s just in case points update
     const interval = setInterval(fetchStudentData, 20000);
-    return () => clearInterval(interval);
+    return () => {
+      cancel();
+      clearInterval(interval);
+    };
   }, [user]);
 
-  const showMessage = (text: string, type: 'success'|'error') => {
+  function showMessage(text: string, type: 'success'|'error') {
     setActionMessage({ text, type });
     setTimeout(() => setActionMessage(null), 3000);
   };
@@ -150,7 +155,7 @@ export default function PetDashboard() {
 
   const handleEquip = async (itemId: string, type: string) => {
     if (!studentData || !studentData.pet) return;
-    
+
     const newPet = { ...studentData.pet };
     if (type === "hat") {
       newPet.equippedHat = newPet.equippedHat === itemId ? null : itemId; // Toggle
@@ -183,22 +188,25 @@ export default function PetDashboard() {
     );
   }
 
-  const hasPet = !!studentData?.pet?.type;
-  const petDef = hasPet ? PET_TYPES[studentData.pet.type as keyof typeof PET_TYPES] : null;
-  const currentStage = hasPet ? petDef?.stages[studentData.pet.level - 1] : "";
-  const equippedHatIcon = hasPet && studentData.pet.equippedHat ? SHOP_ITEMS.find(i => i.id === studentData.pet.equippedHat)?.icon : null;
-  const equippedEnvIcon = hasPet && studentData.pet.equippedEnvironment ? SHOP_ITEMS.find(i => i.id === studentData.pet.equippedEnvironment)?.icon : null;
+  if (!studentData) return <p role="alert">Could not load your pet. Please reload the page.</p>;
+
+  const pet = studentData.pet;
+  const hasPet = !!pet?.type;
+  const petDef = hasPet ? PET_TYPES[pet?.type as keyof typeof PET_TYPES] : null;
+  const currentStage = hasPet ? petDef?.stages[pet.level - 1] : "";
+  const equippedHatIcon = hasPet && pet?.equippedHat ? SHOP_ITEMS.find(i => i.id === pet?.equippedHat)?.icon : null;
+  const equippedEnvIcon = hasPet && pet?.equippedEnvironment ? SHOP_ITEMS.find(i => i.id === pet?.equippedEnvironment)?.icon : null;
 
   // Next level threshold
   const nextLevelPts = studentData?.pet?.level === 1 ? 500 : studentData?.pet?.level === 2 ? 1500 : null;
-  const levelProgress = nextLevelPts ? Math.min(100, (studentData.lifetimePoints / nextLevelPts) * 100) : 100;
+  const levelProgress = nextLevelPts ? Math.min(100, ((studentData?.lifetimePoints ?? 0) / nextLevelPts) * 100) : 100;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950 text-slate-800 dark:text-gray-100 flex flex-col transition-colors duration-200">
       <Navbar />
 
       <main className="flex-1 p-6 md:p-10 max-w-6xl mx-auto w-full flex flex-col gap-8">
-        
+
         {/* Header & Balance */}
         <div className="flex justify-between items-end">
           <div>
@@ -212,7 +220,7 @@ export default function PetDashboard() {
         </div>
 
         {actionMessage && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
@@ -228,7 +236,7 @@ export default function PetDashboard() {
           <div className="bg-gray-900 border border-gray-800 p-10 rounded-[3rem] shadow-xl text-center">
             <h2 className="text-3xl font-black text-white mb-4">Welcome to the Adoption Center</h2>
             <p className="text-gray-400 mb-10 max-w-2xl mx-auto">Choose your first digital companion. It will grow and evolve as you earn points in your classes!</p>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {Object.entries(PET_TYPES).map(([key, pet]) => (
                 <div key={key} className={`bg-gray-950 border border-gray-800 hover:border-${pet.color}-500/50 p-8 rounded-3xl transition-all cursor-pointer group flex flex-col items-center justify-between`} onClick={() => handleAdopt(key)}>
@@ -245,7 +253,7 @@ export default function PetDashboard() {
         ) : (
           // Pet Dashboard
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
+
             {/* Main Pet Display */}
             <div className="lg:col-span-2 flex flex-col gap-6">
               <div className="bg-gray-900 border border-gray-800 p-10 rounded-[3rem] shadow-xl relative overflow-hidden h-[400px] flex items-center justify-center">
@@ -257,10 +265,10 @@ export default function PetDashboard() {
                 ) : (
                   <div className="absolute inset-0 bg-gradient-to-b from-gray-800/50 to-transparent"></div>
                 )}
-                
+
                 {/* Pet Container */}
                 <div className="relative z-10 flex flex-col items-center">
-                  <motion.div 
+                  <motion.div
                     animate={{ y: [0, -15, 0] }}
                     transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
                     className="relative flex items-center justify-center"
@@ -279,16 +287,16 @@ export default function PetDashboard() {
 
                 <div className="absolute bottom-6 left-8 right-8 flex justify-between items-end">
                   <div className="flex flex-col">
-                    <span className="text-3xl font-black text-white">{studentData.pet.name}</span>
-                    <span className="text-indigo-400 font-bold uppercase tracking-widest text-sm mt-1">Level {studentData.pet.level} {petDef?.name}</span>
+                    <span className="text-3xl font-black text-white">{pet?.name}</span>
+                    <span className="text-indigo-400 font-bold uppercase tracking-widest text-sm mt-1">Level {pet?.level} {petDef?.name}</span>
                   </div>
-                  
+
                   {nextLevelPts && (
                     <div className="w-48 text-right flex flex-col items-end">
                       <span className="text-xs text-gray-400 font-bold mb-2">Evolution Progress</span>
                       <div className="w-full bg-black/50 rounded-full h-3 border border-white/10 overflow-hidden mb-1 relative">
-                        <div 
-                          className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full" 
+                        <div
+                          className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full"
                           style={{ width: `${levelProgress}%` }}
                         ></div>
                       </div>
@@ -307,19 +315,19 @@ export default function PetDashboard() {
             {/* Side Panel (Shop & Inventory) */}
             <div className="flex flex-col gap-4">
               <div className="flex p-2 bg-gray-900 rounded-2xl border border-gray-800">
-                <button 
+                <button
                   onClick={() => setActiveTab("pet")}
                   className={`flex-1 py-3 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${activeTab === 'pet' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-gray-300'}`}
                 >
                   Stats
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveTab("shop")}
                   className={`flex-1 py-3 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${activeTab === 'shop' ? 'bg-indigo-600/20 text-indigo-400' : 'text-gray-500 hover:text-gray-300'}`}
                 >
                   <Store className="w-4 h-4" /> Shop
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveTab("inventory")}
                   className={`flex-1 py-3 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${activeTab === 'inventory' ? 'bg-purple-600/20 text-purple-400' : 'text-gray-500 hover:text-gray-300'}`}
                 >
@@ -342,8 +350,8 @@ export default function PetDashboard() {
                       <div className="flex items-center justify-between bg-gray-950 p-6 rounded-xl border border-gray-800">
                         {petDef?.stages.map((stage, idx) => (
                           <div key={idx} className="flex flex-col items-center gap-2 text-center">
-                            <span className={`text-4xl ${studentData.pet.level > idx ? '' : 'opacity-30 grayscale filter'}`}>{stage}</span>
-                            <span className={`text-xs font-bold ${studentData.pet.level > idx ? 'text-white' : 'text-gray-600'}`}>Lv.{idx + 1}</span>
+                            <span className={`text-4xl ${(pet?.level ?? 0) > idx ? '' : 'opacity-30 grayscale filter'}`}>{stage}</span>
+                            <span className={`text-xs font-bold ${(pet?.level ?? 0) > idx ? 'text-white' : 'text-gray-600'}`}>Lv.{idx + 1}</span>
                           </div>
                         ))}
                       </div>
@@ -362,7 +370,7 @@ export default function PetDashboard() {
                             <p className="font-bold text-white text-sm">{item.name}</p>
                             <p className="text-xs text-yellow-400 font-bold">{item.price} pts</p>
                           </div>
-                          <button 
+                          <button
                             onClick={() => handleBuy(item)}
                             disabled={owned}
                             className={`px-4 py-2 rounded-lg font-bold text-sm transition-all ${owned ? 'bg-gray-800 text-gray-500' : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'}`}
@@ -385,13 +393,13 @@ export default function PetDashboard() {
                       studentData.inventory.map((itemId: string) => {
                         const itemDef = SHOP_ITEMS.find(i => i.id === itemId);
                         if (!itemDef) return null;
-                        const isEquipped = studentData.pet.equippedHat === itemId || studentData.pet.equippedEnvironment === itemId;
-                        
+                        const isEquipped = pet?.equippedHat === itemId || pet?.equippedEnvironment === itemId;
+
                         return (
                           <div key={itemId} className={`bg-gray-950 p-4 rounded-xl border flex flex-col items-center gap-3 transition-colors ${isEquipped ? 'border-purple-500/50 bg-purple-500/5' : 'border-gray-800'}`}>
                             <div className="text-4xl">{itemDef.icon}</div>
                             <p className="font-bold text-white text-xs text-center">{itemDef.name}</p>
-                            <button 
+                            <button
                               onClick={() => handleEquip(itemId, itemDef.type)}
                               className={`w-full py-1.5 rounded-lg text-xs font-bold ${isEquipped ? 'bg-gray-800 text-gray-300' : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/40'}`}
                             >

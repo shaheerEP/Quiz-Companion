@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, Suspense } from "react";
+import { scheduleLoad, useOnlineStatus } from "@/lib/client-events";
 import { useSearchParams, useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
@@ -124,11 +125,11 @@ function SelfRevisionPageInner() {
   const [saving, setSaving] = useState(false);
 
   // Offline & Sync state
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const isOnline = useOnlineStatus();
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [syncNotification, setSyncNotification] = useState<string | null>(null);
-  const [cachedStudents, setCachedStudents] = useState<any[]>([]);
+  const [cachedStudents, setCachedStudents] = useState<import("@/lib/revision-offline").CachedStudentSummary[]>([]);
 
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
@@ -157,13 +158,6 @@ function SelfRevisionPageInner() {
   const [filterSubject, setFilterSubject] = useState("All");
   const [filterStatus, setFilterStatus] = useState<"all" | "due" | "upcoming" | "done">("all");
 
-  // Track online/offline status
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setIsOnline(navigator.onLine);
-    }
-  }, []);
-
   // Fetch student details & cache them
   useEffect(() => {
     let mounted = true;
@@ -177,7 +171,7 @@ function SelfRevisionPageInner() {
     if (navigator.onLine) {
       fetch("/api/students")
         .then((r) => r.json())
-        .then((students: any[]) => {
+        .then((students: import("@/lib/revision-offline").CachedStudentSummary[]) => {
           if (!mounted || !Array.isArray(students)) return;
           const s = students.find((item) => String(item._id) === studentId);
           if (s) {
@@ -224,8 +218,8 @@ function SelfRevisionPageInner() {
             .filter((q) => q.studentId === studentId && q.isSelfRevision && q.action === "CREATE")
             .map((q) => ({
               _id: q.payload.tempId || q.id,
-              front: q.payload.front,
-              back: q.payload.back,
+              front: q.payload.front ?? "",
+              back: q.payload.back ?? "",
               explanation: q.payload.explanation,
               subject: q.payload.subject || "",
               createdAt: new Date(q.createdAt).toISOString(),
@@ -279,20 +273,14 @@ function SelfRevisionPageInner() {
   // Listen for online/offline events
   useEffect(() => {
     const handleOnline = async () => {
-      setIsOnline(true);
       await triggerSync();
     };
 
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
 
     return () => {
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
+
     };
   }, [triggerSync]);
 
@@ -307,12 +295,14 @@ function SelfRevisionPageInner() {
           if (meta.rewindDays) setStudentRewindDays(meta.rewindDays);
         }
       });
-      fetchNotes();
-    } else {
-      setLoading(false);
     }
+    const cancel = scheduleLoad(() => {
+      if (studentId) fetchNotes();
+      else setLoading(false);
+    });
 
     return () => {
+      cancel();
       mounted = false;
     };
   }, [studentId, fetchNotes, studentName]);

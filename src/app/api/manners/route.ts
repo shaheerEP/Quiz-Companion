@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const token = searchParams.get("token");
 
     await connectToDatabase();
-    
+
     let targetStudentId = studentId;
     if (token) {
       try {
@@ -25,16 +25,16 @@ export async function GET(req: Request) {
 
     const student = await Student.findById(targetStudentId).select("mannersList mannersEnabled name").lean();
     if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    
+
     // Parent fetching details via token
     if (token) {
        const mannersList = student.mannersList || [];
-       
+
        const startOfDay = new Date();
        startOfDay.setHours(0, 0, 0, 0);
-       
+
        const todayLog = await MannersLog.findOne({ studentId: targetStudentId, date: { $gte: startOfDay } }).lean();
-       
+
        return NextResponse.json({ student, mannersList, todayLog });
     }
 
@@ -44,8 +44,8 @@ export async function GET(req: Request) {
     res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
     return res;
 
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch manners logs", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to fetch manners logs", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -72,11 +72,11 @@ export async function POST(req: Request) {
 
     let totalScore = 0;
     let maxScore = 0;
-    tasks.forEach((t: any) => {
+    tasks.forEach((t: { stars: number; maxStars: number }) => {
       totalScore += Number(t.stars);
       maxScore += Number(t.maxStars);
     });
-    
+
     const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
 
     const log = await MannersLog.findOneAndUpdate(
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json(log);
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to save manners log", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to save manners log", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

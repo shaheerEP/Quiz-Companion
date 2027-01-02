@@ -36,7 +36,7 @@ interface SpinnerWheelModalProps {
   isOpen: boolean;
   onClose: () => void;
   storageKey: string;
-  settings?: Record<string, unknown> | null;
+  settings?: import("@/lib/dashboard-types").Settings | null;
   mode: "teacher" | "student";
   studentNames?: string[];
 }

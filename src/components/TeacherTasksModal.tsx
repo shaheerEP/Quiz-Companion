@@ -1,4 +1,6 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
+import { scheduleLoad } from "@/lib/client-events";
 
 import React, { useState, useEffect } from "react";
 import { Check, Trash2, Plus, X, Sparkles, Repeat, Award, CheckCircle2, User, Users } from "lucide-react";
@@ -18,8 +20,8 @@ interface TaskItem {
 interface TeacherTasksModalProps {
   isOpen: boolean;
   onClose: () => void;
-  student: any;
-  onStudentUpdated?: (updatedStudent: any) => void;
+  student: D.Student;
+  onStudentUpdated?: (updatedStudent: D.Student) => void;
 }
 
 export default function TeacherTasksModal({
@@ -56,8 +58,10 @@ export default function TeacherTasksModal({
 
   useEffect(() => {
     if (isOpen && student?._id) {
-      fetchTasks();
-      setStatusMessage(null);
+      return scheduleLoad(() => {
+        setStatusMessage(null);
+        fetchTasks();
+      });
     }
   }, [isOpen, student?._id]);
 

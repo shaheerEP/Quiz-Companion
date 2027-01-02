@@ -1,4 +1,5 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, use, useRef, useMemo } from "react";
 import { useParams } from "next/navigation";
@@ -7,8 +8,9 @@ import { Sky, MapControls, Html, Text, BakeShadows, Instances, Instance } from "
 import * as THREE from "three";
 import { motion } from "framer-motion";
 import { Copy, Check, Gamepad2, X, LogIn, LogOut } from "lucide-react";
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
-import { Player, usePlayerKeyboardControls, MobileDPad, playerState } from "@/components/Player";
+import { openDoors, Player, usePlayerKeyboardControls, MobileDPad, playerState } from "@/components/Player";
 import { CameraBounds } from "@/components/CameraBounds";
 import { HelicopterModel } from "@/components/HelicopterModel";
 import { getCurvedGeometry, getRoofGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
@@ -92,7 +94,7 @@ function LargeRoofBlock({ data }: { data: PlacedObject }) {
 }
 
 function InteractiveDoor({ data, isExploreMode }: { data: PlacedObject; isExploreMode?: boolean }) {
-  const [isOpen, setIsOpen] = useState(Boolean(data.isOpen));
+  const [isOpen, setIsOpen] = useState(openDoors.has(data));
   const [showUI, setShowUI] = useState(false);
   const frameCount = useRef(0);
 
@@ -116,14 +118,15 @@ function InteractiveDoor({ data, isExploreMode }: { data: PlacedObject; isExplor
     }
   });
 
-  const handleToggle = (e?: any) => {
+  const handleToggle = (e?: { stopPropagation(): void }) => {
     if (e?.stopPropagation) e.stopPropagation();
     const newIsOpen = !isOpen;
     setIsOpen(newIsOpen);
-    data.isOpen = newIsOpen;
+    if (newIsOpen) openDoors.add(data);
+    else openDoors.delete(data);
   };
 
-  const handleDoubleClick = (e: any) => {
+  const handleDoubleClick = (e: { stopPropagation(): void }) => {
     if (!isExploreMode) return;
     if (e?.stopPropagation) e.stopPropagation();
     handleToggle(e);
@@ -148,10 +151,10 @@ function InteractiveDoor({ data, isExploreMode }: { data: PlacedObject; isExplor
           <meshStandardMaterial color="#fbbf24" />
         </mesh>
       </group>
-      
+
       {showUI && (
         <Html position={[0, 1.3, 0]} center zIndexRange={[100, 0]}>
-          <button 
+          <button
             onClick={handleToggle}
             className="bg-sky-600/90 text-white text-xs font-bold px-3 py-2 rounded-lg pointer-events-auto hover:bg-sky-500 whitespace-nowrap shadow-xl border border-sky-300 transition-all cursor-pointer select-none"
           >
@@ -189,7 +192,7 @@ function InteractiveVehicle({ data, onEnterVehicle, isExploreMode, children }: {
       {children}
       {showUI && (
         <Html position={[data.x, data.y + 1.5, data.z]} center zIndexRange={[100, 0]}>
-          <button 
+          <button
             onClick={(e) => { e.stopPropagation(); onEnterVehicle(); }}
             className="bg-amber-500 text-white p-2.5 rounded-full pointer-events-auto hover:bg-amber-400 shadow-xl border-2 border-white transition-transform hover:scale-110 cursor-pointer"
             title="Enter Vehicle"
@@ -202,14 +205,14 @@ function InteractiveVehicle({ data, onEnterVehicle, isExploreMode, children }: {
   );
 }
 
-function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: PlacedObject, itemDef: any, onEnterVehicle?: () => void, isExploreMode?: boolean }) {
+function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: PlacedObject, itemDef: D.ShopItem | undefined, onEnterVehicle?: () => void, isExploreMode?: boolean }) {
   const w = itemDef?.width ?? 1;
   const h = itemDef?.height ?? 1;
   const d = itemDef?.depth ?? 1;
   // Position the item so its base sits on the ground (y=0 means bottom of item is at y=-0.5)
   const yPos = data.y + (h / 2) - 0.5;
 
-  const handleClick = (e: any) => {
+  const handleClick = (e: { stopPropagation(): void }) => {
     e.stopPropagation();
   };
 
@@ -224,7 +227,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
   };
 
   // Helper to wrap custom geometry
-  const ModelWrapper = ({ children }: { children: React.ReactNode }) => wrapIfVehicle(
+  const wrapModel = (children: React.ReactNode) => wrapIfVehicle(
     <group position={[data.x, data.y - 0.5, data.z]} rotation={[0, data.rotationY || 0, 0]} onClick={handleClick}>
       {children}
     </group>
@@ -233,9 +236,8 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
   // Custom Product rendering (compound blocks designed by student)
   if (itemDef?.isCustomProduct || (itemDef?.blocks && itemDef.blocks.length > 0)) {
     const blocks = itemDef.blocks || [];
-    return (
-      <ModelWrapper>
-        {blocks.map((b: any, bIdx: number) => {
+    return wrapModel(<>
+        {blocks.map((b, bIdx: number) => {
           const bw = b.width ?? b.w ?? 1;
           const bh = b.thickness ?? b.h ?? 1;
           const bd = b.depth ?? b.d ?? 1;
@@ -292,8 +294,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           );
         })}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   const renderAnimal = (bodyColor: string, bodyArgs: [number,number,number], headColor: string, headArgs: [number,number,number], headPos: [number,number,number], legColor: string, legArgs: [number,number,number], hasHorns?: boolean, hornColor?: string) => {
@@ -302,9 +303,8 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
     const legX = bw/2 - lw/2;
     const legZ = bd/2 - ld/2;
     const bodyY = lh + bh/2;
-    
-    return (
-      <ModelWrapper>
+
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, bodyY, 0]} castShadow receiveShadow>
           <boxGeometry args={bodyArgs} />
@@ -338,8 +338,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </>
         )}
-      </ModelWrapper>
-    );
+      </>);
   };
 
   const name = itemDef?.name?.toLowerCase() || "";
@@ -353,8 +352,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
   });
 
   if (isMatch("street_light", "street light", "💡")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Base */}
         <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.2, 0.3, 0.5, 8]} />
@@ -371,13 +369,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.5} roughness={0.2} transparent opacity={0.85} />
         </mesh>
         <pointLight position={[0, 3.2, 0]} intensity={0.8} distance={4} color="#fef08a" decay={2} />
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("fountain", "fountain", "⛲")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Base Pool - octagonal */}
         <mesh position={[0, 0.15, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[1.4, 1.5, 0.3, 8]} />
@@ -424,13 +420,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           );
         })}
         <pointLight position={[0, 1.5, 0]} intensity={0.3} distance={3} color="#bae6fd" decay={2} />
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("park_bench", "park bench")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 0.8]} />
           <meshStandardMaterial color="#a16207" />
@@ -446,13 +440,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#111827" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("gazebo", "gazebo", "🛖")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Base */}
         <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[2.0, 2.0, 0.2, 8]} />
@@ -473,13 +465,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <coneGeometry args={[2.2, 1.5, 8]} />
           <meshStandardMaterial color="#4b5563" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("fire_pit", "fire pit", "🔥")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Stone Ring */}
         <mesh position={[0, 0.2, 0]} rotation={[Math.PI/2, 0, 0]} castShadow receiveShadow>
           <torusGeometry args={[0.6, 0.2, 8, 16]} />
@@ -504,13 +494,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <meshStandardMaterial color="#ef4444" emissive="#f97316" emissiveIntensity={1.5} transparent opacity={0.85} />
         </mesh>
         <pointLight position={[0, 1, 0]} intensity={1.2} distance={4} color="#fb923c" decay={2} />
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("picnic_table", "picnic table")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Table Top */}
         <mesh position={[0, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.2, 0.1, 0.8]} />
@@ -534,13 +522,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
            <boxGeometry args={[0.1, 1.0, 1.4]} />
            <meshStandardMaterial color="#92400e" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("hedge", "hedge")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Main body */}
         <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.8, 1.0, 0.6]} />
@@ -560,13 +546,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#14532d" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bird_bath", "bird bath")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Square Base */}
         <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.1, 0.5]} />
@@ -611,13 +595,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <coneGeometry args={[0.015, 0.04, 4]} />
           <meshStandardMaterial color="#ea580c" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("mailbox", "mailbox", "📫")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Post */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 1.0, 0.1]} />
@@ -633,13 +615,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.02, 0.2, 0.05]} />
           <meshStandardMaterial color="#ef4444" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("trash_can", "trash can", "🗑️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.3, 0.25, 1.0, 16]} />
           <meshStandardMaterial color="#374151" />
@@ -648,13 +628,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <cylinderGeometry args={[0.32, 0.32, 0.1, 16]} />
           <meshStandardMaterial color="#111827" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("flower", "flower", "🌸")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Stem */}
         <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.05, 0.05, 0.5, 8]} />
@@ -675,17 +653,14 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           );
         })}
-      </ModelWrapper>
-    );
+      </>);
   }
 
-
   if (isMatch("grass_field", "grass field", "🌿")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Scattered small grass blades */}
         {[
-          [-0.3, 0, -0.3], [0.2, 0, -0.4], [-0.4, 0, 0.2], 
+          [-0.3, 0, -0.3], [0.2, 0, -0.4], [-0.4, 0, 0.2],
           [0.3, 0, 0.3], [0, 0, 0], [0.4, 0, -0.1], [-0.1, 0, 0.4]
         ].map((pos, i) => (
           <group key={i} position={pos as [number, number, number]} rotation={[0, (i * Math.PI) / 3, 0]}>
@@ -703,14 +678,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
-
   if (isMatch("cat", "cat", "🐈")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.3, 0.3, 0.6]} />
@@ -747,13 +719,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#d97706" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("horse", "horse", "🐎")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.8, 1.6]} />
@@ -819,13 +789,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("cow", "cow", "🐄")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body (White Base) */}
         <mesh position={[0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 0.8, 1.6]} />
@@ -844,7 +812,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.4, 0.02, 0.6]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        
+
         {/* Udder */}
         <mesh position={[0, 0.75, -0.2]} castShadow receiveShadow>
           <boxGeometry args={[0.4, 0.15, 0.4]} />
@@ -920,13 +888,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("goat", "goat", "🐐")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.6, 1.0]} />
@@ -996,13 +962,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("pig", "pig", "🐖")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.7, 0.6, 1.1]} />
@@ -1054,13 +1018,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("dog", "dog", "🐕")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.35, 0.35, 0.7]} />
@@ -1116,13 +1078,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#854d0e" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("chicken", "chicken", "🐓")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.25, 0.25, 0.35]} />
@@ -1181,13 +1141,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("stool", "stool")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Seat */}
         <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
@@ -1205,13 +1163,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("sofa", "sofa", "🛋️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Base / Seat */}
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.3, 0.8]} />
@@ -1250,13 +1206,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#1f2937" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bench", "bench", "")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 0.8]} />
           <meshStandardMaterial color="#8B5A2B" />
@@ -1271,13 +1225,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#4b5563" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("table_and_chair", "table and chair")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Table */}
         <mesh position={[0, 0.9, -0.4]} castShadow receiveShadow>
           <boxGeometry args={[1.5, 0.1, 1.0]} />
@@ -1304,13 +1256,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#8B5A2B" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("chair", "chair")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Seat */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.1, 0.6]} />
@@ -1331,13 +1281,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#451a03" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bookshelf", "bookshelf", "📚")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Main Frame */}
         <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 2.5, 0.6]} />
@@ -1365,8 +1313,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (itemId === "door" || (!isMatch("wardrobe") && isMatch("door", "door", "🚪"))) {
@@ -1374,8 +1321,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
   }
 
   if (itemId === "wardrobe" || (itemId !== "door" && !name.includes("door") && isMatch("wardrobe", "wardrobe", "🗄️"))) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Frame */}
         <mesh position={[0, 1.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 2.8, 1.0]} />
@@ -1400,13 +1346,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <cylinderGeometry args={[0.02, 0.02, 0.3]} />
           <meshStandardMaterial color="#d1d5db" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("table", "table")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.1, 2.0]} />
           <meshStandardMaterial color="#8B5A2B" />
@@ -1417,13 +1361,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#8B5A2B" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("window", "window", "🪟")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Frame Outer */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.8, 0.1]} />
@@ -1444,13 +1386,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.8, 0.05, 0.15]} />
           <meshStandardMaterial color="#e5e7eb" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bed", "bed", "🛏️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.4, 0.2, 1.9]} />
           <meshStandardMaterial color="#eff6ff" />
@@ -1467,30 +1407,25 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.8, 0.1, 0.4]} />
           <meshStandardMaterial color="#ffffff" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bush", "bush", "🌿")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <dodecahedronGeometry args={[0.5, 1]} />
           <meshStandardMaterial color="#22c55e" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("rock", "rock", "🪨")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <dodecahedronGeometry args={[0.5, 0]} />
           <meshStandardMaterial color="#6b7280" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("tree", "pine", "oak", "palm", "🌲", "🌳", "🌴")) {
@@ -1498,12 +1433,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
     const isSmall = isMatch("small");
     const isOak = isMatch("oak", "🌳");
     const isPalm = isMatch("palm", "🌴");
-    
+
     // Pine tree (default)
     if (!isOak && !isPalm) {
       const scale = isBig ? 1.5 : isSmall ? 0.8 : 1.0;
-      return (
-        <ModelWrapper>
+      return wrapModel(<>
           <group scale={[scale, scale, scale]}>
             {/* Trunk */}
             <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
@@ -1522,15 +1456,13 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
               </mesh>
             )}
           </group>
-        </ModelWrapper>
-      );
+        </>);
     }
-    
+
     // Oak Tree
     if (isOak) {
       const scale = isBig ? 1.5 : isSmall ? 0.7 : 1.0;
-      return (
-        <ModelWrapper>
+      return wrapModel(<>
           <group scale={[scale, scale, scale]}>
             <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[0.25, 0.3, 1.2, 8]} />
@@ -1541,14 +1473,12 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
               <meshStandardMaterial color="#15803d" />
             </mesh>
           </group>
-        </ModelWrapper>
-      );
+        </>);
     }
 
     // Palm Tree
     if (isPalm) {
-      return (
-        <ModelWrapper>
+      return wrapModel(<>
           <group scale={[1.2, 1.2, 1.2]}>
              <mesh position={[0, 1.2, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
                <cylinderGeometry args={[0.15, 0.2, 2.5, 8]} />
@@ -1562,16 +1492,12 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
                 </mesh>
              ))}
           </group>
-        </ModelWrapper>
-      )
+        </>);
     }
   }
 
-  
-
   if (isMatch("car", "car", "🚗")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Body */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.5, 0.4, 0.8]} />
@@ -1589,19 +1515,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             <meshStandardMaterial color="#1f2937" />
           </mesh>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("lemborgini", "lemborgini", "🏎️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Chassis / Lower Body */}
         <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.8, 0.2, 1.4]} />
           <meshStandardMaterial color="#06b6d4" />
         </mesh>
-        
+
         {/* Front slope (Hood) */}
         <mesh position={[-0.8, 0.4, 0]} rotation={[0, 0, 0.15]} castShadow receiveShadow>
           <boxGeometry args={[1.2, 0.2, 1.3]} />
@@ -1619,7 +1543,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[1.0, 0.25, 1.0]} />
           <meshStandardMaterial color="#1e293b" />
         </mesh>
-        
+
         {/* Windshield */}
         <mesh position={[-0.6, 0.6, 0]} rotation={[0, 0, 0.4]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.25, 1.0]} />
@@ -1690,19 +1614,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.05, 0.05, 0.4]} />
           <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={1} />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("defender", "defender", "🚙")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Chassis / Lower Body */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.6, 0.6, 1.4]} />
           <meshStandardMaterial color="#475569" />
         </mesh>
-        
+
         {/* Front Hood */}
         <mesh position={[-0.8, 0.85, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 0.1, 1.35]} />
@@ -1714,7 +1636,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[1.6, 0.6, 1.35]} />
           <meshStandardMaterial color="#0f172a" />
         </mesh>
-        
+
         {/* Windows / Glass */}
         {/* Windshield */}
         <mesh position={[-0.51, 1.0, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
@@ -1741,7 +1663,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[1.6, 0.05, 1.35]} />
           <meshStandardMaterial color="#475569" />
         </mesh>
-        
+
         {/* Roof Rails */}
         <mesh position={[0.3, 1.36, 0.5]} castShadow receiveShadow>
           <boxGeometry args={[1.4, 0.05, 0.05]} />
@@ -1843,19 +1765,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.1, 0.15, 1.4]} />
           <meshStandardMaterial color="#1e293b" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("truck", "truck", "🛻")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Chassis / Lower Body Frame */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[3.2, 0.3, 1.2]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        
+
         {/* Cabin */}
         <mesh position={[-1.0, 1.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.0, 1.3, 1.3]} />
@@ -1867,7 +1787,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[1.05, 0.1, 1.35]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
-        
+
         {/* Windshield */}
         <mesh position={[-1.51, 1.3, 0]} rotation={[0, 0, 0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.05, 0.6, 1.1]} />
@@ -1894,7 +1814,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.2, 0.2, 1.4]} />
           <meshStandardMaterial color="#fbbf24" />
         </mesh>
-        
+
         {/* Headlights */}
         <mesh position={[-1.66, 0.4, 0.5]} castShadow>
           <boxGeometry args={[0.05, 0.1, 0.2]} />
@@ -1981,32 +1901,30 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <meshStandardMaterial color="#94a3b8" />
         </mesh>
 
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bike", "bike", "🏍️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Main Body (Fairing and Gas Tank) */}
         {/* Lower Fairing */}
         <mesh position={[0, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.6, 0.4, 0.5]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Gas Tank */}
         <mesh position={[0.2, 0.7, 0]} rotation={[0, 0, -0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.7, 0.3, 0.45]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Front Cowl / Nose */}
         <mesh position={[-0.7, 0.65, 0]} rotation={[0, 0, 0.2]} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.4, 0.48]} />
           <meshStandardMaterial color="#dc2626" />
         </mesh>
-        
+
         {/* Tail Section */}
         <mesh position={[0.8, 0.65, 0]} rotation={[0, 0, -0.15]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.25, 0.35]} />
@@ -2051,7 +1969,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <cylinderGeometry args={[0.03, 0.03, 0.8, 8]} />
           <meshStandardMaterial color="#cbd5e1" />
         </mesh>
-        
+
         {/* Rear Swingarm */}
         <mesh position={[0.5, 0.25, 0.15]} rotation={[0, 0, -0.1]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 0.05, 0.05]} />
@@ -2115,19 +2033,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           </mesh>
         </group>
 
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("bus", "bus", "🚌")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Main Body */}
         <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
           <boxGeometry args={[4.8, 1.4, 1.4]} />
           <meshStandardMaterial color="#ffffff" /> {/* White body */}
         </mesh>
-        
+
         {/* Lower Front / Bumper area */}
         <mesh position={[-2.42, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.05, 0.5, 1.4]} />
@@ -2257,19 +2173,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <meshStandardMaterial color="#94a3b8" />
         </mesh>
 
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("jeep", "jeep", "🛻")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Main Body Lower */}
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.4, 0.5, 1.2]} />
           <meshStandardMaterial color="#9333ea" /> {/* Purple */}
         </mesh>
-        
+
         {/* Hood */}
         <mesh position={[-0.8, 0.8, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.8, 0.2, 1.2]} />
@@ -2281,7 +2195,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.05, 0.4, 1.2]} />
           <meshStandardMaterial color="#9333ea" />
         </mesh>
-        
+
         {/* Grill Slots (7 vertical slots) */}
         {[-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((zPos, idx) => (
           <mesh key={idx} position={[-1.22, 0.65, zPos]} castShadow>
@@ -2429,21 +2343,17 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
             </mesh>
           </group>
         ))}
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("helicopter", "helicopter", "🚁")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         <HelicopterModel color={data.color || "#0284c7"} isSpinning={isExploreMode} />
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("lamp", "lamp", "🏮")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Post */}
         <mesh position={[0, 1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.05, 0.1, 2, 8]} />
@@ -2459,13 +2369,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <cylinderGeometry args={[0.25, 0.25, 0.05, 8]} />
           <meshStandardMaterial color="#4b5563" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("fence", "fence", "🏗️")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Posts */}
         <mesh position={[-0.6, 0.4, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 0.8, 0.1]} />
@@ -2484,13 +2392,11 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[1.4, 0.1, 0.05]} />
           <meshStandardMaterial color="#8B5A2B" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   if (isMatch("fence-side", "fence side", "🚧")) {
-    return (
-      <ModelWrapper>
+    return wrapModel(<>
         {/* Posts */}
         <mesh position={[0, 0.4, -0.6]} castShadow receiveShadow>
           <boxGeometry args={[0.1, 0.8, 0.1]} />
@@ -2509,8 +2415,7 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
           <boxGeometry args={[0.05, 0.1, 1.4]} />
           <meshStandardMaterial color="#8B5A2B" />
         </mesh>
-      </ModelWrapper>
-    );
+      </>);
   }
 
   // Fallback for custom teacher items: box with emoji
@@ -2539,7 +2444,7 @@ export default function WorldViewer() {
   const routeParams = useParams();
   const id = (routeParams?.id as string) || "";
 
-  const [worldData, setWorldData] = useState<any>(null);
+  const [worldData, setWorldData] = useState<{builderItems: D.ShopItem[]; customProducts: D.ShopItem[]; builderQuote?: string; landSize: number; activeAvatar?: string} | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -2557,8 +2462,8 @@ export default function WorldViewer() {
         const data = await res.json();
         setWorldData(data);
         setObjects(data.worldBlocks || []);
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
       } finally {
         setLoading(false);
       }
@@ -2581,14 +2486,14 @@ export default function WorldViewer() {
   if (error || !worldData) return (
     <div className="min-h-screen bg-sky-100 flex items-center justify-center flex-col gap-4">
       <div className="text-rose-500 font-bold text-xl">{error || "World not found"}</div>
-      <a href="/" className="bg-sky-500 text-white px-4 py-2 rounded-lg font-bold">Return Home</a>
+      <Link href="/" className="bg-sky-500 text-white px-4 py-2 rounded-lg font-bold">Return Home</Link>
     </div>
   );
 
-    const shopItems: any[] = worldData.builderItems || [];
-  const customProducts: any[] = worldData.customProducts || [];
-  const allItems = useMemo(() => {
-    const customAsItems = customProducts.map((p: any) => ({
+    const shopItems: D.ShopItem[] = worldData.builderItems || [];
+  const customProducts = worldData.customProducts || [];
+  const allItems: D.ShopItem[] = (() => {
+    const customAsItems = customProducts.map((p) => ({
       id: p.id,
       name: p.name,
       emoji: p.emoji || "📦",
@@ -2601,8 +2506,7 @@ export default function WorldViewer() {
       blocks: p.blocks || [],
     }));
     return [...shopItems, ...customAsItems];
-  }, [shopItems, customProducts]);
-
+  })();
 
   const handleEnterVehicle = (obj: PlacedObject) => {
     setDrivingVehicle(obj);
@@ -2612,7 +2516,7 @@ export default function WorldViewer() {
     if (!drivingVehicle) return;
     const newPos = playerState.pos;
     const newRot = playerState.rotation + Math.PI / 2;
-    
+
     // Create new object list with updated vehicle
     const updatedObjects = objects.map(o => o === drivingVehicle ? { ...o, x: newPos.x, y: newPos.y, z: newPos.z, rotationY: newRot } : o);
     setObjects(updatedObjects);
@@ -2622,7 +2526,6 @@ export default function WorldViewer() {
   return (
     <div className="h-screen bg-sky-100 flex flex-col relative overflow-hidden">
       <div className="absolute top-0 left-0 right-0 z-50"><Navbar /></div>
-
 
       {/* Top Right Actions */}
       <div className="absolute top-24 right-4 md:right-6 z-10 flex flex-col items-end gap-2">
@@ -2681,7 +2584,7 @@ export default function WorldViewer() {
                 <ChunkedBlocks objects={objects} textures={TEXTURES} />
 
                 {items.map((obj, idx) => {
-                  const itemDef = allItems.find((i: any) => i.id === obj.itemId);
+                  const itemDef = allItems.find((i) => i.id === obj.itemId);
                   if (obj === drivingVehicle) return null;
                   return <ItemObject key={idx} data={obj} itemDef={itemDef} onEnterVehicle={() => handleEnterVehicle(obj)} isExploreMode={isExploreMode} />;
                 })}
@@ -2689,26 +2592,26 @@ export default function WorldViewer() {
             );
           })()}
 
-          {isExploreMode && <Player 
-            objects={objects.filter(o => o !== drivingVehicle)} 
-            activeAvatar={worldData.activeAvatar || 'boy'} 
+          {isExploreMode && <Player
+            objects={objects.filter(o => o !== drivingVehicle)}
+            activeAvatar={worldData.activeAvatar || 'boy'}
             landSize={worldData.landSize ?? 50}
             drivingVehicle={drivingVehicle}
             vehicleMesh={
-              drivingVehicle ? 
-              <ItemObject 
-                data={{ ...drivingVehicle, x: 0, y: 0.5, z: 0, rotationY: 0 }} 
-                itemDef={allItems.find((i: any) => i.id === drivingVehicle.itemId)} 
+              drivingVehicle ?
+              <ItemObject
+                data={{ ...drivingVehicle, x: 0, y: 0.5, z: 0, rotationY: 0 }}
+                itemDef={allItems.find((i) => i.id === drivingVehicle.itemId)}
               /> : undefined
             }
           />}
 
           {!isExploreMode && (
-            <MapControls 
-              makeDefault 
-              maxPolarAngle={Math.PI / 2 - 0.05} 
-              enablePan={true} 
-              rotateSpeed={0.5} 
+            <MapControls
+              makeDefault
+              maxPolarAngle={Math.PI / 2 - 0.05}
+              enablePan={true}
+              rotateSpeed={0.5}
               maxDistance={(worldData.landSize ?? 50) * 1.5}
             />
           )}

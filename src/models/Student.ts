@@ -46,8 +46,8 @@ export interface IStudent extends Document {
     type: string;
     name: string;
     level: number;
-    equippedHat?: string;
-    equippedEnvironment?: string;
+    equippedHat?: string | null;
+    equippedEnvironment?: string | null;
   };
   inventory: string[];
   customColors: string[];
@@ -62,13 +62,18 @@ export interface IStudent extends Document {
   lastDailyReset?: Date;
   assignedGame?: 'pet' | 'builder';
   landSize: number;
+  builderVersion?: string;
   worldBlocks: Array<{
+    _id?: mongoose.Types.ObjectId;
     x: number;
     y: number;
     z: number;
     color: string;
     type?: 'block' | 'item' | 'roof' | 'large-roof';
     itemId?: string;
+    paidCost?: number;
+    rotationX?: number;
+    rotationZ?: number;
     rotationY?: number;
     thickness?: number;
     depth?: number;
@@ -142,6 +147,7 @@ const StudentSchema = new Schema<IStudent>(
     lastDailyReset: { type: Date },
     assignedGame: { type: String, enum: ['pet', 'builder'], default: 'pet' },
     landSize: { type: Number, default: 50 },
+    builderVersion: String,
     worldBlocks: {
       type: [
         {
@@ -151,6 +157,9 @@ const StudentSchema = new Schema<IStudent>(
           color: String,
           type: { type: String, default: 'block' },
           itemId: String,
+          paidCost: Number,
+          rotationX: Number,
+          rotationZ: Number,
           rotationY: { type: Number, default: 0 },
           thickness: { type: Number, default: 1 },
           depth: { type: Number, default: 1 },

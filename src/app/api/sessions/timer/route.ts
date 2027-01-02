@@ -42,8 +42,8 @@ export async function PUT(req: Request) {
 
     await session.save();
     return NextResponse.json(session);
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to update timer", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to update timer", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get("sessionId");
-    
+
     if (!sessionId) return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
 
     await connectToDatabase();
@@ -63,14 +63,14 @@ export async function GET(req: Request) {
       .lean();
     if (!session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
 
-    return NextResponse.json({ 
-      isTimerRunning: session.isTimerRunning, 
+    return NextResponse.json({
+      isTimerRunning: session.isTimerRunning,
       currentTimerStartTime: session.currentTimerStartTime,
       stoppedByStudent: session.stoppedByStudent,
       studentStopTime: session.studentStopTime,
       lastQuestionResult: session.lastQuestionResult || null
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json({ error: "Failed to fetch timer state" }, { status: 500 });
   }
 }

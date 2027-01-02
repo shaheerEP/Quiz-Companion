@@ -9,12 +9,11 @@ export async function GET() {
     const cookieStore = await cookies();
     const authCookie = cookieStore.get("auth_session");
     if (!authCookie) return NextResponse.json(null);
-    
+
     const session = JSON.parse(Buffer.from(authCookie.value, "base64").toString());
     if (session.role === "student") {
       await connectToDatabase();
-      // Exclude heavy worldBlocks and notes/tasks to keep payload and CPU serialization minimal
-      const student = await Student.findById(session.id).select("-worldBlocks -notes -tasks");
+      const student = await Student.findById(session.id).select("-password -worldBlocks -customProducts -notes -notesText -tasks");
       if (student) {
         const prevDaily = student.lastDailyReset;
         const prevWeekly = student.lastWeeklyReset;

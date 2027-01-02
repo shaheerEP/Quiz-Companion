@@ -60,7 +60,7 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-export function normalizeSpinnerSettings(raw?: Record<string, unknown> | null): NormalizedSpinnerSettings {
+export function normalizeSpinnerSettings(raw?: Partial<import("@/models/Settings").ISettingsValue> | null): NormalizedSpinnerSettings {
   const maxDuration = clampInt(
     raw?.spinnerMaxDuration,
     1,

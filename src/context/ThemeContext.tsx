@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { scheduleLoad } from "@/lib/client-events";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -19,7 +20,6 @@ const ThemeContext = createContext<ThemeContextType>({
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("system");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
-  const [mounted, setMounted] = useState(false);
 
   const applyTheme = (targetTheme: ThemeMode) => {
     if (typeof window === "undefined") return;
@@ -47,10 +47,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    setMounted(true);
     const savedTheme = (localStorage.getItem("quiz_companion_theme") as ThemeMode) || "system";
-    setThemeState(savedTheme);
-    applyTheme(savedTheme);
+    const cancel = scheduleLoad(() => {
+      setThemeState(savedTheme);
+      applyTheme(savedTheme);
+    });
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handleSystemChange = () => {
@@ -61,7 +62,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
 
     mediaQuery.addEventListener("change", handleSystemChange);
-    return () => mediaQuery.removeEventListener("change", handleSystemChange);
+    return () => {
+      cancel();
+      mediaQuery.removeEventListener("change", handleSystemChange);
+    };
   }, []);
 
   const setTheme = (newTheme: ThemeMode) => {

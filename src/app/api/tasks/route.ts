@@ -29,20 +29,20 @@ export async function GET(req: Request) {
     }
 
     const todayStr = new Date().toDateString();
-    const tasksWithTodayStatus = (student.tasks || []).map((t: any) => {
+    const tasksWithTodayStatus = (student.tasks || []).map((t) => {
       const isCompletedToday = Boolean(
         t.lastCompletedAt && new Date(t.lastCompletedAt).toDateString() === todayStr
       );
       return {
-        ...t.toObject ? t.toObject() : t,
+        ...t,
         completedToday: isCompletedToday,
       };
     });
 
     return NextResponse.json({ tasks: tasksWithTodayStatus });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/tasks error:", error);
-    return NextResponse.json({ error: "Failed to fetch tasks", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch tasks", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "studentId is required" }, { status: 400 });
       }
 
-      const studentQuery: any = { _id: studentId };
+      const studentQuery: Record<string, unknown> = { _id: studentId };
       if (session.role !== "admin" && teacherId) {
         studentQuery.teacherId = teacherId;
       }
@@ -111,9 +111,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ success: true, tasks: student.tasks, task: newTask });
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/tasks error:", error);
-    return NextResponse.json({ error: "Failed to create task", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create task", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -149,7 +149,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: true, message: "Task removed from all students" });
     }
 
-    const studentQuery: any = { _id: studentId };
+    const studentQuery: Record<string, unknown> = { _id: studentId };
     if (session.role !== "admin" && teacherId) {
       studentQuery.teacherId = teacherId;
     }
@@ -159,12 +159,12 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
-    student.tasks = (student.tasks || []).filter((t: any) => t.id !== taskId);
+    student.tasks = (student.tasks || []).filter((t) => t.id !== taskId);
     await student.save();
 
     return NextResponse.json({ success: true, tasks: student.tasks });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/tasks error:", error);
-    return NextResponse.json({ error: "Failed to delete task", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete task", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

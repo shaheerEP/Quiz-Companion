@@ -18,7 +18,7 @@ async function checkAdmin() {
 
 export async function GET() {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  
+
   try {
     await connectToDatabase();
     // Use aggregation to join students and get student count
@@ -44,14 +44,14 @@ export async function GET() {
       { $sort: { createdAt: -1 } }
     ]);
     return NextResponse.json(teachers);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  
+
   try {
     const { username, password } = await req.json();
     if (!username || !password) return NextResponse.json({ error: "Username and password required" }, { status: 400 });
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
 
     const teacher = await Teacher.create({ username, password });
     return NextResponse.json(teacher, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

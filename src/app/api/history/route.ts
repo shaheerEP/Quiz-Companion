@@ -75,9 +75,9 @@ export async function GET(req: Request) {
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
-    const historyItems: any[] = [];
+    const historyItems: { _id: string; type: string; date: Date; points: number; title: string; details: string }[] = [];
     for (const log of allLogs) {
-      const logDate = log.date || (log as any).createdAt || new Date();
+      const logDate = log.date || log.createdAt || new Date();
       if (log.logType === "bonus") {
         const taskName =
           typeof log.description === "string" && log.description.trim()
@@ -116,7 +116,7 @@ export async function GET(req: Request) {
     historyItems.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     // --- 1. Compute Daily Grouping ---
-    const dailyMap: { [key: string]: { dayString: string; date: string; items: any[]; totalPoints: number } } = {};
+    const dailyMap: { [key: string]: { dayString: string; date: Date; items: typeof historyItems; totalPoints: number } } = {};
     const today = new Date();
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -166,6 +166,8 @@ export async function GET(req: Request) {
       [mondayKey: string]: {
         mondayDate: Date;
         weekKey: string;
+        diffPrevWeek?: number;
+        isBestWeek?: boolean;
         weekLabel: string;
         totalPoints: number;
         itemsCount: number;
@@ -221,7 +223,7 @@ export async function GET(req: Request) {
     for (let i = 0; i < allWeeksList.length; i++) {
       const prevWeek = allWeeksList[i + 1];
       const prevPoints = prevWeek ? prevWeek.totalPoints : 0;
-      (allWeeksList[i] as any).diffPrevWeek = allWeeksList[i].totalPoints - prevPoints;
+      allWeeksList[i].diffPrevWeek = allWeeksList[i].totalPoints - prevPoints;
     }
 
     // Identify Most Scored Week (All-Time Record Week)
@@ -239,7 +241,7 @@ export async function GET(req: Request) {
 
     // Tag the best week in list
     for (const w of allWeeksList) {
-      (w as any).isBestWeek = w.totalPoints > 0 && w.weekKey === bestWeekKey;
+      w.isBestWeek = w.totalPoints > 0 && w.weekKey === bestWeekKey;
     }
 
     // This week, last week, and 2 weeks ago points
@@ -293,7 +295,7 @@ export async function GET(req: Request) {
     const response = NextResponse.json(responsePayload, { status: 200 });
     response.headers.set("Cache-Control", "private, max-age=5, stale-while-revalidate=15");
     return response;
-  } catch (error: any) {
+  } catch (error) {
     console.error("Failed to fetch history:", error);
     return NextResponse.json({ error: "Failed to fetch history" }, { status: 500 });
   }
@@ -352,19 +354,19 @@ export async function DELETE(req: Request) {
       .lean();
 
     const netScore = remainingLogs.reduce(
-      (sum: number, entry: any) =>
+      (sum: number, entry) =>
         sum + (entry.logType === "deduction" ? -entry.points : entry.points),
       0
     );
     const remainingQuestions = remainingLogs.filter(
-      (entry: any) => entry.logType !== "bonus" && entry.logType !== "deduction"
+      (entry) => entry.logType !== "bonus" && entry.logType !== "deduction"
     );
 
     session.finalScore = Math.max(0, netScore);
     session.totalQuestions = remainingQuestions.length;
     session.averageSpeed =
       remainingQuestions.length > 0
-        ? remainingQuestions.reduce((sum: number, q: any) => sum + (q.responseTime || 0), 0) /
+        ? remainingQuestions.reduce((sum: number, q) => sum + (q.responseTime || 0), 0) /
           remainingQuestions.length
         : 0;
     await session.save();
@@ -372,7 +374,7 @@ export async function DELETE(req: Request) {
     const originalDelta =
       deletedLog.logType === "deduction" ? -deletedLog.points : deletedLog.points;
     const reverseDelta = -originalDelta;
-    const logDate = deletedLog.date || (deletedLog as any).createdAt;
+    const logDate = deletedLog.date || deletedLog.createdAt;
 
     updateStudentPoints(student, reverseDelta, logDate ? new Date(logDate) : undefined);
     await student.save();
@@ -397,10 +399,10 @@ export async function DELETE(req: Request) {
       },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error("Failed to undo history entry:", error);
     return NextResponse.json(
-      { error: "Failed to undo history entry", details: error.message },
+      { error: "Failed to undo history entry", details: (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

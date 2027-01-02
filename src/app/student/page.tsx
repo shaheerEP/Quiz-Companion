@@ -1,25 +1,26 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { 
-  Zap, 
-  Trophy, 
-  History, 
-  Package, 
-  PlusCircle, 
-  MinusCircle, 
-  User, 
-  Star, 
-  Check, 
-  CheckCircle2, 
-  Repeat, 
-  Sparkles, 
-  Award, 
-  Calendar, 
-  CalendarDays, 
-  ChevronDown, 
+import {
+  Zap,
+  Trophy,
+  History,
+  Package,
+  PlusCircle,
+  MinusCircle,
+  User,
+  Star,
+  Check,
+  CheckCircle2,
+  Repeat,
+  Sparkles,
+  Award,
+  Calendar,
+  CalendarDays,
+  ChevronDown,
   Square,
   Disc3
 } from "lucide-react";
@@ -34,36 +35,37 @@ import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function StudentDashboard() {
   const { user, refreshAuth } = useAuth();
-  const [activeSession, setActiveSession] = useState<any>(null);
-  const [logs, setLogs] = useState<any[]>([]);
-  const [tasks, setTasks] = useState<any[]>([]);
+  const [activeSession, setActiveSession] = useState<D.Session | null>(null);
+  const [logs, setLogs] = useState<D.Withdrawal[]>([]);
+  const [tasks, setTasks] = useState<D.Task[]>([]);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [taskSuccessToast, setTaskSuccessToast] = useState<string | null>(null);
   const [liveTime, setLiveTime] = useState(0);
   const [frozenTime, setFrozenTime] = useState<number | null>(null);
-  const [lastResult, setLastResult] = useState<any>(null);
-  const [settings, setSettings] = useState<any>(null);
-  const [prevBundles, setPrevBundles] = useState<number | null>(null);
+  const [lastResult, setLastResult] = useState<D.Session["lastQuestionResult"] | null>(null);
+  const [settings, setSettings] = useState<D.Settings | null>(null);
+  const prevBundles = useRef<number | null>(null);
   const [showBundleAnim, setShowBundleAnim] = useState(false);
+  const bundleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(bundleTimer.current), []);
   const [showRating, setShowRating] = useState<{stars: number, compliment: string, points: number} | null>(null);
   const [showWrong, setShowWrong] = useState(false);
   const [manualAnim, setManualAnim] = useState<{type: 'bonus'|'deduction', amount: number} | null>(null);
   const [showFinale, setShowFinale] = useState<"Master Mind Champion 🏆" | "Super Solver 🥇" | null>(null);
-  const [questionLogs, setQuestionLogs] = useState<any[]>([]);
-  const [historyItems, setHistoryItems] = useState<any[]>([]);
-  const [historyStats, setHistoryStats] = useState<any>(null);
-  const [dailyHistory, setDailyHistory] = useState<any[]>([]);
+  const [historyItems, setHistoryItems] = useState<D.HistoryItem[]>([]);
+  const [historyStats, setHistoryStats] = useState<D.Stats | null>(null);
+  const [dailyHistory, setDailyHistory] = useState<D.Day[]>([]);
   const [dailyDaysLimit, setDailyDaysLimit] = useState(5);
   const [hasMoreDaily, setHasMoreDaily] = useState(false);
   const [totalDailyDays, setTotalDailyDays] = useState(0);
-  const [weeklyHistory, setWeeklyHistory] = useState<any[]>([]);
+  const [weeklyHistory, setWeeklyHistory] = useState<D.Week[]>([]);
   const [weeklyWeeksLimit, setWeeklyWeeksLimit] = useState(4);
   const [hasMoreWeekly, setHasMoreWeekly] = useState(false);
   const [totalWeeks, setTotalWeeks] = useState(0);
   const [activeHistoryTab, setActiveHistoryTab] = useState<"daily" | "weekly">("daily");
   const [loadingMoreDaily, setLoadingMoreDaily] = useState(false);
   const [loadingMoreWeekly, setLoadingMoreWeekly] = useState(false);
-  const [mannersLogs, setMannersLogs] = useState<any[]>([]);
+  const [mannersLogs, setMannersLogs] = useState<D.Manners[]>([]);
   const [showMannersHistory, setShowMannersHistory] = useState(false);
   const [showSpinnerModal, setShowSpinnerModal] = useState(false);
   const lastResultIdRef = useRef<string | null>(null);
@@ -78,9 +80,8 @@ export default function StudentDashboard() {
       fetch(`/api/sessions/${activeSession._id}/questions`)
         .then(res => res.json())
         .then(data => {
-          setQuestionLogs(data);
           if (data && data.length > 0) {
-            const unseenManuals = data.filter((l: any) => 
+            const unseenManuals = data.filter((l: D.Question) =>
               (l.logType === 'bonus' || l.logType === 'deduction') && !shownManualLogsRef.current.has(l._id)
             );
             if (unseenManuals.length > 0) {
@@ -88,13 +89,12 @@ export default function StudentDashboard() {
                 const latest = unseenManuals[unseenManuals.length - 1];
                 setManualAnim({ type: latest.logType, amount: latest.points });
               }
-              unseenManuals.forEach((l: any) => shownManualLogsRef.current.add(l._id));
+              unseenManuals.forEach((l: D.Question) => shownManualLogsRef.current.add(l._id));
             }
           }
           initialLogsFetchedRef.current = true;
         });
     } else {
-      setQuestionLogs([]);
       initialLogsFetchedRef.current = false;
     }
   }, [activeSession?._id, activeSession?.totalQuestions, activeSession?.finalScore]);
@@ -119,7 +119,7 @@ export default function StudentDashboard() {
         }
         if (withdrawalsRes.ok) {
           const logsData = await withdrawalsRes.json();
-          setLogs(logsData.filter((log: any) => !log.rewardDescription?.includes("in World Builder")));
+          setLogs(logsData.filter((log: D.Withdrawal) => !log.rewardDescription?.includes("in World Builder")));
         }
       } catch (e) {}
     };
@@ -154,7 +154,7 @@ export default function StudentDashboard() {
         const res = await fetch(`/api/sessions?studentId=${user.id}&activeOnly=true`);
         if (res.ok) {
           const sessions = await res.json();
-          const active = sessions.find((s: any) => !s.isCompleted);
+          const active = sessions.find((s: D.Session) => !s.isCompleted);
           if (active) {
             setActiveSession(active);
           } else {
@@ -181,7 +181,7 @@ export default function StudentDashboard() {
       try {
         const res = await fetch(`/api/sessions/timer?sessionId=${activeSession._id}`);
         const timerData = await res.json();
-        
+
         if (timerData.isTimerRunning && timerData.currentTimerStartTime) {
           setFrozenTime(null);
           setLastResult(null);
@@ -190,7 +190,7 @@ export default function StudentDashboard() {
             setLiveTime(msPassed / 1000);
             requestRef.current = requestAnimationFrame(updateTimer);
           };
-          
+
           if (!requestRef.current) {
             requestRef.current = requestAnimationFrame(updateTimer);
           }
@@ -210,7 +210,7 @@ export default function StudentDashboard() {
             } else {
               setLastResult(timerData.lastQuestionResult);
               setFrozenTime(timerData.lastQuestionResult.responseTime);
-              
+
               if (!initialTimerSyncDoneRef.current) {
                 lastResultIdRef.current = resultKey;
               } else {
@@ -243,7 +243,7 @@ export default function StudentDashboard() {
     setShowWrong(false);
     setLastResult(null);
     setFrozenTime(null);
-    
+
     if (activeSession && settings) {
       if (activeSession.totalQuestions >= (settings.badgeThresholds?.finaleQuestionCount ?? 10)) {
         if (activeSession.averageSpeed <= (settings.badgeThresholds?.speedThreshold ?? 5)) {
@@ -258,12 +258,12 @@ export default function StudentDashboard() {
   const handleRemoteStop = async () => {
     if (!activeSession) return;
     if (requestRef.current) cancelAnimationFrame(requestRef.current);
-    
+
     await fetch("/api/sessions/timer", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        sessionId: activeSession._id, 
+      body: JSON.stringify({
+        sessionId: activeSession._id,
         isTimerRunning: false,
         stoppedByStudent: true,
         studentStopTime: liveTime
@@ -272,7 +272,7 @@ export default function StudentDashboard() {
     setActiveSession({ ...activeSession, isTimerRunning: false });
   };
 
-  const handleCompleteTask = async (task: any) => {
+  const handleCompleteTask = async (task: D.Task) => {
     if (completingTaskId || !user?.id) return;
     if (!task.isRepeatable && task.completed) return;
 
@@ -337,7 +337,7 @@ export default function StudentDashboard() {
     if (!user || !settings) return;
 
     if (user.student?.rewardSystem === 'tiered') {
-      setPrevBundles(null);
+      prevBundles.current = null;
       initialLoadCompleteRef.current = true;
       return;
     }
@@ -345,16 +345,17 @@ export default function StudentDashboard() {
     const bundles = Math.floor((user.student?.lifetimePoints || 0) / (settings.bundleLimit || 1000));
 
     if (!initialLoadCompleteRef.current) {
-      setPrevBundles(bundles);
+      prevBundles.current = bundles;
       initialLoadCompleteRef.current = true;
-    } else if (prevBundles !== null && bundles > prevBundles) {
-      setShowBundleAnim(true);
-      setTimeout(() => setShowBundleAnim(false), 4000);
-      setPrevBundles(bundles);
-    } else if (prevBundles !== bundles) {
-      setPrevBundles(bundles);
+    } else if (prevBundles.current !== null && bundles > prevBundles.current) {
+      clearTimeout(bundleTimer.current);
+      requestAnimationFrame(() => setShowBundleAnim(true));
+      bundleTimer.current = setTimeout(() => setShowBundleAnim(false), 4000);
+      prevBundles.current = bundles;
+    } else if (prevBundles.current !== bundles) {
+      prevBundles.current = bundles;
     }
-  }, [user?.student?.lifetimePoints, user?.student?.rewardSystem, settings?.bundleLimit, prevBundles, user]);
+  }, [user?.student?.lifetimePoints, user?.student?.rewardSystem, settings?.bundleLimit, user]);
 
   const handleShowMoreDaily = async () => {
     if (loadingMoreDaily || !hasMoreDaily || !user) return;
@@ -411,7 +412,7 @@ export default function StudentDashboard() {
       <Navbar />
 
       <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full flex flex-col gap-6">
-        
+
         {/* Header: Student Name & Image shown once, double-sized avatar, and points with small explanatory text */}
         <div className="bg-white dark:bg-gray-900 p-5 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-gray-800 shadow-sm flex flex-col md:flex-row items-center md:items-center justify-between gap-6">
           <div className="flex items-center gap-4 sm:gap-5">
@@ -450,7 +451,7 @@ export default function StudentDashboard() {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-tight">
                   Balance
                 </span>
-                <span 
+                <span
                   title={(user.student?.pointsBalance || 0).toLocaleString()}
                   className="text-sm sm:text-base font-black text-slate-800 dark:text-white tabular-nums whitespace-nowrap"
                 >
@@ -466,7 +467,7 @@ export default function StudentDashboard() {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-tight">
                   Lifetime
                 </span>
-                <span 
+                <span
                   title={lifetimePoints.toLocaleString()}
                   className="text-sm sm:text-base font-black text-slate-800 dark:text-white tabular-nums whitespace-nowrap"
                 >
@@ -482,7 +483,7 @@ export default function StudentDashboard() {
                 <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider leading-tight">
                   Today
                 </span>
-                <span 
+                <span
                   title={(user.student?.dailyPoints || 0).toLocaleString()}
                   className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap"
                 >
@@ -495,7 +496,7 @@ export default function StudentDashboard() {
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
+
           {/* Left Column: Score History */}
           <div className="lg:col-span-7 flex flex-col gap-6">
             <div className="bg-white dark:bg-gray-900 p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-gray-800 shadow-sm flex flex-col gap-5">
@@ -544,7 +545,7 @@ export default function StudentDashboard() {
                   {dailyHistory.length === 0 ? (
                     <p className="text-slate-400 italic text-sm text-center py-6">No quiz history yet.</p>
                   ) : (
-                    dailyHistory.map((dayGroup: any) => (
+                    dailyHistory.map((dayGroup) => (
                       <div key={dayGroup.dayString} className="flex flex-col gap-2.5">
                         <div className="flex justify-between items-center pl-2.5 border-l-2 border-indigo-500">
                           <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">{dayGroup.dayString}</p>
@@ -565,7 +566,7 @@ export default function StudentDashboard() {
                         </div>
 
                         <div className="flex flex-col gap-2">
-                          {dayGroup.items?.map((item: any) => (
+                          {dayGroup.items?.map((item) => (
                             <div key={item._id} className="flex justify-between items-center bg-slate-50 dark:bg-gray-800/60 p-3 rounded-2xl border border-slate-100 dark:border-gray-700 hover:bg-slate-100/70 dark:hover:bg-gray-800 transition-colors">
                               <div className="flex items-center gap-3 min-w-0">
                                 {item.type === 'quiz' && (
@@ -625,7 +626,7 @@ export default function StudentDashboard() {
                   {weeklyHistory.length === 0 ? (
                     <p className="text-slate-400 italic text-sm text-center py-6">No weekly history yet.</p>
                   ) : (
-                    weeklyHistory.map((week: any) => (
+                    weeklyHistory.map((week) => (
                       <div
                         key={week.weekKey}
                         className="bg-slate-50 dark:bg-gray-800/60 border border-slate-100 dark:border-gray-700 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-fuchsia-200 transition-all"
@@ -694,7 +695,7 @@ export default function StudentDashboard() {
 
           {/* Right Column: Live Timer Sync, Tasks, Manners, Weekly Card */}
           <div className="lg:col-span-5 flex flex-col gap-6">
-            
+
             {/* Live Timer Sync Card */}
             <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-8 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-4 relative overflow-hidden min-h-[220px]">
               {activeSession?.isTimerRunning ? (
@@ -705,7 +706,7 @@ export default function StudentDashboard() {
                     {liveTime.toFixed(1)}<span className="text-2xl text-slate-400">s</span>
                   </div>
                   {settings?.allowStudentToStopTimer && (
-                    <button 
+                    <button
                       onClick={handleRemoteStop}
                       title="Stop Timer"
                       aria-label="Stop Timer"
@@ -723,12 +724,12 @@ export default function StudentDashboard() {
               ) : lastResult ? (
                 <>
                   <div className="text-5xl font-mono font-black tracking-tight text-slate-800 dark:text-white">
-                    {(frozenTime ?? lastResult.responseTime).toFixed(1)}<span className="text-2xl text-slate-400">s</span>
+                    {(frozenTime ?? lastResult.responseTime ?? 0).toFixed(1)}<span className="text-2xl text-slate-400">s</span>
                   </div>
                   {lastResult.isCorrect ? (
                     <div className="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl flex items-center gap-2">
                       <span className="text-sm font-black text-emerald-700">+{lastResult.points} pts</span>
-                      <span className="text-sm text-yellow-500">{"⭐".repeat(lastResult.stars)}</span>
+                      <span className="text-sm text-yellow-500">{"⭐".repeat(lastResult.stars ?? 0)}</span>
                     </div>
                   ) : (
                     <div className="bg-rose-50 border border-rose-200 px-4 py-2 rounded-2xl">
@@ -783,7 +784,7 @@ export default function StudentDashboard() {
 
             {/* Daily Manners (if enabled) */}
             {user.student?.mannersEnabled && (
-              <div 
+              <div
                 onClick={() => setShowMannersHistory(true)}
                 className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col gap-2 relative overflow-hidden cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all group"
               >
@@ -794,7 +795,7 @@ export default function StudentDashboard() {
                   </span>
                   <span className="text-xs font-bold text-slate-400 group-hover:text-indigo-600 transition-colors">&rarr;</span>
                 </div>
-                
+
                 <div className="relative inline-block text-3xl self-center my-1">
                   <div className="flex text-slate-200 dark:text-gray-700">★★★★★</div>
                   {(() => {
@@ -941,8 +942,8 @@ export default function StudentDashboard() {
                   </span>
                 </div>
                 <div className="w-full bg-slate-100 dark:bg-gray-800 rounded-full h-2 overflow-hidden">
-                  <div 
-                    className="bg-gradient-to-r from-purple-500 to-indigo-500 h-full rounded-full transition-all duration-500" 
+                  <div
+                    className="bg-gradient-to-r from-purple-500 to-indigo-500 h-full rounded-full transition-all duration-500"
                     style={{ width: `${progressPercent}%` }}
                   ></div>
                 </div>
@@ -960,7 +961,7 @@ export default function StudentDashboard() {
       {showBundleAnim && <BundleAnimation itemName={bundleItemName} />}
 
       {showRating && (
-        <StarRatingAnimation 
+        <StarRatingAnimation
           stars={showRating.stars}
           compliment={showRating.compliment}
           points={showRating.points}
@@ -969,13 +970,13 @@ export default function StudentDashboard() {
       )}
 
       {showWrong && (
-        <WrongAnswerAnimation 
+        <WrongAnswerAnimation
           onComplete={handleAnimationComplete}
         />
       )}
 
       {manualAnim && (
-        <ManualPointsAnimation 
+        <ManualPointsAnimation
           type={manualAnim.type}
           amount={manualAnim.amount}
           onComplete={() => setManualAnim(null)}

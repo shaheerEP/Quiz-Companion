@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { scheduleLoad, useOnlineStatus } from "@/lib/client-events";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -79,18 +80,12 @@ export default function StudentRevisionPage() {
   const [showExplanationModal, setShowExplanationModal] = useState(false);
 
   // Offline & sync states
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const isOnline = useOnlineStatus();
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [syncNotification, setSyncNotification] = useState<string | null>(null);
 
   const studentId = user?.student?._id || user?.id;
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setIsOnline(navigator.onLine);
-    }
-  }, []);
 
   const fetchDue = useCallback(async () => {
     if (!studentId) return;
@@ -166,25 +161,19 @@ export default function StudentRevisionPage() {
   // Online / offline listeners
   useEffect(() => {
     const handleOnline = async () => {
-      setIsOnline(true);
       await triggerSync();
     };
 
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
 
     return () => {
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
+
     };
   }, [triggerSync]);
 
   useEffect(() => {
-    fetchDue();
+    return scheduleLoad(fetchDue);
   }, [fetchDue]);
 
   const handleFlip = () => {
@@ -475,7 +464,7 @@ export default function StudentRevisionPage() {
           {/* Next interval hint */}
           {card?.nextInterval && (
             <p className="text-center text-xs font-medium text-slate-500 dark:text-gray-400 mt-4">
-              "Got it" → next review in <span className="text-violet-600 dark:text-violet-400 font-bold">{card.nextInterval} day{card.nextInterval !== 1 ? "s" : ""}</span>
+              &quot;Got it&quot; → next review in <span className="text-violet-600 dark:text-violet-400 font-bold">{card.nextInterval} day{card.nextInterval !== 1 ? "s" : ""}</span>
             </p>
           )}
         </div>

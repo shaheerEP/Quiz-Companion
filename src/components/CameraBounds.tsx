@@ -6,21 +6,16 @@ import * as THREE from "three";
 export function CameraBounds({ landSize = 50, enabled = true }: { landSize?: number; enabled?: boolean }) {
   useFrame((state) => {
     if (!enabled) return;
-    const controls = state.controls as any;
-    if (controls && controls.target) {
-      const half = landSize / 2;
-      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -half, half);
-      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -half, half);
-      controls.target.y = THREE.MathUtils.clamp(controls.target.y, -5, 20);
-    }
-    
-    if (state.camera) {
-      const maxCamDist = landSize * 1.5;
-      if (state.camera.position.x > maxCamDist) state.camera.position.x = maxCamDist;
-      if (state.camera.position.x < -maxCamDist) state.camera.position.x = -maxCamDist;
-      if (state.camera.position.z > maxCamDist) state.camera.position.z = maxCamDist;
-      if (state.camera.position.z < -maxCamDist) state.camera.position.z = -maxCamDist;
-    }
+    const target = (state.controls as { target?: THREE.Vector3 } | null)?.target;
+    if (!target) return;
+    const { x, y, z } = target;
+    const half = landSize / 2;
+    target.set(THREE.MathUtils.clamp(x, -half, half), THREE.MathUtils.clamp(y, -5, 20), THREE.MathUtils.clamp(z, -half, half));
+    // Translate the whole orbit. Clamping just one end changes the view angle
+    // and makes the controls correct it again on the next frame.
+    state.camera.position.x += target.x - x;
+    state.camera.position.y += target.y - y;
+    state.camera.position.z += target.z - z;
   });
   return null;
 }

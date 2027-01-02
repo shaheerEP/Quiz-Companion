@@ -58,7 +58,7 @@ export default function CountdownTimer() {
     requestRef.current = null;
   }, []);
 
-  const tick = useCallback(() => {
+  const tick = useCallback(function tick() {
     if (startTimeRef.current === null) return;
     const elapsed = (performance.now() - startTimeRef.current) / 1000;
     const left = Math.max(0, remainingAtStartRef.current - elapsed);

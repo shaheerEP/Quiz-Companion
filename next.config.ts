@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  env: { BUILDER_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || String(Date.now()) },
   // Enable browser source maps in production for developer inspection and AI reverse engineering
   productionBrowserSourceMaps: true,
 

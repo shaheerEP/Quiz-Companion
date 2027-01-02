@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 import { getTeacherId } from "@/lib/auth-helpers";
 
-// Cloudinary config is automatically loaded from the CLOUDINARY_URL environment variable 
+// Cloudinary config is automatically loaded from the CLOUDINARY_URL environment variable
 // if it exists. If we need to explicitly configure it, we can, but v2 handles it.
 
 export async function POST(req: Request) {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     // Upload to Cloudinary using a stream
     const uploadResult = await new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
-        { 
+        {
           folder: "interactive-quiz/profiles",
           transformation: [
             { width: 400, height: 400, crop: "fill", gravity: "face" }
@@ -38,8 +38,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(uploadResult);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Cloudinary upload error:", error);
-    return NextResponse.json({ error: "Upload failed", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Upload failed", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

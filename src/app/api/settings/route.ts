@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
-import { Settings } from "@/models/Settings";
+import { Settings, type ISettingsValue } from "@/models/Settings";
 import { getSession, getTeacherId } from "@/lib/auth-helpers";
 import { DEFAULT_SPINNER_SETTINGS, clampInt } from "@/lib/spinner";
 
@@ -692,14 +692,23 @@ const DEFAULT_SETTINGS = {
     }
   ],
   ...DEFAULT_SPINNER_SETTINGS
-};
+} satisfies Partial<ISettingsValue>;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const teacherId = await getTeacherId();
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     await connectToDatabase();
+    const params = new URL(request.url).searchParams;
+    const builder = params.get("scope") === "builder";
+    const known = params.get("version");
+    if (builder && known) {
+      const current = await Settings.findOne({ key: "config", teacherId }).select("updatedAt").lean();
+      if (current?.updatedAt?.toISOString() === known) {
+        return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+      }
+    }
     let config = await Settings.findOne({ key: "config", teacherId }).lean();
     if (!config) {
       config = await Settings.create({ key: "config", value: DEFAULT_SETTINGS, teacherId });
@@ -731,12 +740,12 @@ export async function GET() {
       } else {
         // Add any new default items that are missing from existing config
         for (const defaultItem of DEFAULT_SETTINGS.builderItems) {
-          if (!newValue.builderItems.some((i: any) => i.id === defaultItem.id)) {
+          if (!newValue.builderItems.some((i) => i.id === defaultItem.id)) {
             newValue.builderItems.push(defaultItem);
             updated = true;
           }
         }
-        const existingWardrobe = newValue.builderItems.find((i: any) => i.id === "wardrobe");
+        const existingWardrobe = newValue.builderItems.find((i) => i.id === "wardrobe");
         if (existingWardrobe && existingWardrobe.emoji === "🚪") {
           existingWardrobe.emoji = "🗄️";
           updated = true;
@@ -790,12 +799,19 @@ export async function GET() {
         config = await Settings.findOneAndUpdate({ key: "config", teacherId }, { value: newValue }, { new: true }).lean();
       }
     }
+    if (builder && config) {
+      const { builderBlockCost, builderBlockRefund, builderRoofCost, customColorCost, builderQuote,
+        builderItems, landUpgradeCost, landUpgradeAmount, prefabs } = config.value;
+      return NextResponse.json({ version: config.updatedAt, builderBlockCost, builderBlockRefund,
+        builderRoofCost, customColorCost, builderQuote, builderItems, landUpgradeCost, landUpgradeAmount, prefabs },
+        { headers: { "Cache-Control": "private, no-store" } });
+    }
     const response = NextResponse.json(config?.value || DEFAULT_SETTINGS);
     response.headers.set("Cache-Control", "private, no-cache");
     return response;
-  } catch (error: any) {
+  } catch (error) {
     console.error("Settings GET Error:", error);
-    return NextResponse.json({ error: "Failed to fetch settings", details: error.message || error.toString() }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch settings", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -855,8 +871,8 @@ export async function PUT(req: Request) {
       { new: true, upsert: true }
     ).lean();
     return NextResponse.json(config.value);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Settings PUT Error:", error);
-    return NextResponse.json({ error: "Failed to update settings", details: error.message || error.toString() }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update settings", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

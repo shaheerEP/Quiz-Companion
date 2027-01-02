@@ -84,15 +84,15 @@ async function migrate() {
     try {
       await Student.collection.dropIndex("name_1");
       console.log("Dropped old unique index on Student.name");
-    } catch (e: any) {
-      console.log("Student.name index might not exist or already dropped:", e.message);
+    } catch (e) {
+      console.log("Student.name index might not exist or already dropped:", (e instanceof Error ? e.message : String(e)));
     }
 
     try {
       await Settings.collection.dropIndex("key_1");
       console.log("Dropped old unique index on Settings.key");
-    } catch (e: any) {
-      console.log("Settings.key index might not exist or already dropped:", e.message);
+    } catch (e) {
+      console.log("Settings.key index might not exist or already dropped:", (e instanceof Error ? e.message : String(e)));
     }
 
     console.log("Migration complete!");

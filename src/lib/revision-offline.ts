@@ -4,6 +4,8 @@
  * offline action queueing, and automatic reconnection synchronization.
  */
 
+type CachedDueCard = { reviewId: string; noteId: string; front: string; back: string; explanation?: string; subject: string; intervalIndex: number; currentInterval: number; nextInterval: number | null };
+
 export interface ReviewState {
   _id?: string;
   status: "due" | "upcoming" | "done";
@@ -30,7 +32,17 @@ export interface OfflineQueueItem {
   id: string;
   action: OfflineQueueAction;
   studentId: string;
-  payload: any;
+  payload: {
+    tempId?: string;
+    studentId?: string;
+    noteId?: string;
+    front?: string;
+    back?: string;
+    explanation?: string;
+    subject?: string;
+    reviewId?: string;
+    rating?: "bad" | "good" | "awesome" | "excellent";
+  };
   createdAt: number;
   isSelfRevision?: boolean;
 }
@@ -133,8 +145,8 @@ function getDB(): Promise<IDBDatabase | null> {
     try {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-      request.onupgradeneeded = (event: any) => {
-        const db = event.target.result as IDBDatabase;
+      request.onupgradeneeded = () => {
+        const db = request.result as IDBDatabase;
         if (!db.objectStoreNames.contains(STORE_NOTES)) {
           db.createObjectStore(STORE_NOTES, { keyPath: "studentId" });
         }
@@ -152,8 +164,8 @@ function getDB(): Promise<IDBDatabase | null> {
         }
       };
 
-      request.onsuccess = (event: any) => {
-        dbInstance = event.target.result;
+      request.onsuccess = () => {
+        dbInstance = request.result;
         resolve(dbInstance);
       };
 
@@ -184,7 +196,7 @@ export async function getCachedNotes(studentId: string, isSelfRevision: boolean 
       const tx = db.transaction(STORE_NOTES, "readonly");
       const store = tx.objectStore(STORE_NOTES);
       const req = store.get(key);
-      const result = await new Promise<any>((resolve) => {
+      const result = await new Promise<{ notes: RevisionNote[] } | null>((resolve) => {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
@@ -254,7 +266,7 @@ export async function getCachedStudentMeta(
       const tx = db.transaction(STORE_META, "readonly");
       const store = tx.objectStore(STORE_META);
       const req = store.get(studentId);
-      const result = await new Promise<any>((resolve) => {
+      const result = await new Promise<StudentMeta | null>((resolve) => {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
@@ -308,7 +320,7 @@ export async function saveCachedStudentMeta(
  * 3. All Students Cache (For Offline Student Selection)
  * ========================================================================= */
 
-export async function getCachedStudentsList(): Promise<any[]> {
+export async function getCachedStudentsList(): Promise<CachedStudentSummary[]> {
   if (typeof window === "undefined") return [];
 
   try {
@@ -317,7 +329,7 @@ export async function getCachedStudentsList(): Promise<any[]> {
       const tx = db.transaction(STORE_ALL_STUDENTS, "readonly");
       const store = tx.objectStore(STORE_ALL_STUDENTS);
       const req = store.get("all");
-      const result = await new Promise<any>((resolve) => {
+      const result = await new Promise<{ students: CachedStudentSummary[] } | null>((resolve) => {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
@@ -336,7 +348,7 @@ export async function getCachedStudentsList(): Promise<any[]> {
   return [];
 }
 
-export async function saveCachedStudentsList(students: any[]): Promise<void> {
+export async function saveCachedStudentsList(students: CachedStudentSummary[]): Promise<void> {
   if (typeof window === "undefined") return;
 
   try {
@@ -365,7 +377,7 @@ export async function saveCachedStudentsList(students: any[]): Promise<void> {
  * 3b. Student Due Cards Cache
  * ========================================================================= */
 
-export async function getCachedDueCards(studentId: string): Promise<any[]> {
+export async function getCachedDueCards(studentId: string): Promise<CachedDueCard[]> {
   if (typeof window === "undefined") return [];
 
   try {
@@ -374,7 +386,7 @@ export async function getCachedDueCards(studentId: string): Promise<any[]> {
       const tx = db.transaction(STORE_DUE, "readonly");
       const store = tx.objectStore(STORE_DUE);
       const req = store.get(studentId);
-      const result = await new Promise<any>((resolve) => {
+      const result = await new Promise<{ cards: CachedDueCard[] } | null>((resolve) => {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
@@ -392,7 +404,7 @@ export async function getCachedDueCards(studentId: string): Promise<any[]> {
   return [];
 }
 
-export async function saveCachedDueCards(studentId: string, cards: any[]): Promise<void> {
+export async function saveCachedDueCards(studentId: string, cards: CachedDueCard[]): Promise<void> {
   if (typeof window === "undefined") return;
 
   try {
@@ -430,7 +442,7 @@ export async function getOfflineQueue(): Promise<OfflineQueueItem[]> {
       const tx = db.transaction(STORE_QUEUE, "readonly");
       const store = tx.objectStore(STORE_QUEUE);
       const req = store.getAll();
-      const result = await new Promise<any[]>((resolve) => {
+      const result = await new Promise<OfflineQueueItem[]>((resolve) => {
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = () => resolve([]);
       });
@@ -508,7 +520,7 @@ export async function removeOfflineQueueItem(id: string): Promise<void> {
 
 export async function updateOfflineQueueItemPayload(
   noteTempId: string,
-  newPayload: any
+  newPayload: Record<string, unknown>
 ): Promise<void> {
   const queue = await getOfflineQueue();
   const updated = queue.map((item) => {
@@ -578,10 +590,10 @@ export async function getPendingQueueCount(studentId?: string, isSelfRevision?: 
 export async function syncOfflineQueue(studentId?: string, isSelfRevision?: boolean): Promise<{
   success: boolean;
   syncedCount: number;
-  errors: any[];
+  errors: { id: string; error: string }[];
 }> {
   if (typeof window === "undefined" || !navigator.onLine) {
-    return { success: false, syncedCount: 0, errors: ["Offline"] };
+    return { success: false, syncedCount: 0, errors: [{ id: "", error: "Offline" }] };
   }
 
   const queue = await getOfflineQueue();
@@ -596,7 +608,7 @@ export async function syncOfflineQueue(studentId?: string, isSelfRevision?: bool
   });
 
   let syncedCount = 0;
-  const errors: any[] = [];
+  const errors: { id: string; error: string }[] = [];
 
   for (const item of itemsToProcess) {
     const baseApi = item.isSelfRevision ? "/api/self-revision" : "/api/revision";
@@ -660,9 +672,9 @@ export async function syncOfflineQueue(studentId?: string, isSelfRevision?: bool
           throw new Error(`Server returned ${res.status}`);
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[OfflineSync] Error syncing item:", item, err);
-      errors.push({ id: item.id, error: err?.message || String(err) });
+      errors.push({ id: item.id, error: err instanceof Error ? err.message : String(err) });
       if (!navigator.onLine) break;
     }
   }

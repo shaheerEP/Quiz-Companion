@@ -3,16 +3,16 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Line } from '@react-three/drei';
 
-export const GroupGizmo = ({ objects, selectedIds, onUpdateObjects, isGizmoDragging, setIsGizmoDragging, onDragEnd }: any) => {
+export const GroupGizmo = ({ objects, selectedIds }: { objects: import("@/components/ChunkedBlocks").PlacedObject[]; selectedIds: string[] }) => {
   const { camera, size } = useThree();
-  const selectedObjs = objects.filter((o: any) => selectedIds.includes(o.id || `${o.x},${o.y},${o.z}`));
+  const selectedObjs = objects.filter((o) => selectedIds.includes(`${o.x},${o.y},${o.z}`));
 
   if (selectedObjs.length < 1) return null;
 
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
-  selectedObjs.forEach((o: any) => {
+  selectedObjs.forEach((o) => {
     const hw = (o.width || 1) / 2;
     const hh = ((o.type === 'large-roof' ? o.h : o.thickness) || 1) / 2;
     const hd = (o.depth || 1) / 2;
@@ -43,8 +43,6 @@ export const GroupGizmo = ({ objects, selectedIds, onUpdateObjects, isGizmoDragg
     [maxX, maxY, minZ], [maxX, maxY, maxZ],
     [minX, maxY, minZ], [minX, maxY, maxZ]
   ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
-
-
 
   return (
     <group>

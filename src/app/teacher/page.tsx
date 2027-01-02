@@ -1,4 +1,5 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useRef } from "react";
 import Navbar from "@/components/Navbar";
@@ -18,10 +19,10 @@ import StudentNotesModal from "@/components/StudentNotesModal";
 import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function TeacherDashboard() {
-  const [settings, setSettings] = useState<any>(null);
-  const [students, setStudents] = useState<any[]>([]);
-  const [activeStudent, setActiveStudent] = useState<any>(null);
-  const [activeSession, setActiveSession] = useState<any>(null);
+  const [settings, setSettings] = useState<D.Settings | null>(null);
+  const [students, setStudents] = useState<D.Student[]>([]);
+  const [activeStudent, setActiveStudent] = useState<D.Student | null>(null);
+  const [activeSession, setActiveSession] = useState<D.Session | null>(null);
   const [showPosterModal, setShowPosterModal] = useState(false);
   const [showTasksModal, setShowTasksModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
@@ -38,16 +39,17 @@ export default function TeacherDashboard() {
   const [showWrong, setShowWrong] = useState(false);
   const [showFinale, setShowFinale] = useState<"Master Mind Champion 🏆" | "Super Solver 🥇" | null>(null);
   const [manualAnim, setManualAnim] = useState<{ type: 'bonus' | 'deduction', amount: number } | null>(null);
-  const [prevBundles, setPrevBundles] = useState<number | null>(null);
+  const prevBundles = useRef<number | null>(null);
   const [showBundleAnim, setShowBundleAnim] = useState(false);
-  const [questionLogs, setQuestionLogs] = useState<any[]>([]);
-  const [historyItems, setHistoryItems] = useState<any[]>([]);
-  const [historyStats, setHistoryStats] = useState<any>(null);
-  const [dailyHistory, setDailyHistory] = useState<any[]>([]);
+  const bundleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(bundleTimer.current), []);
+  const [historyItems, setHistoryItems] = useState<D.HistoryItem[]>([]);
+  const [historyStats, setHistoryStats] = useState<D.Stats | null>(null);
+  const [dailyHistory, setDailyHistory] = useState<D.Day[]>([]);
   const [dailyDaysLimit, setDailyDaysLimit] = useState(5);
   const [hasMoreDaily, setHasMoreDaily] = useState(false);
   const [totalDailyDays, setTotalDailyDays] = useState(0);
-  const [weeklyHistory, setWeeklyHistory] = useState<any[]>([]);
+  const [weeklyHistory, setWeeklyHistory] = useState<D.Week[]>([]);
   const [weeklyWeeksLimit, setWeeklyWeeksLimit] = useState(4);
   const [hasMoreWeekly, setHasMoreWeekly] = useState(false);
   const [totalWeeks, setTotalWeeks] = useState(0);
@@ -59,18 +61,8 @@ export default function TeacherDashboard() {
   const weeklyLimitRef = useRef(4);
   const [resetTimerKey, setResetTimerKey] = useState(0);
   const [timerTab, setTimerTab] = useState<'quiz' | 'countdown'>('quiz');
-  const [mannersLogs, setMannersLogs] = useState<any[]>([]);
+  const [mannersLogs, setMannersLogs] = useState<D.Manners[]>([]);
   const [showMannersHistory, setShowMannersHistory] = useState(false);
-
-  useEffect(() => {
-    if (activeSession) {
-      fetch(`/api/sessions/${activeSession._id}/questions`)
-        .then(res => res.json())
-        .then(setQuestionLogs);
-    } else {
-      setQuestionLogs([]);
-    }
-  }, [activeSession?._id, activeSession?.totalQuestions, activeSession?.finalScore]);
 
   const fetchStudentHistory = async (
     studentId: string,
@@ -117,7 +109,7 @@ export default function TeacherDashboard() {
     setLoadingMoreWeekly(false);
   };
 
-  const selectStudent = async (studentId: string, currentStudents: any[]) => {
+  const selectStudent = async (studentId: string, currentStudents: D.Student[]) => {
     try {
       if (!studentId) {
         setActiveStudent(null);
@@ -167,7 +159,7 @@ export default function TeacherDashboard() {
       setStudents(data);
       if (typeof window !== 'undefined') {
         const lastId = window.localStorage.getItem("lastSelectedStudentId");
-        if (lastId && data.find((s: any) => String(s._id) === String(lastId))) {
+        if (lastId && data.find((s: D.Student) => String(s._id) === String(lastId))) {
           selectStudent(lastId, data);
         }
       }
@@ -187,11 +179,11 @@ export default function TeacherDashboard() {
           if (res.ok) {
             const timerData = await res.json();
             if (timerData.stoppedByStudent && timerData.studentStopTime !== null) {
-              setActiveSession((prev: any) => ({
+              setActiveSession((prev) => prev ? ({
                 ...prev,
                 stoppedByStudent: true,
                 studentStopTime: timerData.studentStopTime
-              }));
+              }) : null);
             }
           }
         } catch (e) { }
@@ -206,7 +198,7 @@ export default function TeacherDashboard() {
     const res = await fetch(`/api/sessions?studentId=${activeStudent._id}&activeOnly=true`);
     if (!res.ok) return null;
     const sessions = await res.json();
-    const open = sessions.find((s: any) => !s.isCompleted);
+    const open = sessions.find((s: D.Session) => !s.isCompleted);
     if (open) { setActiveSession(open); return open; }
     const newRes = await fetch("/api/sessions", {
       method: "POST",
@@ -239,10 +231,6 @@ export default function TeacherDashboard() {
 
     setManualAnim({ type: 'bonus', amount: Number(amount) });
 
-    fetch(`/api/sessions/${session._id}/questions`)
-      .then(res => res.json())
-      .then(setQuestionLogs);
-
     fetchStudentHistory(activeStudent._id);
   };
 
@@ -265,10 +253,6 @@ export default function TeacherDashboard() {
     setActiveStudent({ ...activeStudent, pointsBalance: newPoints, lifetimePoints: newLifetime, dailyPoints: newDaily });
 
     setManualAnim({ type: 'deduction', amount: Number(amount) });
-
-    fetch(`/api/sessions/${session._id}/questions`)
-      .then(res => res.json())
-      .then(setQuestionLogs);
 
     fetchStudentHistory(activeStudent._id);
   };
@@ -306,14 +290,10 @@ export default function TeacherDashboard() {
 
     setManualAnim({ type: logType, amount: Number(amount) });
 
-    fetch(`/api/sessions/${session._id}/questions`)
-      .then(res => res.json())
-      .then(setQuestionLogs);
-
     fetchStudentHistory(activeStudent._id);
   };
 
-  const handleUndoHistoryItem = async (item: any) => {
+  const handleUndoHistoryItem = async (item: D.HistoryItem) => {
     if (!activeStudent || !item?._id || undoingLogId) return;
     const signedLabel = `${item.type === "deduction" ? "-" : "+"}${item.points} pts`;
     if (!confirm(`Undo ${item.title} (${signedLabel})?`)) return;
@@ -336,12 +316,12 @@ export default function TeacherDashboard() {
           dailyPoints: data.student.dailyPoints,
           weeklyPoints: data.student.weeklyPoints,
         };
-        setActiveStudent((prev: any) =>
+        setActiveStudent((prev) =>
           prev && String(prev._id) === String(data.student._id)
             ? { ...prev, ...updatedPatch }
             : prev
         );
-        setStudents((prev: any[]) =>
+        setStudents((prev) =>
           prev.map((s) =>
             String(s._id) === String(data.student._id) ? { ...s, ...updatedPatch } : s
           )
@@ -349,7 +329,7 @@ export default function TeacherDashboard() {
       }
 
       if (data.session && activeSession && String(activeSession._id) === String(data.session._id)) {
-        setActiveSession((prev: any) =>
+        setActiveSession((prev) =>
           prev
             ? {
                 ...prev,
@@ -359,10 +339,6 @@ export default function TeacherDashboard() {
               }
             : prev
         );
-        fetch(`/api/sessions/${activeSession._id}/questions`)
-          .then((r) => r.json())
-          .then(setQuestionLogs)
-          .catch(console.error);
       }
 
       await fetchStudentHistory(activeStudent._id);
@@ -417,7 +393,7 @@ export default function TeacherDashboard() {
 
     let matchedTier = { name: "Incorrect!", stars: 0, points: 0, maxSeconds: 999 };
     if (isCorrect) {
-      const sortedTiers = [...(settings.ratingTiers || [])].sort((a: any, b: any) => a.maxSeconds - b.maxSeconds);
+      const sortedTiers = [...(settings.ratingTiers || [])].sort((a, b) => a.maxSeconds - b.maxSeconds);
       if (sortedTiers.length > 0) {
         matchedTier = sortedTiers[sortedTiers.length - 1];
         for (const tier of sortedTiers) {
@@ -459,7 +435,8 @@ export default function TeacherDashboard() {
 
     const actualPoints = isCorrect ? (matchedTier.points || 0) : 0;
 
-    setActiveSession((prev: any) => {
+    setActiveSession((prev) => {
+      if (!prev) return null;
       const prevTotal = prev.totalQuestions || 0;
       const prevAvg = prev.averageSpeed || 0;
       const newTotal = prevTotal + 1;
@@ -473,13 +450,13 @@ export default function TeacherDashboard() {
         studentStopTime: null
       };
     });
-    
-    setActiveStudent((prev: any) => ({
+
+    setActiveStudent((prev) => prev ? ({
       ...prev,
       lifetimePoints: (prev.lifetimePoints || 0) + actualPoints,
       pointsBalance: (prev.pointsBalance || 0) + actualPoints,
       dailyPoints: (prev.dailyPoints || 0) + actualPoints
-    }));
+    }) : null);
 
     if (!isCorrect) {
       setShowWrong(true);
@@ -520,29 +497,30 @@ export default function TeacherDashboard() {
   useEffect(() => {
     if (!activeStudent || !settings) {
       prevActiveStudentIdRef.current = null;
-      setPrevBundles(null);
+      prevBundles.current = null;
       return;
     }
 
     if (activeStudent.rewardSystem === 'tiered') {
       prevActiveStudentIdRef.current = activeStudent._id;
-      setPrevBundles(null);
+      prevBundles.current = null;
       return;
     }
 
     const bundles = Math.floor((activeStudent.lifetimePoints || 0) / (settings.bundleLimit || 1000));
 
     if (prevActiveStudentIdRef.current !== activeStudent._id) {
-      setPrevBundles(bundles);
+      prevBundles.current = bundles;
       prevActiveStudentIdRef.current = activeStudent._id;
-    } else if (prevBundles !== null && bundles > prevBundles) {
-      setShowBundleAnim(true);
-      setTimeout(() => setShowBundleAnim(false), 4000);
-      setPrevBundles(bundles);
-    } else if (prevBundles !== bundles) {
-      setPrevBundles(bundles);
+    } else if (prevBundles.current !== null && bundles > prevBundles.current) {
+      clearTimeout(bundleTimer.current);
+      requestAnimationFrame(() => setShowBundleAnim(true));
+      bundleTimer.current = setTimeout(() => setShowBundleAnim(false), 4000);
+      prevBundles.current = bundles;
+    } else if (prevBundles.current !== bundles) {
+      prevBundles.current = bundles;
     }
-  }, [activeStudent?._id, activeStudent?.lifetimePoints, activeStudent?.rewardSystem, settings?.bundleLimit, prevBundles]);
+  }, [activeStudent?._id, activeStudent?.lifetimePoints, activeStudent?.rewardSystem, settings?.bundleLimit]);
 
   const renderDailyHistory = () => (
     <section className="w-full bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl shadow-sm p-5 sm:p-6 flex flex-col gap-4">
@@ -605,7 +583,7 @@ export default function TeacherDashboard() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  {dayGroup.items?.map((item: any) => (
+                  {dayGroup.items?.map((item) => (
                     <div key={item._id} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-2xl border border-slate-100 hover:border-slate-200 transition-colors gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {item.type === 'quiz' && <div className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center bg-emerald-100 text-emerald-700"><Trophy className="w-3.5 h-3.5" /></div>}
@@ -660,7 +638,7 @@ export default function TeacherDashboard() {
           {weeklyHistory.length === 0 ? (
             <p className="text-slate-400 italic text-xs text-center py-6">No weekly history recorded yet.</p>
           ) : (
-            weeklyHistory.map((week: any) => (
+            weeklyHistory.map((week) => (
               <div
                 key={week.weekKey}
                 className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col gap-1.5 hover:border-fuchsia-300 transition-all"

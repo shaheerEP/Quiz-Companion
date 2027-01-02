@@ -12,8 +12,8 @@ export async function GET(req: Request) {
     const studentId = searchParams.get("studentId");
     const activeOnly = searchParams.get("activeOnly") === "true";
     await connectToDatabase();
-    
-    const query: any = { teacherId };
+
+    const query: Record<string, unknown> = { teacherId };
     if (studentId) query.studentId = studentId;
 
     if (activeOnly) {
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     if (!studentId) return NextResponse.json({ error: "studentId is required" }, { status: 400 });
 
     await connectToDatabase();
-    
+
     // Mark previous incomplete sessions as completed
     await Session.updateMany(
       { studentId, teacherId, isCompleted: false },
@@ -48,10 +48,10 @@ export async function POST(req: Request) {
     );
 
     const newSession = await Session.create({ studentId, teacherId });
-    
+
     // Increment totalSessions for the student
     await Student.findOneAndUpdate({ _id: studentId, teacherId }, { $inc: { totalSessions: 1 } });
-    
+
     return NextResponse.json(newSession, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: "Failed to create session" }, { status: 500 });

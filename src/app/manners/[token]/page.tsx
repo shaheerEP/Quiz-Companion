@@ -1,4 +1,5 @@
 "use client";
+import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -8,17 +9,17 @@ import confetti from "canvas-confetti";
 export default function MannersPortal() {
   const params = useParams();
   const token = params.token as string;
-  
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<{student: D.Student; mannersList: NonNullable<D.Student["mannersList"]>; todayLog?: D.Manners} | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     if (!token) return;
-    
+
     fetch(`/api/manners?token=${token}`)
       .then(res => res.json())
       .then(resData => {
@@ -30,14 +31,14 @@ export default function MannersPortal() {
           setData(resData);
           if (resData.todayLog) {
             const initialRatings: Record<string, number> = {};
-            resData.todayLog.tasks.forEach((t: any) => {
+            resData.todayLog.tasks.forEach((t: {taskId:string; stars:number}) => {
               initialRatings[t.taskId] = t.stars;
             });
             setRatings(initialRatings);
             setSuccess(true); // Already filled today
           } else {
             const initialRatings: Record<string, number> = {};
-            resData.mannersList.forEach((t: any) => {
+            resData.mannersList.forEach((t: {id:string}) => {
               initialRatings[t.id] = 0;
             });
             setRatings(initialRatings);
@@ -54,8 +55,8 @@ export default function MannersPortal() {
   const handleSubmit = async () => {
     if (!data) return;
     setSubmitting(true);
-    
-    const tasksPayload = data.mannersList.map((task: any) => ({
+
+    const tasksPayload = data.mannersList.map((task) => ({
       task: task.task,
       taskId: task.id,
       maxStars: task.maxStars,
@@ -68,7 +69,7 @@ export default function MannersPortal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, tasks: tasksPayload })
       });
-      
+
       if (res.ok) {
         setSuccess(true);
         confetti({
@@ -92,12 +93,12 @@ export default function MannersPortal() {
     return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-white"><Sparkles className="w-8 h-8 animate-spin text-yellow-500" /></div>;
   }
 
-  if (error) {
+  if (error || !data) {
     return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-rose-500 font-bold p-6 text-center">{error}</div>;
   }
 
   const mannersList = data.mannersList || [];
-  
+
   if (mannersList.length === 0) {
     return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-500 font-bold p-6 text-center">No manners tasks have been configured by the teacher.</div>;
   }
@@ -109,7 +110,7 @@ export default function MannersPortal() {
       <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/10 blur-[120px] rounded-full pointer-events-none"></div>
 
       <div className="w-full max-w-md bg-gray-900/80 backdrop-blur-xl border border-white/10 p-8 rounded-[2rem] shadow-2xl relative z-10 flex flex-col gap-8">
-        
+
         <div className="text-center flex flex-col items-center gap-2">
           <div className="w-20 h-20 bg-gradient-to-br from-yellow-400 to-amber-600 rounded-full flex items-center justify-center shadow-lg shadow-yellow-500/30 mb-2">
             <Star className="w-10 h-10 text-white fill-white" />
@@ -117,11 +118,11 @@ export default function MannersPortal() {
           <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-amber-500">
             Daily Manners
           </h1>
-          <p className="text-gray-400 font-bold">Rate <span className="text-white">{data.student.name}'s</span> behavior today!</p>
+          <p className="text-gray-400 font-bold">Rate <span className="text-white">{data.student.name}&apos;s</span> behavior today!</p>
         </div>
 
         <div className="flex flex-col gap-6">
-          {mannersList.map((task: any) => (
+          {mannersList.map((task) => (
             <div key={task.id} className="bg-gray-950/50 p-5 rounded-2xl border border-gray-800">
               <p className="font-bold text-gray-200 mb-3 text-lg">{task.task}</p>
               <div className="flex gap-2">
@@ -152,12 +153,12 @@ export default function MannersPortal() {
           ))}
         </div>
 
-        <button 
+        <button
           onClick={handleSubmit}
           disabled={submitting}
           className={`w-full py-4 rounded-xl font-black text-xl flex items-center justify-center gap-2 transition-all ${
-            success 
-              ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
+            success
+              ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20"
               : "bg-gradient-to-r from-yellow-500 to-amber-500 text-white hover:opacity-90 shadow-lg shadow-yellow-500/20 transform hover:-translate-y-1"
           }`}
         >
@@ -173,7 +174,7 @@ export default function MannersPortal() {
             </>
           )}
         </button>
-        
+
         {success && (
           <p className="text-center text-sm text-gray-400 font-bold mt-[-10px]">
             You can change your rating and submit again if needed.

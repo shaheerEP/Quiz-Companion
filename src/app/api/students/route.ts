@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const startOfCurrentWeek = new Date(new Date(now).setDate(diff));
     startOfCurrentWeek.setHours(0, 0, 0, 0);
 
-    const resetScope: any = { teacherId };
+    const resetScope: Record<string, unknown> = { teacherId };
     if (id) resetScope._id = id;
 
     // Fast atomic database-level resets instead of iterating and calling student.save() in a loop
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
       )
     ]);
 
-    const query: any = { teacherId };
+    const query: Record<string, unknown> = { teacherId };
     if (id) query._id = id;
 
     let mongoQuery = Student.find(query).sort({ updatedAt: -1 });
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
     const response = NextResponse.json(students);
     response.headers.set("Cache-Control", "private, no-cache");
     return response;
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json({ error: "Failed to fetch students" }, { status: 500 });
   }
 }
@@ -84,8 +84,8 @@ export async function POST(req: Request) {
     await connectToDatabase();
     const newStudent = await Student.create({ name, password, teacherId });
     return NextResponse.json(newStudent, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to create student", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to create student", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -111,10 +111,10 @@ export async function PUT(req: Request) {
     if (mannersEnabled !== undefined) student.mannersEnabled = mannersEnabled;
     if (mannersList !== undefined) student.mannersList = mannersList;
     if (body.revisionEnabled !== undefined) student.revisionEnabled = body.revisionEnabled;
-    if (body.revisionRewindDays !== undefined) (student as any).revisionRewindDays = body.revisionRewindDays;
+    if (body.revisionRewindDays !== undefined) student.revisionRewindDays = body.revisionRewindDays;
     if (body.selfRevisionEnabled !== undefined) student.selfRevisionEnabled = body.selfRevisionEnabled;
     if (body.notesEnabled !== undefined) student.notesEnabled = body.notesEnabled;
-    
+
     if (profileImageUrl !== undefined) {
       if (student.profileImageUrl && student.profileImageUrl !== profileImageUrl) {
         const { deleteCloudinaryImage } = await import("@/lib/cloudinary");
@@ -122,7 +122,7 @@ export async function PUT(req: Request) {
       }
       student.profileImageUrl = profileImageUrl;
     }
-    
+
     // Legacy fields check
     if (body.pet !== undefined) student.pet = body.pet;
     if (body.inventory !== undefined) student.inventory = body.inventory;
@@ -133,15 +133,20 @@ export async function PUT(req: Request) {
     if (body.customColors !== undefined) student.customColors = body.customColors;
     if (body.customProducts !== undefined) student.customProducts = body.customProducts;
     if (body.landSize !== undefined) student.landSize = Number(body.landSize);
+    // Invalidate device snapshots when older clients or dashboard tools change a world.
+    if (["worldBlocks", "activeAvatar", "unlockedAvatars", "customColors", "customProducts", "landSize"]
+      .some(field => body[field] !== undefined)) {
+      student.builderVersion = crypto.randomUUID();
+    }
 
     await student.save();
     const studentObj = student.toObject();
     if (body.worldBlocks === undefined) {
-      delete (studentObj as any).worldBlocks;
+      delete (studentObj as Partial<typeof studentObj>).worldBlocks;
     }
     return NextResponse.json(studentObj);
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to update student", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to update student", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -156,14 +161,14 @@ export async function DELETE(req: Request) {
 
     await connectToDatabase();
     const student = await Student.findOneAndDelete({ _id: id, teacherId });
-    
+
     if (student && student.profileImageUrl) {
       const { deleteCloudinaryImage } = await import("@/lib/cloudinary");
       await deleteCloudinaryImage(student.profileImageUrl);
     }
-    
+
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to delete student", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to delete student", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

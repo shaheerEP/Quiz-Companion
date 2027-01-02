@@ -4,7 +4,7 @@ const geometries: THREE.BufferGeometry[] = [];
 
 export const getCurvedGeometry = (level: number) => {
   const safeLevel = Math.max(0, Math.min(4, Math.round(level || 0)));
-  
+
   if (geometries[safeLevel]) return geometries[safeLevel];
 
   if (safeLevel === 0) {
@@ -45,10 +45,10 @@ export const getCurvedGeometry = (level: number) => {
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 8 });
   geometry.translate(0, 0, -0.5); // Center along Z before rotation
   geometry.rotateX(Math.PI / 2); // Now Y goes from -0.5 to 0.5
-  
+
   geometry.computeBoundingSphere();
   if (geometry.boundingSphere) geometry.boundingSphere.radius = 10000;
-  
+
   geometries[safeLevel] = geometry;
   return geometry;
 };
@@ -72,10 +72,10 @@ export const getWedgeGeometry = () => {
   shape.lineTo(-0.5, -0.5);
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false });
   geometry.translate(0, 0, -0.5); // Center Z
-  
+
   geometry.computeBoundingSphere();
   if (geometry.boundingSphere) geometry.boundingSphere.radius = 10000;
-  
+
   geometries[200] = geometry;
   return geometry;
 };
@@ -86,10 +86,10 @@ export const getPyramidGeometry = () => {
   // Radius needs to be sqrt(0.5^2 + 0.5^2) = 0.7071 to exactly fit a 1x1 base
   const geometry = new THREE.ConeGeometry(0.7071, 1, 4);
   geometry.rotateY(Math.PI / 4); // Align the base to the grid axes
-  
+
   geometry.computeBoundingSphere();
   if (geometry.boundingSphere) geometry.boundingSphere.radius = 10000;
-  
+
   geometries[201] = geometry;
   return geometry;
 };
@@ -142,5 +142,4 @@ export const getDomeGeometry = () => {
   geometries[206] = geometry;
   return geometry;
 };
-
 

@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 
     await connectToDatabase();
     const teacherId = session.teacherId || session.id;
-    const query: any = { _id: studentId };
+    const query: Record<string, unknown> = { _id: studentId };
     if (session.role !== "admin" && teacherId) {
       query.teacherId = teacherId;
     }
@@ -28,8 +28,8 @@ export async function GET(req: Request) {
       notesText: student.notesText || "",
       notes: student.notes || [],
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch notes", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to fetch notes", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
     const teacherId = session.teacherId || session.id;
-    const query: any = { _id: studentId };
+    const query: Record<string, unknown> = { _id: studentId };
     if (session.role !== "admin" && teacherId) {
       query.teacherId = teacherId;
     }
@@ -69,8 +69,8 @@ export async function POST(req: Request) {
     await student.save();
 
     return NextResponse.json({ success: true, note: newNote, notes: student.notes });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to add note", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to add note", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -87,7 +87,7 @@ export async function PUT(req: Request) {
 
     await connectToDatabase();
     const teacherId = session.teacherId || session.id;
-    const query: any = { _id: studentId };
+    const query: Record<string, unknown> = { _id: studentId };
     if (session.role !== "admin" && teacherId) {
       query.teacherId = teacherId;
     }
@@ -101,7 +101,7 @@ export async function PUT(req: Request) {
 
     if (noteId) {
       if (!student.notes) student.notes = [];
-      const note = student.notes.find((n: any) => n.id === noteId);
+      const note = student.notes.find((n) => n.id === noteId);
       if (note) {
         if (checked !== undefined) note.checked = Boolean(checked);
         if (text !== undefined) note.text = text;
@@ -120,8 +120,8 @@ export async function PUT(req: Request) {
       notesText: student.notesText,
       notes: student.notes,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to update note", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to update note", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -142,7 +142,7 @@ export async function DELETE(req: Request) {
 
     await connectToDatabase();
     const teacherId = session.teacherId || session.id;
-    const query: any = { _id: studentId };
+    const query: Record<string, unknown> = { _id: studentId };
     if (session.role !== "admin" && teacherId) {
       query.teacherId = teacherId;
     }
@@ -150,11 +150,11 @@ export async function DELETE(req: Request) {
     const student = await Student.findOne(query);
     if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
 
-    student.notes = (student.notes || []).filter((n: any) => n.id !== noteId);
+    student.notes = (student.notes || []).filter((n) => n.id !== noteId);
     await student.save();
 
     return NextResponse.json({ success: true, notes: student.notes });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to delete note", details: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to delete note", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
