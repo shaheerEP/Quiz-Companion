@@ -25,85 +25,90 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Forbidden: You can only complete your own tasks" }, { status: 403 });
     }
 
-    await connectToDatabase();
+    const db = await connectToDatabase();
+    return await db.connection.transaction(async () => {
 
-    const student = await Student.findById(studentId);
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+      const student = await Student.findById(studentId).select("-worldBlocks -password -notes -notesText -customProducts");
+      if (!student) {
+        return NextResponse.json({ error: "Student not found" }, { status: 404 });
+      }
 
-    if (sessionUser.role === "teacher" && String(student.teacherId) !== String(sessionUser.teacherId || sessionUser.id)) {
-      return NextResponse.json({ error: "Forbidden: Not your student" }, { status: 403 });
-    }
+      if (sessionUser.role === "teacher" && String(student.teacherId) !== String(sessionUser.teacherId || sessionUser.id)) {
+        return NextResponse.json({ error: "Forbidden: Not your student" }, { status: 403 });
+      }
 
-    if (!student.tasks || student.tasks.length === 0) {
-      return NextResponse.json({ error: "No tasks found for student" }, { status: 404 });
-    }
+      if (!student.tasks || student.tasks.length === 0) {
+        return NextResponse.json({ error: "No tasks found for student" }, { status: 404 });
+      }
 
-    const task = student.tasks.find((t) => t.id === taskId);
-    if (!task) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
-    }
+      const task = student.tasks.find((t) => t.id === taskId);
+      if (!task) {
+        return NextResponse.json({ error: "Task not found" }, { status: 404 });
+      }
 
-    // Check if non-repeatable and already completed
-    if (!task.isRepeatable && task.completed) {
-      return NextResponse.json(
-        { error: "This task is non-repeatable and has already been completed." },
-        { status: 400 }
-      );
-    }
+      // Check if non-repeatable and already completed
+      if (!task.isRepeatable && task.completed) {
+        return NextResponse.json(
+          { error: "This task is non-repeatable and has already been completed." },
+          { status: 400 }
+        );
+      }
 
-    const pointsAwarded = Math.max(1, task.points || 10);
+      if (task.isRepeatable && task.lastCompletedAt && new Date(task.lastCompletedAt).toDateString() === new Date().toDateString()) {
+        return NextResponse.json({ error: "Already completed today" }, { status: 409 });
+      }
+      const pointsAwarded = Math.max(1, task.points || 10);
 
-    // 1. Update Student Points (Balance, Lifetime, Daily, Weekly)
-    updateStudentPoints(student, pointsAwarded);
+      // 1. Update Student Points (Balance, Lifetime, Daily, Weekly)
+      updateStudentPoints(student, pointsAwarded);
 
-    // 2. Find or create an active Session to attach the history log
-    let session = await Session.findOne({
-      studentId: student._id,
-      teacherId: student.teacherId,
-      isCompleted: false,
-    }).sort({ createdAt: -1 });
-
-    if (!session) {
-      session = await Session.create({
+      // 2. Find or create an active Session to attach the history log
+      let session = await Session.findOne({
         studentId: student._id,
         teacherId: student.teacherId,
-        date: new Date(),
-        finalScore: 0,
-        totalQuestions: 0,
         isCompleted: false,
+      }).sort({ createdAt: -1 });
+
+      if (!session) {
+        session = await Session.create({
+          studentId: student._id,
+          teacherId: student.teacherId,
+          date: new Date(),
+          finalScore: 0,
+          totalQuestions: 0,
+          isCompleted: false,
+        });
+      }
+
+      session.finalScore = Math.max(0, session.finalScore + pointsAwarded);
+      await session.save();
+
+      // 3. Create QuestionLog with 'bonus' so it appears in Daily/Weekly History
+      await QuestionLog.create({
+        sessionId: session._id,
+        teacherId: student.teacherId,
+        logType: "bonus",
+        points: pointsAwarded,
+        description: task.title,
+        isCorrect: true,
+        date: new Date(),
       });
-    }
 
-    session.finalScore = Math.max(0, session.finalScore + pointsAwarded);
-    await session.save();
+      // 4. Update task state
+      task.completed = true;
+      task.lastCompletedAt = new Date();
+      task.completedCount = (task.completedCount || 0) + 1;
 
-    // 3. Create QuestionLog with 'bonus' so it appears in Daily/Weekly History
-    await QuestionLog.create({
-      sessionId: session._id,
-      teacherId: student.teacherId,
-      logType: "bonus",
-      points: pointsAwarded,
-      description: task.title,
-      isCorrect: true,
-      date: new Date(),
-    });
+      student.markModified("tasks");
+      await student.save();
 
-    // 4. Update task state
-    task.completed = true;
-    task.lastCompletedAt = new Date();
-    task.completedCount = (task.completedCount || 0) + 1;
-
-    student.markModified("tasks");
-    await student.save();
-
-    return NextResponse.json({
-      success: true,
-      pointsAwarded,
-      message: `🎉 Great job! +${pointsAwarded} pts awarded for: "${task.title}"`,
-      student,
-      task,
+      return NextResponse.json({
+        success: true,
+        pointsAwarded,
+        message: `🎉 Great job! +${pointsAwarded} pts awarded for: "${task.title}"`,
+        student,
+        task,
+      });
     });
   } catch (error) {
     console.error("POST /api/tasks/complete error:", error);

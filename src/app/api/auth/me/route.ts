@@ -1,20 +1,18 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSession } from "@/lib/auth-helpers";
 import connectToDatabase from "@/lib/db";
 import { Student } from "@/models/Student";
 import { updateStudentPoints } from "@/lib/points";
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const authCookie = cookieStore.get("auth_session");
-    if (!authCookie) return NextResponse.json(null);
-
-    const session = JSON.parse(Buffer.from(authCookie.value, "base64").toString());
+    const session = await getSession();
+    if (!session) return NextResponse.json(null);
     if (session.role === "student") {
       await connectToDatabase();
-      const student = await Student.findById(session.id).select("-password -worldBlocks -customProducts -notes -notesText -tasks");
-      if (student) {
+      const student = await Student.findOne({ _id: session.id, teacherId: session.teacherId }).select("-password -worldBlocks -customProducts -notes -notesText -tasks");
+      if (!student) return NextResponse.json(null);
+      {
         const prevDaily = student.lastDailyReset;
         const prevWeekly = student.lastWeeklyReset;
         updateStudentPoints(student, 0);

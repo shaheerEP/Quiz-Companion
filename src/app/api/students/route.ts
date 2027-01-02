@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Student } from "@/models/Student";
-import { getTeacherId } from "@/lib/auth-helpers";
+import { getSession, getTeacherId } from "@/lib/auth-helpers";
 
 export async function GET(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const actor = await getSession();
+    const teacherId = actor?.teacherId;
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const id = actor.role === "student" ? actor.id : searchParams.get("id");
     const includeBlocks = searchParams.get("includeBlocks") === "true";
 
     await connectToDatabase();
@@ -56,6 +57,7 @@ export async function GET(req: Request) {
     if (id) query._id = id;
 
     let mongoQuery = Student.find(query).sort({ updatedAt: -1 });
+    if (actor.role === "student") mongoQuery = mongoQuery.select("-password -notes -notesText -tasks -customProducts");
     if (!includeBlocks) {
       // Exclude heavy worldBlocks array by default to slash payload size and memory serialization
       mongoQuery = mongoQuery.select("-worldBlocks");
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const teacherId = await getTeacherId(true);
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { name, password } = await req.json();
@@ -89,7 +91,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const teacherId = await getTeacherId(true);
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
@@ -150,7 +152,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const teacherId = await getTeacherId(true);
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);

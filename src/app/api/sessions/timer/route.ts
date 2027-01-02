@@ -1,19 +1,24 @@
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Session } from "@/models/Session";
-import { getTeacherId } from "@/lib/auth-helpers";
+import { getSession } from "@/lib/auth-helpers";
 
 export async function PUT(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const actor = await getSession();
+    const teacherId = actor?.teacherId;
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { sessionId, isTimerRunning, studentStopTime, stoppedByStudent, cancelled, teacherStopTime, teacherStartTime } = await req.json();
     if (!sessionId) return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
 
     await connectToDatabase();
-    const session = await Session.findOne({ _id: sessionId, teacherId });
+    const session = await Session.findOne({ _id: sessionId, teacherId, ...(actor.role === "student" && { studentId: actor.id }) });
     if (!session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
 
+    if (actor.role === "student" && (isTimerRunning !== false || stoppedByStudent !== true || cancelled ||
+        !session.isTimerRunning || !Number.isFinite(studentStopTime) || studentStopTime < 0)) {
+      return new NextResponse(null, { status: 403 });
+    }
     session.isTimerRunning = isTimerRunning;
     if (isTimerRunning) {
       session.currentTimerStartTime = teacherStartTime || Date.now();
@@ -49,7 +54,8 @@ export async function PUT(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const actor = await getSession();
+    const teacherId = actor?.teacherId;
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);
@@ -58,7 +64,7 @@ export async function GET(req: Request) {
     if (!sessionId) return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
 
     await connectToDatabase();
-    const session = await Session.findOne({ _id: sessionId, teacherId })
+    const session = await Session.findOne({ _id: sessionId, teacherId, ...(actor.role === "student" && { studentId: actor.id }) })
       .select("isTimerRunning currentTimerStartTime stoppedByStudent studentStopTime lastQuestionResult")
       .lean();
     if (!session) return NextResponse.json({ error: "Session not found" }, { status: 404 });

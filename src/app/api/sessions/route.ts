@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Session } from "@/models/Session";
 import { Student } from "@/models/Student";
-import { getTeacherId } from "@/lib/auth-helpers";
+import { getSession, getTeacherId } from "@/lib/auth-helpers";
 
 export async function GET(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const actor = await getSession();
+    const teacherId = actor?.teacherId;
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId");
+    const studentId = actor.role === "student" ? actor.id : searchParams.get("studentId");
     const activeOnly = searchParams.get("activeOnly") === "true";
     await connectToDatabase();
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const teacherId = await getTeacherId(true);
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { studentId } = await req.json();
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
 
+    if (typeof studentId !== "string" || !await Student.exists({ _id: studentId, teacherId })) return new NextResponse(null, { status: 404 });
     // Mark previous incomplete sessions as completed
     await Session.updateMany(
       { studentId, teacherId, isCompleted: false },

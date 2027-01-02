@@ -8,21 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
 import { Store, Backpack, Sparkles, AlertCircle } from "lucide-react";
 
-// Pet definitions
-const PET_TYPES = {
-  dragon: { name: "Dragon", stages: ["🥚", "🦎", "🐉"], color: "emerald" },
-  robot: { name: "Robot", stages: ["⚙️", "🤖", "🦾"], color: "blue" },
-  alien: { name: "Alien", stages: ["☄️", "👽", "🛸"], color: "purple" }
-};
-
-// Shop items
-const SHOP_ITEMS = [
-  { id: "hat_cap", name: "Cool Cap", icon: "🧢", price: 50, type: "hat" },
-  { id: "hat_top", name: "Top Hat", icon: "🎩", price: 100, type: "hat" },
-  { id: "hat_crown", name: "Crown", icon: "👑", price: 300, type: "hat" },
-  { id: "env_space", name: "Space BG", icon: "🌌", price: 200, type: "env" },
-  { id: "env_forest", name: "Forest BG", icon: "🌲", price: 200, type: "env" },
-];
+import { PET_TYPES, SHOP_ITEMS } from "@/lib/pets";
 
 export default function PetDashboard() {
   const { user } = useAuth();
@@ -34,34 +20,8 @@ export default function PetDashboard() {
   const fetchStudentData = useCallback(async () => {
     if (!user) return;
     try {
-      // Need a way to fetch the specific student. Let's fetch all and filter for now,
-      // or we can just use the user context if it contains updated info.
-      // Wait, the AuthContext `user` might have `student` data attached. Let's see.
-      const res = await fetch(`/api/students?id=${user.id}`);
-      const students = await res.json();
-      const currentStudent = Array.isArray(students) ? (students.find((s) => s._id === user.id) || students[0]) : students;
-      if (currentStudent) {
-        // Auto-evolve check
-        let newLevel = 1;
-        if (currentStudent.lifetimePoints >= 1500) newLevel = 3;
-        else if (currentStudent.lifetimePoints >= 500) newLevel = 2;
-
-        if (currentStudent.pet && currentStudent.pet.level !== newLevel && currentStudent.pet.level < 3) {
-          // Evolve!
-          const updatedStudent = await fetch("/api/students", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: user.id,
-              pet: { ...currentStudent.pet, level: newLevel }
-            })
-          }).then(r => r.json());
-          setStudentData(updatedStudent);
-          showMessage(`Your pet evolved to Level ${newLevel}! 🎉`, "success");
-        } else {
-          setStudentData(currentStudent);
-        }
-      }
+      const res = await fetch("/api/pet", { cache: "no-store" });
+      if (res.ok) setStudentData(await res.json());
     } catch (e) {
       console.error(e);
     } finally {
@@ -86,99 +46,24 @@ export default function PetDashboard() {
     setTimeout(() => setActionMessage(null), 3000);
   };
 
-  const handleAdopt = async (type: string) => {
-    setLoading(true);
+  const [busy, setBusy] = useState(false);
+  async function changePet(action: string, item: string) {
+    if (busy) return;
+    setBusy(true);
     try {
-      const res = await fetch("/api/students", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: user?.id,
-          pet: {
-            type,
-            name: `My ${PET_TYPES[type as keyof typeof PET_TYPES].name}`,
-            level: 1,
-          },
-          inventory: []
-        })
-      });
-      if (res.ok) {
-        await fetchStudentData();
-        showMessage(`You adopted a ${PET_TYPES[type as keyof typeof PET_TYPES].name}!`, "success");
+      const res = await fetch("/api/pet", { method: "POST", body: JSON.stringify({ action, item }) });
+      const data = await res.json();
+      if (!res.ok) showMessage(data.error || "Try again", "error");
+      else {
+        setStudentData(data);
+        showMessage(action === "buy" ? "Added to your bag" : "Saved", "success");
       }
-    } catch {
-      showMessage("Failed to adopt pet.", "error");
-    }
-    setLoading(false);
-  };
-
-  const handleBuy = async (item: typeof SHOP_ITEMS[0]) => {
-    if (!studentData) return;
-    if (studentData.pointsBalance < item.price) {
-      showMessage("Not enough points!", "error");
-      return;
-    }
-    if (studentData.inventory.includes(item.id)) {
-      showMessage("You already own this item!", "error");
-      return;
-    }
-
-    try {
-      // Deduct points, add to inventory
-      const res = await fetch("/api/students", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: user?.id,
-          pointsBalance: studentData.pointsBalance - item.price,
-          inventory: [...studentData.inventory, item.id]
-        })
-      });
-
-      if (res.ok) {
-        // Optional: log withdrawal
-        await fetch("/api/withdrawals", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId: user?.id,
-            pointsDeducted: item.price,
-            rewardDescription: `Bought ${item.name} for pet`
-          })
-        });
-
-        await fetchStudentData();
-        showMessage(`Bought ${item.name}!`, "success");
-      }
-    } catch {
-      showMessage("Purchase failed.", "error");
-    }
-  };
-
-  const handleEquip = async (itemId: string, type: string) => {
-    if (!studentData || !studentData.pet) return;
-
-    const newPet = { ...studentData.pet };
-    if (type === "hat") {
-      newPet.equippedHat = newPet.equippedHat === itemId ? null : itemId; // Toggle
-    } else if (type === "env") {
-      newPet.equippedEnvironment = newPet.equippedEnvironment === itemId ? null : itemId;
-    }
-
-    try {
-      const res = await fetch("/api/students", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: user?.id,
-          pet: newPet
-        })
-      });
-      if (res.ok) {
-        await fetchStudentData();
-      }
-    } catch {}
-  };
+    } catch { showMessage("Check your connection", "error"); }
+    finally { setBusy(false); }
+  }
+  const handleAdopt = (type: string) => changePet("adopt", type);
+  const handleBuy = (item: typeof SHOP_ITEMS[number]) => changePet("buy", item.id);
+  const handleEquip = (id: string) => changePet("equip", id);
 
   if (!user || user.role !== "student") return null;
 
@@ -402,7 +287,7 @@ export default function PetDashboard() {
                             <div className="text-4xl">{itemDef.icon}</div>
                             <p className="font-bold text-white text-xs text-center">{itemDef.name}</p>
                             <button
-                              onClick={() => handleEquip(itemId, itemDef.type)}
+                              onClick={() => handleEquip(itemId)}
                               className={`w-full py-1.5 rounded-lg text-xs font-bold ${isEquipped ? 'bg-gray-800 text-gray-300' : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/40'}`}
                             >
                               {isEquipped ? 'Unequip' : 'Equip'}

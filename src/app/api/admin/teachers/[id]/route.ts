@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSession } from "@/lib/auth-helpers";
 import connectToDatabase from "@/lib/db";
 import { Teacher } from "@/models/Teacher";
 
 async function checkAdmin() {
-  const cookieStore = await cookies();
-  const authCookie = cookieStore.get("auth_session");
-  if (!authCookie) return false;
-  try {
-    const session = JSON.parse(Buffer.from(authCookie.value, "base64").toString());
-    return session.role === "admin";
-  } catch {
-    return false;
-  }
+  return (await getSession())?.role === "admin";
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {

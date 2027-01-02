@@ -16,12 +16,6 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  // If they are on the login page but already have a session, redirect to home.
-  // Home page handles its own role-based redirects.
-  if (pathname === '/login' && authSession) {
-    return NextResponse.redirect(new URL('/', request.url));
-  }
-
   return NextResponse.next();
 }
 

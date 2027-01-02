@@ -262,6 +262,17 @@ export default function SettingsPage() {
   // Dynamic Island / Capsule Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  async function copyLink(id: string, purpose: "login" | "manners") {
+    try {
+      const response = await fetch("/api/auth/magic", { method: "POST", body: JSON.stringify({ id, purpose }) });
+      if (!response.ok) throw new Error();
+      const { token, days } = await response.json();
+      const path = purpose === "login" ? "/api/auth/magic?token=" : "/manners/";
+      await navigator.clipboard.writeText(location.origin + path + token);
+      showToast("Link copied · Valid for " + days + " days");
+    } catch { showToast("Could not copy link"); }
+  }
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -730,12 +741,7 @@ export default function SettingsPage() {
                         <div className="flex sm:hidden items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => {
-                              const token = btoa(student._id.toString());
-                              const url = `${window.location.origin}/api/auth/magic?token=${token}`;
-                              navigator.clipboard.writeText(url);
-                              showToast(`Magic login link for ${student.name} copied!`);
-                            }}
+                            onClick={() => copyLink(student._id, "login")}
                             title="Copy Student Login Link"
                             className="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200/70 dark:border-0 dark:text-[#8e8e93] dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
                           >
@@ -744,12 +750,7 @@ export default function SettingsPage() {
                           {student.mannersEnabled && (
                             <button
                               type="button"
-                              onClick={() => {
-                                const token = btoa(student._id.toString());
-                                const url = `${window.location.origin}/manners/${token}`;
-                                navigator.clipboard.writeText(url);
-                                showToast(`Manners sheet link copied!`);
-                              }}
+                              onClick={() => copyLink(student._id, "manners")}
                               title="Copy Manners Link"
                               className="w-8 h-8 rounded-xl text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 dark:border-0 dark:text-amber-400 dark:hover:text-amber-200 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 flex items-center justify-center transition-colors"
                             >
@@ -802,12 +803,7 @@ export default function SettingsPage() {
                       <div className="hidden sm:flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => {
-                            const token = btoa(student._id.toString());
-                            const url = `${window.location.origin}/api/auth/magic?token=${token}`;
-                            navigator.clipboard.writeText(url);
-                            showToast(`Magic login link for ${student.name} copied!`);
-                          }}
+                          onClick={() => copyLink(student._id, "login")}
                           title="Copy Student Login Link"
                           className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-[#8e8e93] dark:hover:text-white dark:hover:bg-white/10 transition-colors"
                         >
@@ -816,12 +812,7 @@ export default function SettingsPage() {
                         {student.mannersEnabled && (
                           <button
                             type="button"
-                            onClick={() => {
-                              const token = btoa(student._id.toString());
-                              const url = `${window.location.origin}/manners/${token}`;
-                              navigator.clipboard.writeText(url);
-                              showToast(`Manners sheet link for parents copied!`);
-                            }}
+                            onClick={() => copyLink(student._id, "manners")}
                             title="Copy Manners Link for Parents"
                             className="p-2 rounded-xl text-amber-600 hover:text-amber-800 hover:bg-amber-50 dark:text-amber-400 dark:hover:text-amber-200 dark:hover:bg-amber-500/10 transition-colors"
                           >

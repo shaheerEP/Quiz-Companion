@@ -5,6 +5,7 @@ import { Session } from "@/models/Session";
 import { QuestionLog } from "@/models/QuestionLog";
 
 export async function POST() {
+  if (process.env.NODE_ENV !== "development" || process.env.ALLOW_LOCAL_SEED !== "yes" || process.env.MONGODB_URI) return new NextResponse(null, { status: 404 });
   try {
     await connectToDatabase();
 

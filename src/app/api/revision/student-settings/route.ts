@@ -10,7 +10,7 @@ import { RevisionNote } from "@/models/RevisionNote";
 // - enables/disables revision for a student
 // - seeds or removes their review schedules accordingly
 export async function PUT(req: NextRequest) {
-  const teacherId = await getTeacherId();
+  const teacherId = await getTeacherId(true);
   if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { studentId, revisionEnabled, rewindDays } = await req.json();

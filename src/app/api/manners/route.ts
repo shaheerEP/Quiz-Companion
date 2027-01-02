@@ -1,3 +1,4 @@
+import { getSession, verifyToken } from "@/lib/auth-helpers";
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { MannersLog } from "@/models/MannersLog";
@@ -11,18 +12,12 @@ export async function GET(req: Request) {
 
     await connectToDatabase();
 
-    let targetStudentId = studentId;
-    if (token) {
-      try {
-        targetStudentId = Buffer.from(token, 'base64').toString('utf8');
-      } catch {
-        return NextResponse.json({ error: "Invalid token" }, { status: 400 });
-      }
-    }
-
+    const identity = token ? await verifyToken("manners", token) : await getSession();
+    if (!identity?.teacherId || (!token && identity.role === "student" && identity.id !== studentId)) return new NextResponse(null, {status:403});
+    const targetStudentId = token ? identity.id : studentId;
     if (!targetStudentId) return NextResponse.json({ error: "Student ID required" }, { status: 400 });
 
-    const student = await Student.findById(targetStudentId).select("mannersList mannersEnabled name").lean();
+    const student = await Student.findOne({ _id: targetStudentId, teacherId: identity.teacherId }).select("mannersList mannersEnabled name").lean();
     if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
 
     // Parent fetching details via token
@@ -53,15 +48,11 @@ export async function POST(req: Request) {
     const { token, tasks } = await req.json();
     if (!token || !tasks) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
-    let studentId;
-    try {
-      studentId = Buffer.from(token, 'base64').toString('utf8');
-    } catch {
-      return NextResponse.json({ error: "Invalid token" }, { status: 400 });
-    }
-
+    const identity = await verifyToken("manners", token);
+    const studentId = identity?.id;
+    if (!studentId) return new NextResponse(null, {status:403});
     await connectToDatabase();
-    const student = await Student.findById(studentId);
+    const student = await Student.findOne({ _id: studentId, teacherId: identity.teacherId });
     if (!student || !student.mannersEnabled) {
       return NextResponse.json({ error: "Feature disabled or student not found" }, { status: 403 });
     }

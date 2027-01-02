@@ -864,7 +864,7 @@ export default function StudentDashboard() {
                         <button
                           type="button"
                           onClick={() => handleCompleteTask(task)}
-                          disabled={isCompleted || isBusy}
+                          disabled={isCompleted || isCompletedToday || isBusy}
                           title={
                             isCompleted
                               ? "Task Completed"

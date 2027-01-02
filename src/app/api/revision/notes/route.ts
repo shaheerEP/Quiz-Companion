@@ -7,7 +7,7 @@ import { Student } from "@/models/Student";
 
 // GET /api/revision/notes?studentId=xxx — notes with per-card review state for that student
 export async function GET(req: NextRequest) {
-  const teacherId = await getTeacherId();
+  const teacherId = await getTeacherId(true);
   if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const studentId = req.nextUrl.searchParams.get("studentId");
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/revision/notes — create a note and seed reviews for enabled students
 export async function POST(req: NextRequest) {
-  const teacherId = await getTeacherId();
+  const teacherId = await getTeacherId(true);
   if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { front, back, subject, explanation, studentId } = await req.json();
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
 
 // PUT /api/revision/notes — update an existing note
 export async function PUT(req: NextRequest) {
-  const teacherId = await getTeacherId();
+  const teacherId = await getTeacherId(true);
   if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { noteId, front, back, subject, explanation } = await req.json();
@@ -141,7 +141,7 @@ export async function PUT(req: NextRequest) {
 
 // DELETE /api/revision/notes — delete a note and its reviews
 export async function DELETE(req: NextRequest) {
-  const teacherId = await getTeacherId();
+  const teacherId = await getTeacherId(true);
   if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { noteId } = await req.json();

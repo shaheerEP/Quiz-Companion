@@ -214,11 +214,12 @@ export default function TeacherDashboard() {
     const session = await getOrCreateSession();
     if (!session) return;
 
-    await fetch(`/api/sessions/${session._id}/manual-log`, {
+    const response = await fetch(`/api/sessions/${session._id}/manual-log`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ logType: 'bonus', points: Number(amount) })
     });
+    if (!response.ok) return alert("Could not save points");
 
     const newPoints = activeStudent.pointsBalance + Number(amount);
     const newLifetime = activeStudent.lifetimePoints + Number(amount);
@@ -237,11 +238,12 @@ export default function TeacherDashboard() {
     const session = await getOrCreateSession();
     if (!session) return;
 
-    await fetch(`/api/sessions/${session._id}/manual-log`, {
+    const response = await fetch(`/api/sessions/${session._id}/manual-log`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ logType: 'deduction', points: Number(amount) })
     });
+    if (!response.ok) return alert("Could not save points");
 
     const newPoints = Math.max(0, activeStudent.pointsBalance - Number(amount));
     const newLifetime = Math.max(0, activeStudent.lifetimePoints - Number(amount));
@@ -267,11 +269,12 @@ export default function TeacherDashboard() {
       targetDate = new Date(dayString);
     }
 
-    await fetch(`/api/sessions/${session._id}/manual-log`, {
+    const response = await fetch(`/api/sessions/${session._id}/manual-log`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ logType, points: Number(amount), date: targetDate.toISOString() })
     });
+    if (!response.ok) return alert("Could not save points");
 
     const actualPoints = logType === 'bonus' ? Number(amount) : -Number(amount);
 
@@ -401,14 +404,6 @@ export default function TeacherDashboard() {
       }
     }
 
-    if (isCorrect) {
-      setShowRating({
-        stars: matchedTier.stars || 0,
-        compliment: matchedTier.name || "Correct!",
-        points: matchedTier.points || 0
-      });
-    }
-
     try {
       const res = await fetch(`/api/sessions/${activeSession._id}/questions`, {
         method: "POST",
@@ -423,11 +418,14 @@ export default function TeacherDashboard() {
         })
       });
       if (!res.ok) {
-        console.error("Failed to post question score", await res.text());
+        alert("Score could not be saved. Refresh to check the result.");
+        return;
       }
-    } catch (e) {
-      console.error("Error posting score", e);
+    } catch {
+      alert("Check your connection and refresh to verify the score.");
+      return;
     }
+    if (isCorrect) setShowRating({ stars: matchedTier.stars || 0, compliment: matchedTier.name || "Correct!", points: matchedTier.points || 0 });
 
     const actualPoints = isCorrect ? (matchedTier.points || 0) : 0;
 

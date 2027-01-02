@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
   let studentId = req.nextUrl.searchParams.get("studentId");
   if (session.role === "student") {
-    studentId = session.id;
+    studentId = session.id ?? null;
   }
   if (!studentId) return NextResponse.json({ error: "studentId required" }, { status: 400 });
 
@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
   // Ensure SelfRevisionNote model is registered in Mongoose before populate()
   void SelfRevisionNote.modelName;
 
-  const student = await Student.findById(studentId).lean();
+  if (!session.teacherId || (session.role === "student" && session.id !== String(studentId))) return new NextResponse(null, { status: 403 });
+  const student = await Student.findOne({ _id: studentId, teacherId: session.teacherId }).select("revisionRewindDays").lean();
+  if (!student) return new NextResponse(null, { status: 404 });
   const intervals = student?.revisionRewindDays?.length ? student.revisionRewindDays : INTERVALS;
 
   const now = new Date();
@@ -77,7 +79,9 @@ export async function POST(req: NextRequest) {
   }
   if (!review) return NextResponse.json({ error: "Review not found" }, { status: 404 });
 
-  const student = await Student.findById(review.studentId).lean();
+  if (!session.teacherId || (session.role === "student" && session.id !== String(review.studentId))) return new NextResponse(null, { status: 403 });
+  const student = await Student.findOne({ _id: review.studentId, teacherId: session.teacherId }).select("revisionRewindDays").lean();
+  if (!student) return new NextResponse(null, { status: 404 });
   const intervals = student?.revisionRewindDays?.length ? student.revisionRewindDays : INTERVALS;
 
   const now = new Date();

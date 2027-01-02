@@ -64,7 +64,8 @@ export async function GET(req: Request) {
     await connectToDatabase();
 
     // Fetch all sessions to get the session IDs for this student (lean & select _id only)
-    const allSessions = await Session.find({ studentId }).select("_id").lean();
+    if (!session.teacherId || (session.role === "student" && session.id !== studentId)) return new NextResponse(null, {status:403});
+    const allSessions = await Session.find({ studentId, teacherId: session.teacherId }).select("_id").lean();
     const allSessionIds = allSessions.map((s) => s._id);
 
     // Fetch all logs for these sessions with projection and lean
@@ -303,7 +304,7 @@ export async function GET(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const teacherId = await getTeacherId();
+    const teacherId = await getTeacherId(true);
     if (!teacherId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);
@@ -321,84 +322,86 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Valid logId is required" }, { status: 400 });
     }
 
-    await connectToDatabase();
+    const db = await connectToDatabase();
+    return await db.connection.transaction(async () => {
 
-    const existingLog = await QuestionLog.findById(logId)
-      .select("_id sessionId logType points date createdAt")
-      .lean();
-    if (!existingLog) {
-      return NextResponse.json({ error: "History entry not found" }, { status: 404 });
-    }
+      const existingLog = await QuestionLog.findById(logId)
+        .select("_id sessionId logType points date createdAt")
+        .lean();
+      if (!existingLog) {
+        return NextResponse.json({ error: "History entry not found" }, { status: 404 });
+      }
 
-    const session = await Session.findOne({ _id: existingLog.sessionId, teacherId });
-    if (!session) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
+      const session = await Session.findOne({ _id: existingLog.sessionId, teacherId });
+      if (!session) {
+        return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      }
 
-    const student = await Student.findOne({ _id: session.studentId, teacherId }).select("-worldBlocks");
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+      const student = await Student.findOne({ _id: session.studentId, teacherId }).select("-worldBlocks");
+      if (!student) {
+        return NextResponse.json({ error: "Student not found" }, { status: 404 });
+      }
 
-    const deletedLog = await QuestionLog.findOneAndDelete({
-      _id: existingLog._id,
-      sessionId: session._id,
+      const deletedLog = await QuestionLog.findOneAndDelete({
+        _id: existingLog._id,
+        sessionId: session._id,
+      });
+      if (!deletedLog) {
+        return NextResponse.json({ error: "History entry already removed" }, { status: 404 });
+      }
+
+      // Recompute session score and question metrics from remaining logs
+      const remainingLogs = await QuestionLog.find({ sessionId: session._id })
+        .select("logType points responseTime")
+        .lean();
+
+      const netScore = remainingLogs.reduce(
+        (sum: number, entry) =>
+          sum + (entry.logType === "deduction" ? -entry.points : entry.points),
+        0
+      );
+      const remainingQuestions = remainingLogs.filter(
+        (entry) => entry.logType !== "bonus" && entry.logType !== "deduction"
+      );
+
+      session.finalScore = Math.max(0, netScore);
+      session.totalQuestions = remainingQuestions.length;
+      session.averageSpeed =
+        remainingQuestions.length > 0
+          ? remainingQuestions.reduce((sum: number, q) => sum + (q.responseTime || 0), 0) /
+            remainingQuestions.length
+          : 0;
+      await session.save();
+
+      const originalDelta =
+        deletedLog.logType === "deduction" ? -deletedLog.points : deletedLog.points;
+      const reverseDelta = -originalDelta;
+      const logDate = deletedLog.date || deletedLog.createdAt;
+
+      updateStudentPoints(student, reverseDelta, logDate ? new Date(logDate) : undefined);
+      await student.save();
+
+      return NextResponse.json(
+        {
+          success: true,
+          deletedLogId: String(deletedLog._id),
+          student: {
+            _id: String(student._id),
+            pointsBalance: student.pointsBalance,
+            lifetimePoints: student.lifetimePoints,
+            dailyPoints: student.dailyPoints || 0,
+            weeklyPoints: student.weeklyPoints || 0,
+          },
+          session: {
+            _id: String(session._id),
+            totalQuestions: session.totalQuestions,
+            finalScore: session.finalScore,
+            averageSpeed: session.averageSpeed,
+          },
+        },
+        { status: 200 }
+      );
     });
-    if (!deletedLog) {
-      return NextResponse.json({ error: "History entry already removed" }, { status: 404 });
-    }
-
-    // Recompute session score and question metrics from remaining logs
-    const remainingLogs = await QuestionLog.find({ sessionId: session._id })
-      .select("logType points responseTime")
-      .lean();
-
-    const netScore = remainingLogs.reduce(
-      (sum: number, entry) =>
-        sum + (entry.logType === "deduction" ? -entry.points : entry.points),
-      0
-    );
-    const remainingQuestions = remainingLogs.filter(
-      (entry) => entry.logType !== "bonus" && entry.logType !== "deduction"
-    );
-
-    session.finalScore = Math.max(0, netScore);
-    session.totalQuestions = remainingQuestions.length;
-    session.averageSpeed =
-      remainingQuestions.length > 0
-        ? remainingQuestions.reduce((sum: number, q) => sum + (q.responseTime || 0), 0) /
-          remainingQuestions.length
-        : 0;
-    await session.save();
-
-    const originalDelta =
-      deletedLog.logType === "deduction" ? -deletedLog.points : deletedLog.points;
-    const reverseDelta = -originalDelta;
-    const logDate = deletedLog.date || deletedLog.createdAt;
-
-    updateStudentPoints(student, reverseDelta, logDate ? new Date(logDate) : undefined);
-    await student.save();
-
-    return NextResponse.json(
-      {
-        success: true,
-        deletedLogId: String(deletedLog._id),
-        student: {
-          _id: String(student._id),
-          pointsBalance: student.pointsBalance,
-          lifetimePoints: student.lifetimePoints,
-          dailyPoints: student.dailyPoints || 0,
-          weeklyPoints: student.weeklyPoints || 0,
-        },
-        session: {
-          _id: String(session._id),
-          totalQuestions: session.totalQuestions,
-          finalScore: session.finalScore,
-          averageSpeed: session.averageSpeed,
-        },
-      },
-      { status: 200 }
-    );
   } catch (error) {
     console.error("Failed to undo history entry:", error);
     return NextResponse.json(
