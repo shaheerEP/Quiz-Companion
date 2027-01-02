@@ -65,11 +65,12 @@ export async function GET(req: Request) {
 
     await connectToDatabase();
     const session = await Session.findOne({ _id: sessionId, teacherId, ...(actor.role === "student" && { studentId: actor.id }) })
-      .select("isTimerRunning currentTimerStartTime stoppedByStudent studentStopTime lastQuestionResult")
+      .select("totalQuestions isTimerRunning currentTimerStartTime stoppedByStudent studentStopTime lastQuestionResult")
       .lean();
     if (!session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
 
     return NextResponse.json({
+      totalQuestions: session.totalQuestions,
       isTimerRunning: session.isTimerRunning,
       currentTimerStartTime: session.currentTimerStartTime,
       stoppedByStudent: session.stoppedByStudent,

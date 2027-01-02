@@ -66,13 +66,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
       await session.save();
 
-      if (actualPoints > 0) {
-        const student = await Student.findOne({ _id: session.studentId, teacherId }).select("-worldBlocks");
-        if (student) {
-          updateStudentPoints(student, actualPoints);
-          await student.save();
-        }
-      }
+      const student = await Student.findOne({ _id: session.studentId, teacherId }).select("dailyPoints weeklyPoints lifetimePoints pointsBalance lastDailyReset lastWeeklyReset lastAnswer");
+      if (!student) throw new Error("Student unavailable");
+      student.lastAnswer = new Date();
+      updateStudentPoints(student, actualPoints);
+      await student.save();
 
       return NextResponse.json(newQuestionLog, { status: 201 });
     });

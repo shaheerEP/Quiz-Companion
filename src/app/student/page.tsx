@@ -1,7 +1,8 @@
 "use client";
 import type * as D from "@/lib/dashboard-types";
 
-import { useEffect, useState, useRef } from "react";
+import { DailyMissions, Badges } from "@/components/DailyMissions";
+import { useEffectEvent, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { House, Coins, BookOpen, Gamepad2, ChevronRight, Layers, Radio } from "lucide-react";
 import Image from "next/image";
@@ -70,6 +71,7 @@ export default function StudentDashboard() {
   const [mannersLogs, setMannersLogs] = useState<D.Manners[]>([]);
   const [showMannersHistory, setShowMannersHistory] = useState(false);
   const [showSpinnerModal, setShowSpinnerModal] = useState(false);
+  const reloadPoints = useEffectEvent(() => void refreshAuth());
   const lastResultIdRef = useRef<string | null>(null);
   const shownManualLogsRef = useRef<Set<string>>(new Set());
   const initialLogsFetchedRef = useRef(false);
@@ -93,6 +95,7 @@ export default function StudentDashboard() {
             if (unseenManuals.length > 0) {
               if (initialLogsFetchedRef.current) {
                 const latest = unseenManuals[unseenManuals.length - 1];
+                reloadPoints();
                 setManualAnim({ type: latest.logType, amount: latest.points });
               }
               unseenManuals.forEach((l: D.Question) => shownManualLogsRef.current.add(l._id));
@@ -213,7 +216,7 @@ export default function StudentDashboard() {
             setFrozenTime(timerData.studentStopTime);
           }
           if (timerData.lastQuestionResult) {
-            const resultKey = JSON.stringify(timerData.lastQuestionResult);
+            const resultKey = activeSession._id + ":" + timerData.totalQuestions + ":" + JSON.stringify(timerData.lastQuestionResult);
             if (timerData.lastQuestionResult.cancelled) {
               setLastResult({ cancelled: true });
               setFrozenTime(null);
@@ -224,6 +227,7 @@ export default function StudentDashboard() {
               if (!initialTimerSyncDoneRef.current) {
                 lastResultIdRef.current = resultKey;
               } else {
+                if (resultKey !== lastResultIdRef.current) reloadPoints();
                 if (timerData.lastQuestionResult.isCorrect && resultKey !== lastResultIdRef.current) {
                   lastResultIdRef.current = resultKey;
                   setShowRating({
@@ -501,7 +505,7 @@ export default function StudentDashboard() {
           <div className="grid lg:grid-cols-2 gap-4">
             <div className="flex flex-col gap-4">
               <h2 className="text-xl font-bold flex gap-2 items-center"><Star className="text-amber-500"/>{lifetimePoints.toLocaleString()} XP</h2>
-            {/* Weekly Progress Card */}
+            <Badges xp={lifetimePoints}/>
             <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 sm:p-6 rounded-3xl shadow-sm flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-slate-800 dark:text-white font-black flex items-center gap-2 text-sm sm:text-base">
@@ -779,6 +783,7 @@ export default function StudentDashboard() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 items-start">
             <div className="flex flex-col gap-3">
+              {view === "home" && <DailyMissions/>}
               {user.student?.revisionEnabled && <Link href="/student/revision" className="bg-indigo-600 text-white flex gap-3 items-center p-5 rounded-2xl font-bold"><BookOpen/>Revision<ChevronRight className="ml-auto"/></Link>}
               {user.student?.selfRevisionEnabled && <Link href="/self-revision" className="bg-white dark:bg-gray-900 flex gap-3 items-center p-5 rounded-2xl font-bold"><Layers/>My cards<ChevronRight className="ml-auto"/></Link>}
               {view === "home" && <Link href={user.student?.assignedGame === "builder" ? "/student/builder" : "/student/pet"} className="flex gap-3 items-center bg-teal-100 text-teal-900 p-5 rounded-2xl font-bold"><Gamepad2/>{user.student?.assignedGame === "builder" ? "World Builder" : "My Pet"}<ChevronRight className="ml-auto"/></Link>}

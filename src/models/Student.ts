@@ -49,6 +49,8 @@ export interface IStudent extends Document {
     equippedHat?: string | null;
     equippedEnvironment?: string | null;
   };
+  lastAnswer?: Date;
+  dailyPrizes?: Record<string, number>;
   inventory: string[];
   customColors: string[];
   unlockedAvatars: string[];
@@ -134,6 +136,8 @@ const StudentSchema = new Schema<IStudent>(
       equippedHat: String,
       equippedEnvironment: String,
     },
+    lastAnswer: Date,
+    dailyPrizes: { type: Schema.Types.Mixed, default: {} },
     inventory: { type: [String], default: [] },
     customColors: { type: [String], default: [] },
     unlockedAvatars: { type: [String], default: ['boy'] },
