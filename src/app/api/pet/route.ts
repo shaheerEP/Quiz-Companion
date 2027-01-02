@@ -34,6 +34,8 @@ export async function POST(req: Request) {
     if (action === "adopt" && Object.hasOwn(PET_TYPES, item)) {
       if (student.pet?.type) return error("Already adopted");
       student.pet = { type: item, name: "My " + PET_TYPES[item as keyof typeof PET_TYPES].name, level };
+    } else if (action === "rename" && student.pet?.type && item.trim() && item.length <= 24) {
+      student.pet.name = item.trim();
     } else {
       const product = SHOP_ITEMS.find(entry => entry.id === item);
       if (!product || !student.pet?.type) return error("Choose a pet and an item", 400);

@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: no-preference) {
+  .pet-idle, .pet-action { transform-origin: 210px 220px; }
+  .pet-idle { animation: breathe-pet 3s ease-in-out infinite; }
+  .pet-action { animation: dance-pet .7s ease-in-out 2; }
+  .pet-pop { animation: float-pet 2s ease-out forwards; }
+}
+@keyframes breathe-pet { 50% { transform: scale(1.012,.976); } }
+@keyframes dance-pet {
+  20% { transform: scale(1.04,.94); }
+  48% { transform: translateY(-14px) rotate(6deg); }
+  75% { transform: rotate(-4deg); }
+}
+@keyframes float-pet { to { transform: translateY(-40px); opacity:0; } }
+.pet-nap { transform-origin: 210px 220px; transform: scaleY(.83); }
