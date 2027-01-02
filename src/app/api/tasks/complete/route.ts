@@ -54,8 +54,10 @@ export async function POST(req: Request) {
         );
       }
 
-      if (task.isRepeatable && task.lastCompletedAt && new Date(task.lastCompletedAt).toDateString() === new Date().toDateString()) {
-        return NextResponse.json({ error: "Already completed today" }, { status: 409 });
+      // A new completion requires the latest count. Retries of the same tap
+      // cannot earn a second award, even when two devices submit together.
+      if (task.isRepeatable && (body.expectedCount ?? 0) !== (task.completedCount ?? 0)) {
+        return NextResponse.json({ error: "Already recorded. Refresh your tasks." }, { status: 409 });
       }
       const pointsAwarded = Math.max(1, task.points || 10);
 

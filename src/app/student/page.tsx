@@ -308,6 +308,7 @@ export default function StudentDashboard() {
         body: JSON.stringify({
           studentId: user.id,
           taskId: task.id,
+          expectedCount: task.completedCount ?? 0,
         }),
       });
 
@@ -863,7 +864,7 @@ export default function StudentDashboard() {
                         <button
                           type="button"
                           onClick={() => handleCompleteTask(task)}
-                          disabled={isCompleted || isCompletedToday || isBusy}
+                          disabled={isCompleted || isBusy}
                           title={
                             isCompleted
                               ? "Task Completed"

@@ -324,11 +324,16 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!newStudentName || !newStudentPassword) return;
     setLoading(true);
-    await fetch("/api/students", {
+    const created = await fetch("/api/students", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newStudentName, password: newStudentPassword }),
     });
+    if (!created.ok) {
+      setLoading(false);
+      showToast((await created.json()).error || "Could not add student");
+      return;
+    }
     setNewStudentName("");
     setNewStudentPassword("");
     setIsAddStudentOpen(false);

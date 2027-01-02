@@ -1,3 +1,4 @@
+import { mayUsePro } from "@/lib/academy";
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Student } from "@/models/Student";
@@ -11,6 +12,7 @@ export async function POST(req: Request) {
   }
   await connectToDatabase();
   if (!await Student.exists({ _id: id, teacherId })) return new NextResponse(null, { status: 404 });
+  if (purpose === "report" && !await mayUsePro(teacherId)) return new NextResponse(null, {status:403});
   const days = purpose === "manners" ? 90 : 7;
   const token = await issueToken(purpose, { role: "student", id, teacherId }, days * 86400);
   return NextResponse.json({ token, days });

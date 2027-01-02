@@ -138,6 +138,7 @@ export default function TeacherTasksModal({
         body: JSON.stringify({
           studentId: student._id,
           taskId: task.id,
+          expectedCount: task.completedCount ?? 0,
         }),
       });
 

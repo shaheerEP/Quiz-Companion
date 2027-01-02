@@ -1,3 +1,4 @@
+import { mayUsePro } from "@/lib/academy";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTeacherId } from "@/lib/auth-helpers";
@@ -10,6 +11,7 @@ import Navbar from "@/components/Navbar";
 export default async function Reports({searchParams}: {searchParams:Promise<{student?:string;days?:string}>}) {
   const teacherId=await getTeacherId(true);
   if(!teacherId) redirect("/login");
+  if (!await mayUsePro(teacherId)) redirect("/teacher/plans");
   await connectToDatabase();
   const students=await Student.find({teacherId}).select("name").sort({name:1}).lean();
   const query=await searchParams;

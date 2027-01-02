@@ -1,3 +1,4 @@
+import { canEnroll } from "@/lib/academy";
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Student } from "@/models/Student";
@@ -81,9 +82,14 @@ export async function POST(req: Request) {
     const { name, password } = await req.json();
     if (!name || !password) return NextResponse.json({ error: "Name and password are required" }, { status: 400 });
 
-    await connectToDatabase();
-    const newStudent = await Student.create({ name, password, teacherId });
-    return NextResponse.json(newStudent, { status: 201 });
+    const db = await connectToDatabase();
+    return await db.connection.transaction(async session => {
+      if (!await canEnroll(teacherId, session)) {
+        return NextResponse.json({ error: "Student limit reached. Check Plans." }, { status: 409 });
+      }
+      const newStudent = await Student.create({ name, password, teacherId });
+      return NextResponse.json(newStudent, { status: 201 });
+    });
   } catch (error) {
     return NextResponse.json({ error: "Failed to create student", details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }

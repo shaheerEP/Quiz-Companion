@@ -5,6 +5,7 @@ import { scheduleLoad, useOnlineStatus } from "@/lib/client-events";
 import { useCallback, useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
+import Adventure from "./Adventure";
 import PetScene from "./PetScene";
 import { useRef } from "react";
 import { Pencil, Coins, Camera, PawPrint, Store, Backpack, Check, ArrowLeft } from "lucide-react";
@@ -138,6 +139,7 @@ export default function PetDashboard() {
             })}
           </div>
           {tab==="Play" ? <>
+            {trick==="Explore" && <Adventure studentId={student._id} level={level} name={pet.name} onClose={()=>play("Dance")}/>}
             <div className="grid grid-cols-3 gap-3">
               {actions.map(([action,icon])=><button key={action} onClick={()=>play(action)} className="rounded-2xl p-3 font-semibold text-sm bg-white shadow-sm dark:bg-slate-800 hover:ring-2 ring-indigo-400"><span className="block text-3xl mb-2">{icon}</span>{action}</button>)}
             </div>

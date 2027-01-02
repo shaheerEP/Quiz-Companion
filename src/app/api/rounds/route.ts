@@ -1,3 +1,4 @@
+import { mayUsePro } from "@/lib/academy";
 import { NextResponse } from "next/server";
 import { getSession, getTeacherId } from "@/lib/auth-helpers";
 import connectToDatabase from "@/lib/db";
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
   }
   if (actor.role !== "teacher") return fail("Teacher only", 403);
   if (action === "start") {
+    if (game !== "Quick quiz" && !await mayUsePro(teacherId)) return fail("Choose Quick quiz or upgrade in Plans", 403);
     if (!games.includes(game) || typeof prompt !== "string" || !prompt.trim() || prompt.length > 180 ||
       !Array.isArray(options) || options.length < 2 || options.length > 4 ||
       !options.every(v => typeof v === "string" && v.trim() && v.length <= 70) ||
