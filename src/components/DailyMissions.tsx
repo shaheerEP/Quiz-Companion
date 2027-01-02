@@ -44,13 +44,13 @@ export function DailyMissions() {
     finally { setSaving(false); }
   }
   if (!goals.length) return null;
-  return <section className="rounded-3xl bg-indigo-950 text-white p-5">
+  return <section className="rounded-3xl bg-indigo-950 text-white p-4 sm:p-5">
     <h2 className="flex gap-2 items-center font-bold mb-3"><Target size={20}/>Daily missions
       <span aria-live="polite" className="ml-auto text-sm text-amber-200">{message}</span></h2>
     {goals.map(m => <div className="flex items-center justify-between gap-2 min-h-14 text-sm border-t border-white/15" key={m.id}>
       {m.name}
       {m.claimed ? <span className="flex gap-1 items-center text-teal-200"><Check size={18}/>Collected</span> :
-        <button disabled={!m.ready || saving} className="min-h-11 flex gap-2 items-center rounded-xl bg-amber-200 text-amber-950 font-bold px-3 disabled:bg-transparent disabled:text-amber-200" onClick={() => collect(m.id)}>
+        <button disabled={!m.ready || saving} className="min-h-11 flex gap-2 items-center rounded-xl shrink-0 bg-amber-200 text-amber-950 font-bold px-3 disabled:bg-transparent disabled:text-amber-200" onClick={() => collect(m.id)}>
           {m.ready && "Claim"}<Coins size={16}/>+{m.coins}
         </button>}
     </div>)}

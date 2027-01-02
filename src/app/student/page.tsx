@@ -453,7 +453,7 @@ export default function StudentDashboard() {
           <button aria-pressed={view === "progress"} onClick={() => setView("progress")}><Trophy size={20}/>Progress</button>
         </nav>
         {round ? <StudentRound key={round.id} round={round}/> : (view === "home" || activeSession?.isTimerRunning) && (
-            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-8 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-4 relative overflow-hidden min-h-[220px]">
+            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-3 relative overflow-hidden">
               {activeSession?.isTimerRunning ? (
                 <>
                   <div className="absolute inset-0 bg-emerald-500/5 animate-pulse"></div>
@@ -466,9 +466,9 @@ export default function StudentDashboard() {
                       onClick={handleRemoteStop}
                       title="Stop Timer"
                       aria-label="Stop Timer"
-                      className="z-10 w-16 h-16 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30 active:scale-95 transition-all"
+                      className="z-10 gap-2 min-h-14 px-6 font-bold rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30 active:scale-95 transition-all"
                     >
-                      <Square className="w-7 h-7 fill-current" />
+                      <Square size={18}/>Stop
                     </button>
                   )}
                 </>
@@ -500,12 +500,12 @@ export default function StudentDashboard() {
                   </div>
                 </>
               ) : (
-              <div className="flex items-center gap-3 font-bold"><Radio size={22} className="text-indigo-500"/>Waiting for a question</div>
+              <div className="flex items-center gap-3 font-semibold text-sm"><Radio size={22} className="text-indigo-500"/>Waiting for a question</div>
               )}
             </div>
         )}
         {view === "progress" ? (
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 [&>*]:min-w-0">
             <div className="flex flex-col gap-4">
               <h2 className="text-xl font-bold flex gap-2 items-center"><Star className="text-amber-500"/>{lifetimePoints.toLocaleString()} XP</h2>
             <Badges xp={lifetimePoints}/>
@@ -784,7 +784,7 @@ export default function StudentDashboard() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-start [&>*]:min-w-0">
             <div className="flex flex-col gap-3">
               {view === "home" && <DailyMissions/>}
               {user.student?.revisionEnabled && <Link href="/student/revision" className="bg-indigo-600 text-white flex gap-3 items-center p-5 rounded-2xl font-bold"><BookOpen/>Revision<ChevronRight className="ml-auto"/></Link>}
@@ -801,9 +801,6 @@ export default function StudentDashboard() {
                     <h3 className="text-sm sm:text-base font-black text-slate-800 dark:text-white truncate">
                       Spinner Wheel
                     </h3>
-                    <p className="text-[11px] font-semibold text-slate-400 truncate">
-                      Customize options &amp; spin (max {settings.spinnerMaxDuration ?? 10}s)
-                    </p>
                   </div>
                 </div>
                 <button
@@ -812,7 +809,7 @@ export default function StudentDashboard() {
                   className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 shrink-0 transition-all active:scale-95 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Open Wheel</span>
+                  <span>Spin</span>
                 </button>
               </div>
             )}
