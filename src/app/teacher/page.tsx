@@ -3,6 +3,7 @@ import type * as D from "@/lib/dashboard-types";
 
 import { useCallback, useEffect, useState, useRef } from "react";
 import Image from "next/image";
+import { GroupLesson } from "@/components/GroupLesson";
 import Navbar from "@/components/Navbar";
 import Stopwatch from "@/components/Stopwatch";
 import CountdownTimer from "@/components/CountdownTimer";
@@ -20,6 +21,7 @@ import StudentNotesModal from "@/components/StudentNotesModal";
 import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function TeacherDashboard() {
+  const [group, setGroup] = useState(false);
   const [settings, setSettings] = useState<D.Settings | null>(null);
   const [students, setStudents] = useState<D.Student[]>([]);
   const [activeStudent, setActiveStudent] = useState<D.Student | null>(null);
@@ -722,6 +724,11 @@ export default function TeacherDashboard() {
         <div className="absolute -bottom-40 left-1/3 w-96 h-96 bg-emerald-200/30 rounded-full blur-[140px]" />
       </div>
 
+      <nav aria-label="Lesson type" className="flex gap-2 self-center mt-4 z-10 text-sm font-semibold bg-white dark:bg-slate-800 p-1 rounded-2xl shadow-sm">
+        <button className="flex gap-2 items-center px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600" aria-pressed={!group} onClick={()=>setGroup(false)}><User size={18}/>1 to 1</button>
+        <button className="flex gap-2 items-center px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600 disabled:opacity-50" disabled={isRunning} aria-pressed={group} onClick={()=>setGroup(true)}><Users size={18}/>Group</button>
+      </nav>
+      {group ? <main className="p-4 z-10"><GroupLesson students={students}/></main> :
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 p-3 sm:p-5 md:p-6 gap-4 md:gap-6 max-w-[1500px] mx-auto w-full pb-24 md:pb-6 relative z-10">
         {activeStudent && <aside className="w-full lg:col-span-4 order-2 lg:order-1">
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-gray-900 p-4 space-y-4">
@@ -930,7 +937,7 @@ export default function TeacherDashboard() {
           <summary className="flex gap-2 items-center cursor-pointer font-semibold bg-white dark:bg-gray-900 p-4 rounded-2xl mb-3"><History size={19}/>History<ChevronDown size={18} className="ml-auto"/></summary>
           {renderDailyHistory()}
         </details>}
-      </main>
+      </main>}
 
       {showRating && (
         <StarRatingAnimation

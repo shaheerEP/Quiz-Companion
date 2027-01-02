@@ -1,3 +1,4 @@
+import { currentRound } from "@/lib/round-store";
 import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { Session } from "@/models/Session";
@@ -20,6 +21,10 @@ export async function GET(req: Request) {
     if (activeOnly) {
       query.isCompleted = false;
       const activeSession = await Session.findOne(query).lean();
+      if (actor.role === "student" && actor.id && searchParams.has("round")) {
+        const round = await currentRound(teacherId, actor.id);
+        return NextResponse.json({ activeSession, round }, { headers: { "Cache-Control": "private, no-store" } });
+      }
       const res = NextResponse.json(activeSession ? [activeSession] : []);
       res.headers.set("Cache-Control", "private, no-cache");
       return res;

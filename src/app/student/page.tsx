@@ -6,6 +6,8 @@ import { useEffectEvent, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { House, Coins, BookOpen, Gamepad2, ChevronRight, Layers, Radio } from "lucide-react";
 import Image from "next/image";
+import { StudentRound } from "@/components/GroupLesson";
+import type { Round } from "@/lib/rounds";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -39,6 +41,7 @@ import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function StudentDashboard() {
   const { user, refreshAuth } = useAuth();
+  const [round, setRound] = useState<Round | null>(null);
   const [view, setView] = useState<"home" | "learn" | "progress">("home");
   const [activeSession, setActiveSession] = useState<D.Session | null>(null);
   const [tasks, setTasks] = useState<D.Task[]>([]);
@@ -162,25 +165,24 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     if (!user || user.role !== "student") return;
+    let cancelled = false;
     const checkActiveSession = async () => {
       if (document.hidden) return;
       try {
-        const res = await fetch(`/api/sessions?studentId=${user.id}&activeOnly=true`);
+        const res = await fetch(`/api/sessions?studentId=${user.id}&activeOnly=true&round=1`);
         if (res.ok) {
-          const sessions = await res.json();
-          const active = sessions.find((s: D.Session) => !s.isCompleted);
-          if (active) {
-            setActiveSession(active);
-          } else {
-            setActiveSession(null);
-          }
+          const data = await res.json();
+          if (cancelled) return;
+          setRound(data.round);
+          setActiveSession(data.activeSession);
         }
       } catch {}
     };
     checkActiveSession();
-    const sessionInterval = setInterval(checkActiveSession, 5000);
+    const sessionInterval = setInterval(checkActiveSession, 4000);
 
     return () => {
+      cancelled = true;
       clearInterval(sessionInterval);
     };
   }, [user]);
@@ -188,7 +190,7 @@ export default function StudentDashboard() {
   const initialTimerSyncDoneRef = useRef(false);
 
   useEffect(() => {
-    if (!activeSession) return;
+    if (!activeSession || round) return;
 
     const syncTimer = async () => {
       try {
@@ -258,7 +260,7 @@ export default function StudentDashboard() {
         requestRef.current = null;
       }
     };
-  }, [activeSession]);
+  }, [activeSession, round]);
 
   const handleAnimationComplete = () => {
     setShowRating(null);
@@ -449,7 +451,7 @@ export default function StudentDashboard() {
           <Link href={user.student?.assignedGame === "builder" ? "/student/builder" : "/student/pet"}><Gamepad2 size={20}/>Play</Link>
           <button aria-pressed={view === "progress"} onClick={() => setView("progress")}><Trophy size={20}/>Progress</button>
         </nav>
-        {(view === "home" || activeSession?.isTimerRunning) && (
+        {round ? <StudentRound key={round.id} round={round}/> : (view === "home" || activeSession?.isTimerRunning) && (
             <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-8 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-4 relative overflow-hidden min-h-[220px]">
               {activeSession?.isTimerRunning ? (
                 <>
