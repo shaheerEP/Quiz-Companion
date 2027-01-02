@@ -6,15 +6,17 @@ export default function BundleAnimation({ itemName }: { itemName: string }) {
   const [show, setShow] = useState(true);
 
   useEffect(() => {
+    let ctx: AudioContext | undefined;
     try {
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
-      if (AudioContext) {
-        const ctx = new AudioContext();
+      const AudioContextCtor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        ctx = new AudioContextCtor();
+        const audioCtx = ctx;
         const playNote = (freq: number, startTime: number, duration: number) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(audioCtx.destination);
           osc.type = "square";
           osc.frequency.setValueAtTime(freq, startTime);
           gain.gain.setValueAtTime(0, startTime);
@@ -23,16 +25,19 @@ export default function BundleAnimation({ itemName }: { itemName: string }) {
           osc.start(startTime);
           osc.stop(startTime + duration);
         };
-        const now = ctx.currentTime;
+        const now = audioCtx.currentTime;
         playNote(440, now, 1); // A4
         playNote(554.37, now, 1); // C#5
         playNote(659.25, now, 1); // E5
         playNote(880, now + 0.2, 2); // A5
       }
-    } catch (e) {}
+    } catch {}
 
     const timer = setTimeout(() => setShow(false), 3500);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ctx?.close().catch(() => {});
+    };
   }, []);
 
   if (!show) return null;

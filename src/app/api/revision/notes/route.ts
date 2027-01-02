@@ -152,9 +152,3 @@ export async function DELETE(req: NextRequest) {
   await RevisionReview.deleteMany({ noteId, teacherId });
   return NextResponse.json({ ok: true });
 }
-
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-}

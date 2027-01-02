@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { XCircle } from "lucide-react";
 
 interface WrongAnswerProps {
@@ -9,17 +9,24 @@ interface WrongAnswerProps {
 }
 
 export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
+  const onCompleteRef = useRef(onComplete);
   useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    let ctx: AudioContext | undefined;
     // Play error sound effect
     try {
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
-      if (AudioContext) {
-        const ctx = new AudioContext();
+      const AudioContextCtor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        ctx = new AudioContextCtor();
+        const audioCtx = ctx;
         const playBuzz = (freq: number, startTime: number, duration: number) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(audioCtx.destination);
           osc.type = "sawtooth";
           osc.frequency.setValueAtTime(freq, startTime);
 
@@ -28,7 +35,7 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
           gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
 
           // Add some dissonance
-          const osc2 = ctx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
           osc2.type = "square";
           osc2.frequency.setValueAtTime(freq * 0.95, startTime);
           osc2.connect(gain);
@@ -38,18 +45,20 @@ export default function WrongAnswerAnimation({ onComplete }: WrongAnswerProps) {
           osc.start(startTime);
           osc.stop(startTime + duration);
         };
-        const now = ctx.currentTime;
+        const now = audioCtx.currentTime;
         playBuzz(150, now, 0.3);
         playBuzz(100, now + 0.2, 0.5);
       }
-    } catch (e) {}
+    } catch {}
 
     // Auto-close after 3 seconds
     const timer = setTimeout(() => {
-      if (onComplete) onComplete();
+      onCompleteRef.current?.();
     }, 3000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      clearTimeout(timer);
+      ctx?.close().catch(() => {});
+    };
   }, []);
 
   return (

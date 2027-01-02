@@ -2,6 +2,7 @@
 import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -36,7 +37,6 @@ import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 export default function StudentDashboard() {
   const { user, refreshAuth } = useAuth();
   const [activeSession, setActiveSession] = useState<D.Session | null>(null);
-  const [logs, setLogs] = useState<D.Withdrawal[]>([]);
   const [tasks, setTasks] = useState<D.Task[]>([]);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [taskSuccessToast, setTaskSuccessToast] = useState<string | null>(null);
@@ -52,7 +52,6 @@ export default function StudentDashboard() {
   const [showWrong, setShowWrong] = useState(false);
   const [manualAnim, setManualAnim] = useState<{type: 'bonus'|'deduction', amount: number} | null>(null);
   const [showFinale, setShowFinale] = useState<"Master Mind Champion 🏆" | "Super Solver 🥇" | null>(null);
-  const [historyItems, setHistoryItems] = useState<D.HistoryItem[]>([]);
   const [historyStats, setHistoryStats] = useState<D.Stats | null>(null);
   const [dailyHistory, setDailyHistory] = useState<D.Day[]>([]);
   const [dailyDaysLimit, setDailyDaysLimit] = useState(5);
@@ -75,9 +74,13 @@ export default function StudentDashboard() {
   const dailyLimitRef = useRef(5);
   const weeklyLimitRef = useRef(4);
 
+  const activeSessionId = activeSession?._id;
+  const activeTotalQuestions = activeSession?.totalQuestions;
+  const activeFinalScore = activeSession?.finalScore;
+
   useEffect(() => {
-    if (activeSession) {
-      fetch(`/api/sessions/${activeSession._id}/questions`)
+    if (activeSessionId) {
+      fetch(`/api/sessions/${activeSessionId}/questions`)
         .then(res => res.json())
         .then(data => {
           if (data && data.length > 0) {
@@ -97,7 +100,7 @@ export default function StudentDashboard() {
     } else {
       initialLogsFetchedRef.current = false;
     }
-  }, [activeSession?._id, activeSession?.totalQuestions, activeSession?.finalScore]);
+  }, [activeSessionId, activeTotalQuestions, activeFinalScore]);
 
   const requestRef = useRef<number | null>(null);
 
@@ -106,10 +109,9 @@ export default function StudentDashboard() {
 
     const fetchInitialData = async () => {
       try {
-        const [settingsRes, tasksRes, withdrawalsRes] = await Promise.all([
+        const [settingsRes, tasksRes] = await Promise.all([
           fetch("/api/settings"),
-          fetch(`/api/tasks?studentId=${user.id}`),
-          fetch(`/api/withdrawals?studentId=${user.id}`)
+          fetch(`/api/tasks?studentId=${user.id}`)
         ]);
 
         if (settingsRes.ok) setSettings(await settingsRes.json());
@@ -117,15 +119,12 @@ export default function StudentDashboard() {
           const tasksData = await tasksRes.json();
           setTasks(tasksData.tasks || []);
         }
-        if (withdrawalsRes.ok) {
-          const logsData = await withdrawalsRes.json();
-          setLogs(logsData.filter((log: D.Withdrawal) => !log.rewardDescription?.includes("in World Builder")));
-        }
-      } catch (e) {}
+      } catch {}
     };
     fetchInitialData();
 
     const fetchHistoryAndManners = async () => {
+      if (document.hidden) return;
       try {
         const [historyRes, mannersRes] = await Promise.all([
           fetch(`/api/history?studentId=${user.id}&dailyLimit=${dailyLimitRef.current}&weeklyLimit=${weeklyLimitRef.current}`),
@@ -141,15 +140,15 @@ export default function StudentDashboard() {
           if (histData.weekly) setWeeklyHistory(histData.weekly);
           setHasMoreWeekly(Boolean(histData.hasMoreWeekly));
           setTotalWeeks(histData.totalWeeks || 0);
-          if (histData.items) setHistoryItems(histData.items);
         }
         if (mannersRes.ok) setMannersLogs(await mannersRes.json());
-      } catch (e) {}
+      } catch {}
     };
     fetchHistoryAndManners();
     const historyInterval = setInterval(fetchHistoryAndManners, 30000);
 
     const checkActiveSession = async () => {
+      if (document.hidden) return;
       try {
         const res = await fetch(`/api/sessions?studentId=${user.id}&activeOnly=true`);
         if (res.ok) {
@@ -161,7 +160,7 @@ export default function StudentDashboard() {
             setActiveSession(null);
           }
         }
-      } catch (e) {}
+      } catch {}
     };
     checkActiveSession();
     const sessionInterval = setInterval(checkActiveSession, 5000);
@@ -230,12 +229,20 @@ export default function StudentDashboard() {
           }
         }
         initialTimerSyncDoneRef.current = true;
-      } catch (e) {}
+      } catch {}
     };
 
     syncTimer();
-    const timerInterval = setInterval(syncTimer, 1000);
-    return () => clearInterval(timerInterval);
+    const timerInterval = setInterval(() => {
+      if (!document.hidden) void syncTimer();
+    }, 1000);
+    return () => {
+      clearInterval(timerInterval);
+      if (requestRef.current) {
+        cancelAnimationFrame(requestRef.current);
+        requestRef.current = null;
+      }
+    };
   }, [activeSession]);
 
   const handleAnimationComplete = () => {
@@ -355,7 +362,7 @@ export default function StudentDashboard() {
     } else if (prevBundles.current !== bundles) {
       prevBundles.current = bundles;
     }
-  }, [user?.student?.lifetimePoints, user?.student?.rewardSystem, settings?.bundleLimit, user]);
+  }, [user, settings]);
 
   const handleShowMoreDaily = async () => {
     if (loadingMoreDaily || !hasMoreDaily || !user) return;
@@ -419,7 +426,7 @@ export default function StudentDashboard() {
             {/* Double-sized avatar */}
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-indigo-200/90 dark:border-indigo-500/30 bg-slate-100 dark:bg-gray-800 flex items-center justify-center shadow-md shrink-0">
               {user.student?.profileImageUrl ? (
-                <img src={user.student.profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
+                <Image src={user.student.profileImageUrl} alt="Profile" width={112} height={112} unoptimized className="w-full h-full object-cover" />
               ) : (
                 <User className="w-12 h-12 sm:w-14 sm:h-14 text-slate-400" />
               )}

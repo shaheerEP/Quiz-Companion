@@ -9,18 +9,14 @@ import {
   Trash2,
   Copy,
   RotateCw,
-  Box,
   Layers,
   Save,
-  Pencil,
-  Circle,
-  HelpCircle
+  Pencil
 } from "lucide-react";
 import {
   getCurvedGeometry,
   getWedgeGeometry,
   getPyramidGeometry,
-  getRoofGeometry,
   getSphereGeometry,
   getCylinderGeometry,
   getConeGeometry,
@@ -466,7 +462,7 @@ export function ProductDesignerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6 overflow-hidden animate-fade-in">
+    <div className="fixed inset-0 z-[110] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6 overflow-hidden animate-fade-in">
       <div className="bg-white rounded-3xl shadow-2xl border border-white/40 flex flex-col w-full max-w-5xl h-[92vh] max-h-[820px] overflow-hidden relative">
 
         {/* Header */}

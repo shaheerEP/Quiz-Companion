@@ -21,7 +21,7 @@ export async function POST() {
     ]);
 
     return NextResponse.json({ message: "Database seeded successfully" });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to seed database" }, { status: 500 });
   }
 }

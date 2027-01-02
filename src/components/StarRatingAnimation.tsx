@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import confetti from "canvas-confetti";
 import { Star } from "lucide-react";
 
@@ -13,17 +13,28 @@ interface StarRatingProps {
 }
 
 export default function StarRatingAnimation({ stars, compliment, points, onComplete }: StarRatingProps) {
+  const onCompleteRef = useRef(onComplete);
   useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    let ctx: AudioContext | undefined;
+    let chordTimer: ReturnType<typeof setTimeout> | undefined;
+    let rafId: number | undefined;
+    let cancelled = false;
+
     // Play sound effect based on stars
     try {
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
-      if (AudioContext) {
-        const ctx = new AudioContext();
+      const AudioContextCtor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        ctx = new AudioContextCtor();
+        const audioCtx = ctx;
         const playNote = (freq: number, startTime: number) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(audioCtx.destination);
           osc.type = "sine";
           osc.frequency.setValueAtTime(freq, startTime);
           gain.gain.setValueAtTime(0, startTime);
@@ -32,27 +43,29 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
           osc.start(startTime);
           osc.stop(startTime + 0.8);
         };
-        const now = ctx.currentTime;
+        const now = audioCtx.currentTime;
         // Ascending chime based on star count
         if (stars >= 1) playNote(523.25, now); // C5
         if (stars >= 2) playNote(659.25, now + 0.2); // E5
         if (stars >= 3) playNote(783.99, now + 0.4); // G5
         // Play an extra chord for points if there are any
         if (points > 0) {
-          setTimeout(() => {
-            playNote(523.25, ctx.currentTime);
-            playNote(659.25, ctx.currentTime);
-            playNote(783.99, ctx.currentTime);
-            playNote(1046.50, ctx.currentTime); // C6
+          chordTimer = setTimeout(() => {
+            if (cancelled) return;
+            playNote(523.25, audioCtx.currentTime);
+            playNote(659.25, audioCtx.currentTime);
+            playNote(783.99, audioCtx.currentTime);
+            playNote(1046.50, audioCtx.currentTime); // C6
           }, 800);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     const duration = 2500;
     const end = Date.now() + duration;
 
     const frame = () => {
+      if (cancelled) return;
       confetti({
         particleCount: 5,
         angle: 60,
@@ -69,18 +82,23 @@ export default function StarRatingAnimation({ stars, compliment, points, onCompl
       });
 
       if (Date.now() < end) {
-        requestAnimationFrame(frame);
+        rafId = requestAnimationFrame(frame);
       }
     };
     frame();
 
     // Auto-close after 4 seconds
     const timer = setTimeout(() => {
-      if (onComplete) onComplete();
+      onCompleteRef.current?.();
     }, 4000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (chordTimer) clearTimeout(chordTimer);
+      if (rafId) cancelAnimationFrame(rafId);
+      ctx?.close().catch(() => {});
+    };
+  }, [stars, points]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/80 backdrop-blur-sm">

@@ -11,7 +11,7 @@ async function checkAdmin() {
   try {
     const session = JSON.parse(Buffer.from(authCookie.value, "base64").toString());
     return session.role === "admin";
-  } catch (e) {
+  } catch {
     return false;
   }
 }

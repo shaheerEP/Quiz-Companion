@@ -10,12 +10,12 @@ import { useAuth } from "@/context/AuthContext";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Sky, MapControls, Html } from "@react-three/drei";
 import * as THREE from "three";
-import { Crosshair, AlertCircle, Pickaxe, Undo2, Lock, Eraser, Hammer, TreePine, PaintBucket, Triangle, Info, RotateCw, Share2, Gamepad2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X, LogIn, LogOut, MousePointer2, Copy, Box, Save, Sparkles, Plus, Trash2, Pencil } from "lucide-react";
+import { Crosshair, AlertCircle, Pickaxe, Undo2, Eraser, Hammer, TreePine, PaintBucket, Triangle, Info, RotateCw, Share2, Gamepad2, ChevronUp, ChevronDown, X, LogIn, LogOut, MousePointer2, Box, Save, Sparkles, Plus, Trash2, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { openDoors, Player, usePlayerKeyboardControls, MobileDPad, playerState } from '@/components/Player';
 import { CameraBounds } from "@/components/CameraBounds";
 import { HelicopterModel } from "@/components/HelicopterModel";
-import { getCurvedGeometry, getRoofGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
+import { getCurvedGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
 import { GroupGizmo } from "./GroupGizmo";
 import { ChunkedBlocks, getBoxProps, type PlacedObject } from "@/components/ChunkedBlocks";
 import { ProductDesignerModal, CustomProductData } from "./ProductDesignerModal";
@@ -135,51 +135,6 @@ function Ground({ landSize, showGrid, onClick, isDragging }: { landSize: number,
       onClick={(e) => { if (isDragging()) return; e.stopPropagation(); const p = e.point; onClick(Math.round(p.x), 0, Math.round(p.z)); }}>
       <planeGeometry args={[landSize, landSize]} />
       <meshStandardMaterial key={showGrid ? "grid" : "grass"} color={showGrid ? "#ffffff" : "#86cb73"} map={showGrid ? grid : null} />
-    </mesh>
-  );
-}
-
-function Block({ data, onClick, isDragging, isSelected }: { data: PlacedObject, onClick: (obj: PlacedObject, faceNormal?: THREE.Vector3, point?: THREE.Vector3) => void, isDragging: () => boolean, isSelected?: boolean }) {
-  const thickness = data.thickness || 1;
-  const depth = data.depth || 1;
-  const rotationY = data.rotationY || 0;
-  return (
-    <mesh position={[data.x, data.y - 0.5 + thickness / 2, data.z]} rotation={[0, rotationY, 0]} castShadow receiveShadow
-      onClick={(e) => { if (isDragging()) return; e.stopPropagation(); onClick(data, e.face?.normal, e.point); }}>
-      <boxGeometry args={[1, thickness, depth]} />
-      <meshStandardMaterial
-        color={data.color}
-        transparent={data.color === "#ADD8E6"}
-        opacity={data.color === "#ADD8E6" ? 0.6 : 1}
-      />
-      {isSelected && (
-        <mesh>
-          <boxGeometry args={[1.05, thickness + 0.05, depth + 0.05]} />
-          <meshBasicMaterial color="#ef4444" wireframe />
-        </mesh>
-      )}
-    </mesh>
-  );
-}
-
-function RoofBlock({ data, onClick, isDragging }: { data: PlacedObject, onClick: (obj: PlacedObject, faceNormal?: THREE.Vector3, point?: THREE.Vector3) => void, isDragging: () => boolean }) {
-  return (
-    <mesh position={[data.x, data.y, data.z]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow
-      onClick={(e) => { if (isDragging()) return; e.stopPropagation(); onClick(data, e.face?.normal, e.point); }}>
-      <coneGeometry args={[0.71, 1, 4]} />
-      <meshStandardMaterial color={data.color} transparent={data.color === "#ADD8E6"} opacity={data.color === "#ADD8E6" ? 0.6 : 1} />
-    </mesh>
-  );
-}
-
-function LargeRoofBlock({ data, onClick, isDragging }: { data: PlacedObject, onClick: (obj: PlacedObject, faceNormal?: THREE.Vector3, point?: THREE.Vector3) => void, isDragging: () => boolean }) {
-  const { w = 1, h = 1, d = 1 } = data;
-
-  return (
-    <mesh position={[data.x, data.y, data.z]} castShadow receiveShadow
-      onClick={(e) => { if (isDragging()) return; e.stopPropagation(); onClick(data, e.face?.normal, e.point); }}>
-      <boxGeometry args={[w, h, d]} />
-      <meshStandardMaterial color={data.color} transparent={data.color === "#ADD8E6"} opacity={data.color === "#ADD8E6" ? 0.6 : 1} />
     </mesh>
   );
 }
@@ -391,52 +346,6 @@ function ItemObject({ data, itemDef, onClick, isDragging, onEnterVehicle, isExpl
       </group>
     );
   }
-
-  const renderAnimal = (bodyColor: string, bodyArgs: [number,number,number], headColor: string, headArgs: [number,number,number], headPos: [number,number,number], legColor: string, legArgs: [number,number,number], hasHorns?: boolean, hornColor?: string) => {
-    const [bw, bh, bd] = bodyArgs;
-    const [lw, lh, ld] = legArgs;
-    const legX = bw/2 - lw/2;
-    const legZ = bd/2 - ld/2;
-    const bodyY = lh + bh/2;
-
-    return (
-      <group {...modelProps}>
-        {/* Body */}
-        <mesh position={[0, bodyY, 0]} castShadow receiveShadow>
-          <boxGeometry args={bodyArgs} />
-          <meshStandardMaterial color={bodyColor} />
-        </mesh>
-        {/* Head */}
-        <mesh position={headPos} castShadow receiveShadow>
-          <boxGeometry args={headArgs} />
-          <meshStandardMaterial color={headColor} />
-        </mesh>
-        {/* Legs */}
-        {[
-          [-legX, lh/2, legZ], [legX, lh/2, legZ],
-          [-legX, lh/2, -legZ], [legX, lh/2, -legZ]
-        ].map((pos, i) => (
-          <mesh key={i} position={pos as [number,number,number]} castShadow receiveShadow>
-            <boxGeometry args={legArgs} />
-            <meshStandardMaterial color={legColor} />
-          </mesh>
-        ))}
-        {/* Horns */}
-        {hasHorns && (
-          <>
-            <mesh position={[headPos[0] - 0.2, headPos[1] + headArgs[1]/2 + 0.1, headPos[2]]} castShadow receiveShadow>
-              <coneGeometry args={[0.05, 0.3, 4]} />
-              <meshStandardMaterial color={hornColor || "#e5e7eb"} />
-            </mesh>
-            <mesh position={[headPos[0] + 0.2, headPos[1] + headArgs[1]/2 + 0.1, headPos[2]]} castShadow receiveShadow>
-              <coneGeometry args={[0.05, 0.3, 4]} />
-              <meshStandardMaterial color={hornColor || "#e5e7eb"} />
-            </mesh>
-          </>
-        )}
-      </group>
-    );
-  };
 
   const name = itemDef?.name?.toLowerCase() || "";
   const emoji = itemDef?.emoji || "";
@@ -2719,9 +2628,9 @@ function BuilderEditor() {
   const [drivingVehicle, setDrivingVehicle] = useState<PlacedObject | null>(null);
 
   const [prefabSelectionIds, setPrefabSelectionIds] = useState<string[]>([]);
-  const [showPrefabsDropdown, setShowPrefabsDropdown] = useState(false);
-  const [isGizmoDragging, setIsGizmoDragging] = useState(false);
   const [activePrefabId, setActivePrefabId] = useState<string | null>(null);
+  const messageTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(messageTimerRef.current), []);
 
   const setToolMode = (next: ToolMode) => {
     if (next !== toolMode) {
@@ -2818,10 +2727,11 @@ function BuilderEditor() {
   const dragCenter = useRef<THREE.Vector3>(new THREE.Vector3());
   const dragStartMouse = useRef<{x: number, y: number}>({x: 0, y: 0});
 
-  const handleHighlightPointerDown = (e: ThreeEvent<PointerEvent>, data: PlacedObject) => {
+  const handleHighlightPointerDown = (e: ThreeEvent<PointerEvent>) => {
     if (toolMode !== 'build' && toolMode !== 'roof') return;
     e.stopPropagation();
-    (e.target as Element).setPointerCapture(e.pointerId);
+    const main = e.nativeEvent.target instanceof Element ? e.nativeEvent.target.closest('main') : null;
+    main?.setPointerCapture?.(e.pointerId);
     setIsRotating(true);
     dragStartMouse.current = { x: e.clientX, y: e.clientY };
 
@@ -2899,7 +2809,7 @@ function BuilderEditor() {
   const handleHighlightPointerUp = (e: React.PointerEvent<HTMLElement>) => {
     if (!isRotating) return;
     e.stopPropagation();
-    if (e.target && e.currentTarget.releasePointerCapture) {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     setIsRotating(false);
@@ -3052,13 +2962,15 @@ function BuilderEditor() {
   };
 
   function showMessage(text: string, type: 'error'|'success') {
-    setActionMessage({ text, type }); setTimeout(() => setActionMessage(null), 3000);
-  };
+    clearTimeout(messageTimerRef.current);
+    setActionMessage({ text, type });
+    messageTimerRef.current = setTimeout(() => setActionMessage(null), 3000);
+  }
 
   const blockCost = settings?.builderBlockCost ?? 50;
   const blockRefund = settings?.builderBlockRefund ?? 0;
-  const shopItems: D.ShopItem[] = settings?.builderItems ?? [];
-  const customProducts = studentData?.customProducts ?? [];
+  const shopItems = useMemo<D.ShopItem[]>(() => settings?.builderItems ?? [], [settings?.builderItems]);
+  const customProducts = useMemo(() => studentData?.customProducts ?? [], [studentData?.customProducts]);
 
   const allItems: D.ShopItem[] = useMemo(() => {
     const customAsItems = customProducts.map((p) => ({
@@ -4459,8 +4371,8 @@ function BuilderEditor() {
                       key={`sel-${idx}`}
                       position={props.position}
                       rotation={props.rotation}
-                      onPointerDown={(e) => handleHighlightPointerDown(e, data)}
-                      raycast={(toolMode === 'build' && isEditingBlocks) ? undefined : () => null}
+                      onPointerDown={handleHighlightPointerDown}
+                      raycast={((toolMode === 'build' || toolMode === 'roof') && isEditingBlocks) ? undefined : () => null}
                     >
                       <boxGeometry args={[props.scale[0] + 0.05, props.scale[1] + 0.05, props.scale[2] + 0.05]} />
                       <meshBasicMaterial color={isPrefabSelected ? "#d946ef" : "#eab308"} wireframe />
@@ -4515,11 +4427,12 @@ function BuilderEditor() {
               minDistance={2}
               rotateSpeed={0.5}
               maxDistance={(studentData?.landSize ?? 50) * 1.5}
-              enabled={!isGizmoDragging && !isRotating}
+              enabled={!isRotating}
             />
           )}
         </Canvas>
-            {showProductDesigner && (
+      </main>
+      {showProductDesigner && (
         <ProductDesignerModal
           initialProductId={editingProduct?.id}
           initialBlocks={designerInitialBlocks}
@@ -4538,7 +4451,6 @@ function BuilderEditor() {
           }}
         />
       )}
-    </main>
     </div>
   );
 }

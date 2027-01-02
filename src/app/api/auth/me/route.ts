@@ -30,7 +30,7 @@ export async function GET() {
     const res = NextResponse.json(session);
     res.headers.set("Cache-Control", "private, no-cache");
     return res;
-  } catch (error) {
+  } catch {
     return NextResponse.json(null);
   }
 }

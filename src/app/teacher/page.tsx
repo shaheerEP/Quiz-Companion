@@ -1,7 +1,8 @@
 "use client";
 import type * as D from "@/lib/dashboard-types";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import Stopwatch from "@/components/Stopwatch";
 import CountdownTimer from "@/components/CountdownTimer";
@@ -10,7 +11,7 @@ import MysteryGiftModal from "@/components/MysteryGiftModal";
 import BundleAnimation from "@/components/BundleAnimation";
 import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
-import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Star, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
+import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
 import Link from "next/link";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
 import StudentEPosterModal from "@/components/StudentEPosterModal";
@@ -43,7 +44,6 @@ export default function TeacherDashboard() {
   const [showBundleAnim, setShowBundleAnim] = useState(false);
   const bundleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(bundleTimer.current), []);
-  const [historyItems, setHistoryItems] = useState<D.HistoryItem[]>([]);
   const [historyStats, setHistoryStats] = useState<D.Stats | null>(null);
   const [dailyHistory, setDailyHistory] = useState<D.Day[]>([]);
   const [dailyDaysLimit, setDailyDaysLimit] = useState(5);
@@ -64,7 +64,7 @@ export default function TeacherDashboard() {
   const [mannersLogs, setMannersLogs] = useState<D.Manners[]>([]);
   const [showMannersHistory, setShowMannersHistory] = useState(false);
 
-  const fetchStudentHistory = async (
+  const fetchStudentHistory = useCallback(async (
     studentId: string,
     dLimit = dailyLimitRef.current,
     wLimit = weeklyLimitRef.current
@@ -83,11 +83,10 @@ export default function TeacherDashboard() {
       if (histData.weekly) setWeeklyHistory(histData.weekly);
       setHasMoreWeekly(Boolean(histData.hasMoreWeekly));
       setTotalWeeks(histData.totalWeeks || 0);
-      if (histData.items) setHistoryItems(histData.items);
     } catch (err) {
       console.error("Failed to fetch history:", err);
     }
-  };
+  }, []);
 
   const handleShowMoreDaily = async () => {
     if (loadingMoreDaily || !hasMoreDaily || !activeStudent) return;
@@ -109,7 +108,7 @@ export default function TeacherDashboard() {
     setLoadingMoreWeekly(false);
   };
 
-  const selectStudent = async (studentId: string, currentStudents: D.Student[]) => {
+  const selectStudent = useCallback(async (studentId: string, currentStudents: D.Student[]) => {
     try {
       if (!studentId) {
         setActiveStudent(null);
@@ -151,7 +150,7 @@ export default function TeacherDashboard() {
     } catch (error) {
       console.error("Error in selectStudent:", error);
     }
-  };
+  }, [fetchStudentHistory]);
 
   useEffect(() => {
     fetch("/api/settings").then(res => res.json()).then(setSettings).catch(console.error);
@@ -164,16 +163,13 @@ export default function TeacherDashboard() {
         }
       }
     }).catch(console.error);
-  }, []);
-
-  const handleStudentChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    selectStudent(e.target.value, students);
-  };
+  }, [selectStudent]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isRunning && activeSession && activeStudent) {
       interval = setInterval(async () => {
+        if (document.hidden) return;
         try {
           const res = await fetch(`/api/sessions/timer?sessionId=${activeSession._id}`);
           if (res.ok) {
@@ -186,7 +182,7 @@ export default function TeacherDashboard() {
               }) : null);
             }
           }
-        } catch (e) { }
+        } catch {}
       }, 1000);
     }
     return () => clearInterval(interval);
@@ -520,7 +516,7 @@ export default function TeacherDashboard() {
     } else if (prevBundles.current !== bundles) {
       prevBundles.current = bundles;
     }
-  }, [activeStudent?._id, activeStudent?.lifetimePoints, activeStudent?.rewardSystem, settings?.bundleLimit]);
+  }, [activeStudent, settings]);
 
   const renderDailyHistory = () => (
     <section className="w-full bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl shadow-sm p-5 sm:p-6 flex flex-col gap-4">
@@ -943,7 +939,7 @@ export default function TeacherDashboard() {
                       className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-indigo-200/90 dark:border-indigo-500/30 bg-slate-100 dark:bg-gray-800 flex items-center justify-center shadow-md cursor-pointer hover:border-indigo-500 transition-all shrink-0"
                     >
                       {activeStudent.profileImageUrl ? (
-                        <img src={activeStudent.profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
+                        <Image src={activeStudent.profileImageUrl} alt="Profile" width={112} height={112} unoptimized className="w-full h-full object-cover" />
                       ) : (
                         <User className="w-12 h-12 sm:w-14 sm:h-14 text-slate-400" />
                       )}
@@ -1255,7 +1251,7 @@ export default function TeacherDashboard() {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-9 h-9 rounded-full overflow-hidden bg-slate-200 flex items-center justify-center shrink-0">
                       {s.profileImageUrl ? (
-                        <img src={s.profileImageUrl} alt={s.name} className="w-full h-full object-cover" />
+                        <Image src={s.profileImageUrl} alt={s.name} width={36} height={36} unoptimized className="w-full h-full object-cover" />
                       ) : (
                         <User className="w-4 h-4 text-slate-500" />
                       )}

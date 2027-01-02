@@ -84,7 +84,10 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith('quiz-assets-') && name !== ASSETS) await caches.delete(name);
+      if ((name.startsWith('quiz-assets-') && name !== ASSETS) ||
+          (name.startsWith('quiz-revision-offline-') && name !== CACHE_NAME)) {
+        await caches.delete(name);
+      }
     }
     await self.clients.claim();
   })());

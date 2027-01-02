@@ -3,8 +3,6 @@ import connectToDatabase from "@/lib/db";
 import { Student } from "@/models/Student";
 import { getTeacherId } from "@/lib/auth-helpers";
 
-import { updateStudentPoints } from "@/lib/points";
-
 export async function GET(req: Request) {
   try {
     const teacherId = await getTeacherId();
@@ -68,7 +66,7 @@ export async function GET(req: Request) {
     const response = NextResponse.json(students);
     response.headers.set("Cache-Control", "private, no-cache");
     return response;
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch students" }, { status: 500 });
   }
 }

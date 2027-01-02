@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem("builder:last");
         }
       } catch { /* Storage may be unavailable. */ }
-    } catch (e) {
+    } catch {
       setUser(null);
       // A device-local world may be opened offline. Never restore an auth session
       // from storage, or use this hint to authorize a read or write on the server.

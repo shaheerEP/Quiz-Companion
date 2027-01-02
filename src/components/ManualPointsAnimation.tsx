@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { PlusCircle, MinusCircle } from "lucide-react";
 
 interface ManualPointsProps {
@@ -11,12 +11,18 @@ interface ManualPointsProps {
 }
 
 export default function ManualPointsAnimation({ type, amount, onComplete }: ManualPointsProps) {
+  const onCompleteRef = useRef(onComplete);
   useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    let ctx: AudioContext | undefined;
     // Play sound effect
     try {
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
-      if (AudioContext) {
-        const ctx = new AudioContext();
+      const AudioContextCtor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        ctx = new AudioContextCtor();
         const now = ctx.currentTime;
 
         if (type === 'bonus') {
@@ -62,18 +68,19 @@ export default function ManualPointsAnimation({ type, amount, onComplete }: Manu
           osc.stop(now + 0.4);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // Auto-close after 3.5 seconds
     const timer = setTimeout(() => {
-      if (onComplete) onComplete();
+      onCompleteRef.current?.();
     }, 3500);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      ctx?.close().catch(() => {});
+    };
+  }, [type]);
 
   const isBonus = type === 'bonus';
-  const colorClass = isBonus ? "rose-500" : "rose-500"; // Wait, bonus should be indigo or emerald
   const bgColor = isBonus ? "bg-indigo-950/90" : "bg-rose-950/90";
   const borderColor = isBonus ? "border-indigo-500/50" : "border-rose-500/50";
   const shadowColor = isBonus ? "shadow-[0_0_50px_rgba(99,102,241,0.3)]" : "shadow-[0_0_50px_rgba(244,63,94,0.3)]";

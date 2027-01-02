@@ -1,10 +1,8 @@
-import React, { useRef, useState } from 'react';
-import { useThree } from '@react-three/fiber';
+import React from 'react';
 import * as THREE from 'three';
 import { Line } from '@react-three/drei';
 
 export const GroupGizmo = ({ objects, selectedIds }: { objects: import("@/components/ChunkedBlocks").PlacedObject[]; selectedIds: string[] }) => {
-  const { camera, size } = useThree();
   const selectedObjs = objects.filter((o) => selectedIds.includes(`${o.x},${o.y},${o.z}`));
 
   if (selectedObjs.length < 1) return null;
@@ -23,14 +21,6 @@ export const GroupGizmo = ({ objects, selectedIds }: { objects: import("@/compon
     minY = Math.min(minY, o.y - 0.5);
     maxY = Math.max(maxY, o.y - 0.5 + hh * 2);
   });
-
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const cz = (minZ + maxZ) / 2;
-
-  const w = maxX - minX || 1;
-  const h = maxY - minY || 1;
-  const d = maxZ - minZ || 1;
 
   const points = [
     [minX, minY, minZ], [maxX, minY, minZ], [maxX, maxY, minZ], [minX, maxY, minZ], [minX, minY, minZ], // back face

@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     const res = NextResponse.json(logs);
     res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
     return res;
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch logs" }, { status: 500 });
   }
 }

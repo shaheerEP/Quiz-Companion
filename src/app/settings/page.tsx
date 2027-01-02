@@ -2,6 +2,7 @@
 import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useMemo } from "react";
+import NextImage from "next/image";
 import Navbar from "@/components/Navbar";
 import {
   Users,
@@ -670,9 +671,12 @@ export default function SettingsPage() {
                           className="flex items-center gap-3 cursor-pointer min-w-0 flex-1 group"
                         >
                           {student.profileImageUrl ? (
-                            <img
+                            <NextImage
                               src={student.profileImageUrl}
                               alt={student.name}
+                              width={44}
+                              height={44}
+                              unoptimized
                               className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl object-cover border border-slate-200 dark:border-white/15 shrink-0 shadow-sm"
                             />
                           ) : (
@@ -1794,9 +1798,12 @@ export default function SettingsPage() {
                 <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
                   <div className="relative group shrink-0 self-center sm:self-auto">
                     {editingStudent.profileImageUrl ? (
-                      <img
+                      <NextImage
                         src={editingStudent.profileImageUrl}
                         alt={editingStudent.name}
+                        width={64}
+                        height={64}
+                        unoptimized
                         className="w-16 h-16 rounded-full object-cover border-2 border-slate-200 dark:border-white/20 shadow-md"
                       />
                     ) : (
@@ -1832,7 +1839,7 @@ export default function SettingsPage() {
                             } else {
                               alert("Upload failed: " + (data.error || "Unknown error"));
                             }
-                          } catch (err) {
+                          } catch {
                             alert("Failed to upload image.");
                           } finally {
                             setLoading(false);

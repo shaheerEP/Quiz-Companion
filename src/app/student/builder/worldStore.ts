@@ -27,7 +27,10 @@ function databaseConnection() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("quiz-builder", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("worlds");
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      database = undefined;
+      reject(request.error);
+    };
     request.onsuccess = () => resolve(request.result);
   });
   return database;
@@ -281,8 +284,10 @@ export class WorldStore {
         if (res.status === 423) {
           this.classTime = true;
           saved.base.isClassTime = true;
-          this.listeners.live(true);
-          this.listeners.status("paused");
+          if (!this.stopped) {
+            this.listeners.live(true);
+            this.listeners.status("paused");
+          }
           void this.persist();
           return;
         }
@@ -294,10 +299,10 @@ export class WorldStore {
         saved.base = { ...batch.world, pointsBalance: ack.pointsBalance, isClassTime: false };
         saved.sending = undefined;
         if (saved.pending) saved.pending.world.pointsBalance += correction;
-        this.listeners.live(false, saved.pending?.world.pointsBalance ?? ack.pointsBalance);
+        if (!this.stopped) this.listeners.live(false, saved.pending?.world.pointsBalance ?? ack.pointsBalance);
         void this.persist();
       }
-      this.listeners.status("saved");
+      if (!this.stopped) this.listeners.status("saved");
     } catch {
       this.offline();
     } finally {
@@ -333,6 +338,8 @@ export class WorldStore {
     this.stopped = true;
     clearInterval(this.poll);
     clearTimeout(this.timer);
+    clearTimeout(this.checkpoint);
+    this.checkpoint = undefined;
     window.removeEventListener("online", this.refresh);
     window.removeEventListener("offline", this.offline);
     document.removeEventListener("visibilitychange", this.visibility);

@@ -70,7 +70,7 @@ export async function GET(req: Request) {
       studentStopTime: session.studentStopTime,
       lastQuestionResult: session.lastQuestionResult || null
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch timer state" }, { status: 500 });
   }
 }

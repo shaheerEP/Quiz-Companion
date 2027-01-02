@@ -1,19 +1,18 @@
 "use client";
 import type * as D from "@/lib/dashboard-types";
 
-import { useEffect, useState, use, useRef, useMemo } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Sky, MapControls, Html, Text, BakeShadows, Instances, Instance } from "@react-three/drei";
+import { Sky, MapControls, Html, Text, BakeShadows } from "@react-three/drei";
 import * as THREE from "three";
-import { motion } from "framer-motion";
-import { Copy, Check, Gamepad2, X, LogIn, LogOut } from "lucide-react";
+import { Gamepad2, X, LogIn, LogOut } from "lucide-react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { openDoors, Player, usePlayerKeyboardControls, MobileDPad, playerState } from "@/components/Player";
 import { CameraBounds } from "@/components/CameraBounds";
 import { HelicopterModel } from "@/components/HelicopterModel";
-import { getCurvedGeometry, getRoofGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
+import { getCurvedGeometry, getWedgeGeometry, getPyramidGeometry, getSphereGeometry, getCylinderGeometry, getConeGeometry, getTorusGeometry, getDomeGeometry } from "@/components/BlockGeometries";
 import { ChunkedBlocks } from "@/components/ChunkedBlocks";
 
 export type PlacedObject = {
@@ -37,14 +36,6 @@ export type PlacedObject = {
 
 /* ─── 3D Components (Read-Only) ─── */
 
-const AVAILABLE_TEXTURES = [
-  { id: "wood", url: "/textures/wood.png", name: "Wood Planks" },
-  { id: "stone", url: "/textures/stone.png", name: "Stone Masonry" },
-  { id: "brick", url: "/textures/brick.png", name: "Red Brick" },
-  { id: "shingles", url: "/textures/shingles.png", name: "Roof Shingles" },
-  { id: "tile", url: "/textures/tile.png", name: "Tile" },
-];
-
 const textureLoader = typeof window !== 'undefined' ? new THREE.TextureLoader() : null;
 const TEXTURES: Record<string, THREE.Texture | null> = {};
 if (typeof window !== 'undefined') {
@@ -61,34 +52,6 @@ function Ground({ landSize = 50 }: { landSize?: number }) {
       <planeGeometry args={[landSize, landSize]} />
       <meshStandardMaterial color="#4ade80" />
       <gridHelper args={[landSize, landSize, "#22c55e", "#22c55e"]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} />
-    </mesh>
-  );
-}
-
-function Block({ data }: { data: PlacedObject }) {
-  return (
-    <mesh position={[data.x, data.y, data.z]} castShadow receiveShadow>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color={data.color} transparent={data.color === "#ADD8E6"} opacity={data.color === "#ADD8E6" ? 0.6 : 1} />
-    </mesh>
-  );
-}
-
-function RoofBlock({ data }: { data: PlacedObject }) {
-  return (
-    <mesh position={[data.x, data.y, data.z]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
-      <coneGeometry args={[0.71, 1, 4]} />
-      <meshStandardMaterial color={data.color} transparent={data.color === "#ADD8E6"} opacity={data.color === "#ADD8E6" ? 0.6 : 1} />
-    </mesh>
-  );
-}
-
-function LargeRoofBlock({ data }: { data: PlacedObject }) {
-  const { w = 1, h = 1, d = 1 } = data;
-  return (
-    <mesh position={[data.x, data.y, data.z]} castShadow receiveShadow>
-      <boxGeometry args={[w, h, d]} />
-      <meshStandardMaterial color={data.color} transparent={data.color === "#ADD8E6"} opacity={data.color === "#ADD8E6" ? 0.6 : 1} />
     </mesh>
   );
 }
@@ -296,50 +259,6 @@ function ItemObject({ data, itemDef, onEnterVehicle, isExploreMode }: { data: Pl
         })}
       </>);
   }
-
-  const renderAnimal = (bodyColor: string, bodyArgs: [number,number,number], headColor: string, headArgs: [number,number,number], headPos: [number,number,number], legColor: string, legArgs: [number,number,number], hasHorns?: boolean, hornColor?: string) => {
-    const [bw, bh, bd] = bodyArgs;
-    const [lw, lh, ld] = legArgs;
-    const legX = bw/2 - lw/2;
-    const legZ = bd/2 - ld/2;
-    const bodyY = lh + bh/2;
-
-    return wrapModel(<>
-        {/* Body */}
-        <mesh position={[0, bodyY, 0]} castShadow receiveShadow>
-          <boxGeometry args={bodyArgs} />
-          <meshStandardMaterial color={bodyColor} />
-        </mesh>
-        {/* Head */}
-        <mesh position={headPos} castShadow receiveShadow>
-          <boxGeometry args={headArgs} />
-          <meshStandardMaterial color={headColor} />
-        </mesh>
-        {/* Legs */}
-        {[
-          [-legX, lh/2, legZ], [legX, lh/2, legZ],
-          [-legX, lh/2, -legZ], [legX, lh/2, -legZ]
-        ].map((pos, i) => (
-          <mesh key={i} position={pos as [number,number,number]} castShadow receiveShadow>
-            <boxGeometry args={legArgs} />
-            <meshStandardMaterial color={legColor} />
-          </mesh>
-        ))}
-        {/* Horns */}
-        {hasHorns && (
-          <>
-            <mesh position={[headPos[0] - 0.2, headPos[1] + headArgs[1]/2 + 0.1, headPos[2]]} castShadow receiveShadow>
-              <coneGeometry args={[0.05, 0.3, 4]} />
-              <meshStandardMaterial color={hornColor || "#e5e7eb"} />
-            </mesh>
-            <mesh position={[headPos[0] + 0.2, headPos[1] + headArgs[1]/2 + 0.1, headPos[2]]} castShadow receiveShadow>
-              <coneGeometry args={[0.05, 0.3, 4]} />
-              <meshStandardMaterial color={hornColor || "#e5e7eb"} />
-            </mesh>
-          </>
-        )}
-      </>);
-  };
 
   const name = itemDef?.name?.toLowerCase() || "";
   const emoji = itemDef?.emoji || "";
@@ -2447,7 +2366,6 @@ export default function WorldViewer() {
   const [worldData, setWorldData] = useState<{builderItems: D.ShopItem[]; customProducts: D.ShopItem[]; builderQuote?: string; landSize: number; activeAvatar?: string} | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [isExploreMode, setIsExploreMode] = useState(false);
   const [objects, setObjects] = useState<PlacedObject[]>([]);
   const [drivingVehicle, setDrivingVehicle] = useState<PlacedObject | null>(null);
@@ -2470,12 +2388,6 @@ export default function WorldViewer() {
     };
     fetchWorld();
   }, [id]);
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   if (loading) return (
     <div className="min-h-screen bg-sky-100 flex items-center justify-center">

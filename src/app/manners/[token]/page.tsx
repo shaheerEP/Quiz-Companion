@@ -46,7 +46,7 @@ export default function MannersPortal() {
         }
         setLoading(false);
       })
-      .catch(err => {
+      .catch(() => {
         setError("Failed to load manners portal.");
         setLoading(false);
       });
@@ -82,7 +82,7 @@ export default function MannersPortal() {
         const errData = await res.json();
         alert(errData.error || "Failed to submit.");
       }
-    } catch (err) {
+    } catch {
       alert("An error occurred.");
     } finally {
       setSubmitting(false);

@@ -47,7 +47,7 @@ export default function ServiceWorkerRegister() {
     if (!builder || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     const prepare = () => navigator.serviceWorker.ready.then(reg => {
       reg.active?.postMessage({ type: "PREPARE_BUILDER", release: process.env.BUILDER_RELEASE });
-    });
+    }).catch(() => {});
     const ready = (event: MessageEvent) => {
       if (event.data?.type === "BUILDER_ASSETS_READY") setAssetsReady(true);
     };

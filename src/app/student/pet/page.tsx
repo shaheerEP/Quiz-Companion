@@ -2,10 +2,10 @@
 import type * as D from "@/lib/dashboard-types";
 import { scheduleLoad } from "@/lib/client-events";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Store, Backpack, Sparkles, AlertCircle } from "lucide-react";
 
 // Pet definitions
@@ -25,13 +25,13 @@ const SHOP_ITEMS = [
 ];
 
 export default function PetDashboard() {
-  const { user, refreshAuth } = useAuth();
+  const { user } = useAuth();
   const [studentData, setStudentData] = useState<D.Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"pet" | "shop" | "inventory">("pet");
   const [actionMessage, setActionMessage] = useState<{text: string, type: 'success'|'error'} | null>(null);
 
-  const fetchStudentData = async () => {
+  const fetchStudentData = useCallback(async () => {
     if (!user) return;
     try {
       // Need a way to fetch the specific student. Let's fetch all and filter for now,
@@ -67,17 +67,19 @@ export default function PetDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     const cancel = scheduleLoad(fetchStudentData);
     // Poll every 20s just in case points update
-    const interval = setInterval(fetchStudentData, 20000);
+    const interval = setInterval(() => {
+      if (!document.hidden) void fetchStudentData();
+    }, 20000);
     return () => {
       cancel();
       clearInterval(interval);
     };
-  }, [user]);
+  }, [fetchStudentData]);
 
   function showMessage(text: string, type: 'success'|'error') {
     setActionMessage({ text, type });
@@ -104,7 +106,7 @@ export default function PetDashboard() {
         await fetchStudentData();
         showMessage(`You adopted a ${PET_TYPES[type as keyof typeof PET_TYPES].name}!`, "success");
       }
-    } catch (e) {
+    } catch {
       showMessage("Failed to adopt pet.", "error");
     }
     setLoading(false);
@@ -148,7 +150,7 @@ export default function PetDashboard() {
         await fetchStudentData();
         showMessage(`Bought ${item.name}!`, "success");
       }
-    } catch (e) {
+    } catch {
       showMessage("Purchase failed.", "error");
     }
   };
@@ -175,7 +177,7 @@ export default function PetDashboard() {
       if (res.ok) {
         await fetchStudentData();
       }
-    } catch (e) {}
+    } catch {}
   };
 
   if (!user || user.role !== "student") return null;

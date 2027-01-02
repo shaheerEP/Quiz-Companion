@@ -26,7 +26,7 @@ export async function GET(req: Request) {
 
     const sessions = await Session.find(query).sort({ date: -1 }).limit(30).lean();
     return NextResponse.json(sessions);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500 });
   }
 }
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     await Student.findOneAndUpdate({ _id: studentId, teacherId }, { $inc: { totalSessions: 1 } });
 
     return NextResponse.json(newSession, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to create session" }, { status: 500 });
   }
 }

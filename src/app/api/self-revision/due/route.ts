@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
   if (!studentId) return NextResponse.json({ error: "studentId required" }, { status: 400 });
 
   await connectToDatabase();
-  const _ensureNote = SelfRevisionNote;
+  // Ensure SelfRevisionNote model is registered in Mongoose before populate()
+  void SelfRevisionNote.modelName;
 
   const student = await Student.findById(studentId).lean();
   const intervals = student?.revisionRewindDays?.length ? student.revisionRewindDays : INTERVALS;

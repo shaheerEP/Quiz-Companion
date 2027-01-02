@@ -2,7 +2,7 @@
 import type * as D from "@/lib/dashboard-types";
 import { scheduleLoad } from "@/lib/client-events";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Check, Trash2, Plus, X, Sparkles, Repeat, Award, CheckCircle2, User, Users } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -40,11 +40,12 @@ export default function TeacherTasksModal({
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const fetchTasks = async () => {
-    if (!student?._id) return;
+  const studentId = student?._id;
+  const fetchTasks = useCallback(async () => {
+    if (!studentId) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/tasks?studentId=${student._id}`);
+      const res = await fetch(`/api/tasks?studentId=${studentId}`);
       if (res.ok) {
         const data = await res.json();
         setTasks(data.tasks || []);
@@ -54,16 +55,16 @@ export default function TeacherTasksModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [studentId]);
 
   useEffect(() => {
-    if (isOpen && student?._id) {
+    if (isOpen && studentId) {
       return scheduleLoad(() => {
         setStatusMessage(null);
         fetchTasks();
       });
     }
-  }, [isOpen, student?._id]);
+  }, [isOpen, studentId, fetchTasks]);
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();

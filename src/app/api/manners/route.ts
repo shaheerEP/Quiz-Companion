@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import { MannersLog } from "@/models/MannersLog";
 import { Student } from "@/models/Student";
-import { Settings } from "@/models/Settings";
 
 export async function GET(req: Request) {
   try {
@@ -16,7 +15,7 @@ export async function GET(req: Request) {
     if (token) {
       try {
         targetStudentId = Buffer.from(token, 'base64').toString('utf8');
-      } catch (e) {
+      } catch {
         return NextResponse.json({ error: "Invalid token" }, { status: 400 });
       }
     }
@@ -57,7 +56,7 @@ export async function POST(req: Request) {
     let studentId;
     try {
       studentId = Buffer.from(token, 'base64').toString('utf8');
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: "Invalid token" }, { status: 400 });
     }
 
