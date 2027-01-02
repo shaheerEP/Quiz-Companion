@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  CreditCard,
   Settings,
   LogOut,
   Menu,
@@ -140,6 +141,9 @@ export default function Navbar() {
                 }`}
               >
                 <LayoutDashboard className="w-5 h-5" />
+              </Link>
+              <Link href="/teacher/plans" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex min-h-11 gap-2 items-center px-3 py-2 rounded-xl text-sm font-semibold hover:bg-indigo-100 dark:hover:bg-slate-800">
+                <CreditCard size={18}/>Plans
               </Link>
               <Link
                 href="/settings"
@@ -324,6 +328,9 @@ export default function Navbar() {
               >
                 <LayoutDashboard className="w-5 h-5" />
                 <span>Dashboard</span>
+              </Link>
+              <Link href="/teacher/plans" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex min-h-11 gap-2 items-center px-3 py-2 rounded-xl text-sm font-semibold hover:bg-indigo-100 dark:hover:bg-slate-800">
+                <CreditCard size={18}/>Plans
               </Link>
               <Link
                 href="/settings"

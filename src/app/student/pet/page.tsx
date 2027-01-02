@@ -1,6 +1,6 @@
 "use client";
 import type * as D from "@/lib/dashboard-types";
-import { scheduleLoad } from "@/lib/client-events";
+import { scheduleLoad, useOnlineStatus } from "@/lib/client-events";
 
 import { useCallback, useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
@@ -20,6 +20,7 @@ function randomSteps(length: number) {
 
 export default function PetDashboard() {
   const { user } = useAuth();
+  const online = useOnlineStatus();
   const [student, setStudent] = useState<D.Student | null>(null);
   const [tab, setTab] = useState("Play");
   const [trick, setTrick] = useState("");
@@ -110,7 +111,7 @@ export default function PetDashboard() {
         <h1 className="font-bold text-xl">My Pet</h1>
         <span className="flex gap-1.5 items-center font-bold rounded-full bg-amber-100 text-amber-900 px-3 py-2"><Coins size={18}/>{balance}</span>
       </header>
-      {!student ? <p role="status">{notice || (typeof navigator !== "undefined" && !navigator.onLine ? "Connect to play" : "Loading…")}</p> :
+      {!student ? <p role="status">{notice || (!online ? "Connect to play" : "Loading…")}</p> :
       student.isClassTime ? <Link href="/student" className="block rounded-2xl p-6 text-center bg-indigo-600 text-white">Class time · Return to lesson</Link> :
       !pet?.type ? <section><h2 className="font-bold text-center text-xl my-6">Choose a friend</h2>
         <div className="grid sm:grid-cols-3 gap-4">{Object.entries(PET_TYPES).map(([id,def])=>
