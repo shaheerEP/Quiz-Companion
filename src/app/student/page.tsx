@@ -2,6 +2,8 @@
 import type * as D from "@/lib/dashboard-types";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
+import { House, Coins, BookOpen, Gamepad2, ChevronRight, Layers, Radio } from "lucide-react";
 import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
@@ -36,6 +38,7 @@ import SpinnerWheelModal from "@/components/SpinnerWheelModal";
 
 export default function StudentDashboard() {
   const { user, refreshAuth } = useAuth();
+  const [view, setView] = useState<"home" | "learn" | "progress">("home");
   const [activeSession, setActiveSession] = useState<D.Session | null>(null);
   const [tasks, setTasks] = useState<D.Task[]>([]);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
@@ -123,6 +126,10 @@ export default function StudentDashboard() {
     };
     fetchInitialData();
 
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || view !== "progress") return;
     const fetchHistoryAndManners = async () => {
       if (document.hidden) return;
       try {
@@ -147,6 +154,11 @@ export default function StudentDashboard() {
     fetchHistoryAndManners();
     const historyInterval = setInterval(fetchHistoryAndManners, 30000);
 
+    return () => clearInterval(historyInterval);
+  }, [user, view]);
+
+  useEffect(() => {
+    if (!user || user.role !== "student") return;
     const checkActiveSession = async () => {
       if (document.hidden) return;
       try {
@@ -166,7 +178,6 @@ export default function StudentDashboard() {
     const sessionInterval = setInterval(checkActiveSession, 5000);
 
     return () => {
-      clearInterval(historyInterval);
       clearInterval(sessionInterval);
     };
   }, [user]);
@@ -418,94 +429,160 @@ export default function StudentDashboard() {
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950 text-slate-800 dark:text-gray-100 flex flex-col transition-colors duration-200">
       <Navbar />
 
-      <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full flex flex-col gap-6">
+      <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-4xl mx-auto w-full flex flex-col gap-4">
 
-        {/* Header: Student Name & Image shown once, double-sized avatar, and points with small explanatory text */}
-        <div className="bg-white dark:bg-gray-900 p-5 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-gray-800 shadow-sm flex flex-col md:flex-row items-center md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4 sm:gap-5">
-            {/* Double-sized avatar */}
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-indigo-200/90 dark:border-indigo-500/30 bg-slate-100 dark:bg-gray-800 flex items-center justify-center shadow-md shrink-0">
-              {user.student?.profileImageUrl ? (
-                <Image src={user.student.profileImageUrl} alt="Profile" width={112} height={112} unoptimized className="w-full h-full object-cover" />
+        <div className="flex items-center gap-3">
+          {user.student?.profileImageUrl ? <Image src={user.student.profileImageUrl} width={52} height={52} alt="" unoptimized className="rounded-full object-cover size-12"/> : <User className="rounded-full p-2.5 size-12 bg-indigo-100 text-indigo-700"/>}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold truncate">{user.name}</h1>
+            <span className="flex gap-1 items-center text-sm font-semibold text-emerald-700 dark:text-emerald-300"><Zap size={15}/>Today +{user.student?.dailyPoints ?? 0}</span>
+          </div>
+          <span className="inline-flex gap-2 items-center px-3 py-2 rounded-2xl bg-amber-100 text-amber-900 font-bold"><Coins size={18}/>{(user.student?.pointsBalance ?? 0).toLocaleString()}</span>
+        </div>
+        <nav className="grid grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1 shadow-sm text-xs font-semibold [&>*]:flex [&>*]:flex-col [&>*]:items-center [&>*]:gap-1 [&>*]:justify-center [&>*]:min-h-14 [&>*]:rounded-xl [&>*[aria-pressed=true]]:bg-indigo-600 [&>*[aria-pressed=true]]:text-white" aria-label="Student dashboard">
+          <button aria-pressed={view === "home"} onClick={() => setView("home")}><House size={20}/>Home</button>
+          <button aria-pressed={view === "learn"} onClick={() => setView("learn")}><BookOpen size={20}/>Learn</button>
+          <Link href={user.student?.assignedGame === "builder" ? "/student/builder" : "/student/pet"}><Gamepad2 size={20}/>Play</Link>
+          <button aria-pressed={view === "progress"} onClick={() => setView("progress")}><Trophy size={20}/>Progress</button>
+        </nav>
+        {(view === "home" || activeSession?.isTimerRunning) && (
+            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-8 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-4 relative overflow-hidden min-h-[220px]">
+              {activeSession?.isTimerRunning ? (
+                <>
+                  <div className="absolute inset-0 bg-emerald-500/5 animate-pulse"></div>
+                  <Zap className="w-8 h-8 text-emerald-500 animate-bounce z-10" />
+                  <div className="text-6xl sm:text-7xl font-mono font-black text-slate-800 dark:text-white z-10 tracking-tight">
+                    {liveTime.toFixed(1)}<span className="text-2xl text-slate-400">s</span>
+                  </div>
+                  {settings?.allowStudentToStopTimer && (
+                    <button
+                      onClick={handleRemoteStop}
+                      title="Stop Timer"
+                      aria-label="Stop Timer"
+                      className="z-10 w-16 h-16 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30 active:scale-95 transition-all"
+                    >
+                      <Square className="w-7 h-7 fill-current" />
+                    </button>
+                  )}
+                </>
+              ) : lastResult?.cancelled ? (
+                <>
+                  <div className="text-4xl">🔄</div>
+                  <div className="text-lg font-black text-amber-600">Question Cancelled</div>
+                </>
+              ) : lastResult ? (
+                <>
+                  <div className="text-5xl font-mono font-black tracking-tight text-slate-800 dark:text-white">
+                    {(frozenTime ?? lastResult.responseTime ?? 0).toFixed(1)}<span className="text-2xl text-slate-400">s</span>
+                  </div>
+                  {lastResult.isCorrect ? (
+                    <div className="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl flex items-center gap-2">
+                      <span className="text-sm font-black text-emerald-700">+{lastResult.points} pts</span>
+                      <span className="text-sm text-yellow-500">{"⭐".repeat(lastResult.stars ?? 0)}</span>
+                    </div>
+                  ) : (
+                    <div className="bg-rose-50 border border-rose-200 px-4 py-2 rounded-2xl">
+                      <span className="text-xs font-bold text-rose-600">No points</span>
+                    </div>
+                  )}
+                </>
+              ) : frozenTime !== null ? (
+                <>
+                  <div className="text-6xl font-mono font-black text-slate-800 dark:text-white tracking-tight">
+                    {frozenTime.toFixed(1)}<span className="text-2xl text-slate-400">s</span>
+                  </div>
+                </>
               ) : (
-                <User className="w-12 h-12 sm:w-14 sm:h-14 text-slate-400" />
+              <div className="flex items-center gap-3 font-bold"><Radio size={22} className="text-indigo-500"/>Waiting for a question</div>
               )}
             </div>
+        )}
+        {view === "progress" ? (
+          <div className="grid lg:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-4">
+              <h2 className="text-xl font-bold flex gap-2 items-center"><Star className="text-amber-500"/>{lifetimePoints.toLocaleString()} XP</h2>
+            {/* Weekly Progress Card */}
+            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 sm:p-6 rounded-3xl shadow-sm flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-800 dark:text-white font-black flex items-center gap-2 text-sm sm:text-base">
+                  <Zap className="w-4 h-4 text-fuchsia-600" />
+                  Weekly Progress
+                </span>
+                <span className="text-2xl font-black text-fuchsia-600">
+                  {historyStats ? historyStats.thisWeekPoints : (user.student?.weeklyPoints || 0)} pts
+                </span>
+              </div>
 
-            {/* Name & 5-Star daily rating */}
-            <div className="flex flex-col gap-1.5">
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tracking-tight capitalize">
-                {user.name}
-              </h1>
-              <div className="relative inline-block text-xl">
-                <div className="flex text-slate-200 dark:text-gray-700">★★★★★</div>
-                <div
-                  className="flex text-yellow-400 absolute top-0 left-0 overflow-hidden whitespace-nowrap drop-shadow-[0_0_8px_rgba(250,204,21,0.9)]"
-                  style={{ width: `${Math.min(100, ((user.student?.dailyPoints || 0) / 1000) * 100)}%` }}
-                >
-                  ★★★★★
+              {/* Comparisons */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700 flex flex-col">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">vs Last Week</span>
+                  <span className={`text-xs font-black ${(historyStats?.diffLastWeek ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    {(historyStats?.diffLastWeek ?? 0) > 0 ? `+${historyStats?.diffLastWeek}` : (historyStats?.diffLastWeek ?? 0)} pts
+                  </span>
+                </div>
+                <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700 flex flex-col">
+                  <span className="text-[10px] font-bold text-amber-600 uppercase">Top Record</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-white">
+                    {historyStats?.bestWeekPoints ?? 0} pts
+                  </span>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Points meaning with small-sized explanatory labels */}
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-            {/* Balance */}
-            <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 dark:border-gray-700 shadow-sm flex items-center gap-2.5 min-w-fit">
-              <span className="text-xl sm:text-2xl shrink-0">💎</span>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-tight">
-                  Balance
-                </span>
-                <span
-                  title={(user.student?.pointsBalance || 0).toLocaleString()}
-                  className="text-sm sm:text-base font-black text-slate-800 dark:text-white tabular-nums whitespace-nowrap"
-                >
-                  {user.student?.pointsBalance?.toLocaleString() || 0}
-                </span>
+            {/* Classic Bundle Progress (if applicable) */}
+            {user.student?.rewardSystem !== 'tiered' && settings && (
+              <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-bold text-xs flex items-center gap-1.5">
+                    <Package className="w-3.5 h-3.5 text-purple-600" />
+                    {settings.bundleItemName || "🍫 Chocolate"}
+                  </span>
+                  <span className="text-sm font-black text-purple-700">
+                    x{bundlesEarned}
+                  </span>
+                </div>
+                <div className="w-full bg-slate-100 dark:bg-gray-800 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-purple-500 to-indigo-500 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${progressPercent}%` }}
+                  ></div>
+                </div>
+                <div className="text-[10px] text-right text-slate-400 font-bold">
+                  {currentProgress} / {bundleLimit}
+                </div>
               </div>
-            </div>
+            )}
+            {/* Daily Manners (if enabled) */}
+            {user.student?.mannersEnabled && (
+              <div
+                onClick={() => setShowMannersHistory(true)}
+                className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col gap-2 relative overflow-hidden cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all group"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="text-slate-600 font-bold text-sm flex items-center gap-2">
+                    <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                    Manners
+                  </span>
+                  <span className="text-xs font-bold text-slate-400 group-hover:text-indigo-600 transition-colors">&rarr;</span>
+                </div>
 
-            {/* Lifetime */}
-            <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 dark:border-gray-700 shadow-sm flex items-center gap-2.5 min-w-fit">
-              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 shrink-0" />
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-tight">
-                  Lifetime
-                </span>
-                <span
-                  title={lifetimePoints.toLocaleString()}
-                  className="text-sm sm:text-base font-black text-slate-800 dark:text-white tabular-nums whitespace-nowrap"
-                >
-                  {lifetimePoints.toLocaleString()}
-                </span>
+                <div className="relative inline-block text-3xl self-center my-1">
+                  <div className="flex text-slate-200 dark:text-gray-700">★★★★★</div>
+                  {(() => {
+                    const todayLog = mannersLogs.find(l => new Date(l.date).toDateString() === new Date().toDateString());
+                    const pct = todayLog ? todayLog.percentage : 0;
+                    return (
+                      <div className="flex text-yellow-400 absolute top-0 left-0 overflow-hidden whitespace-nowrap drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]" style={{ width: `${pct}%` }}>
+                        ★★★★★
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
+            )}
+
             </div>
-
-            {/* Today */}
-            <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 sm:p-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm flex items-center gap-2.5 min-w-fit">
-              <Zap className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 shrink-0" />
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider leading-tight">
-                  Today
-                </span>
-                <span
-                  title={(user.student?.dailyPoints || 0).toLocaleString()}
-                  className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap"
-                >
-                  {user.student?.dailyPoints?.toLocaleString() || 0}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-          {/* Left Column: Score History */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
             <div className="bg-white dark:bg-gray-900 p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-gray-800 shadow-sm flex flex-col gap-5">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-gray-800 pb-4">
                 <div className="flex items-center gap-2.5">
@@ -699,69 +776,12 @@ export default function StudentDashboard() {
               )}
             </div>
           </div>
-
-          {/* Right Column: Live Timer Sync, Tasks, Manners, Weekly Card */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
-
-            {/* Live Timer Sync Card */}
-            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-8 rounded-3xl shadow-sm flex flex-col items-center justify-center gap-4 relative overflow-hidden min-h-[220px]">
-              {activeSession?.isTimerRunning ? (
-                <>
-                  <div className="absolute inset-0 bg-emerald-500/5 animate-pulse"></div>
-                  <Zap className="w-8 h-8 text-emerald-500 animate-bounce z-10" />
-                  <div className="text-6xl sm:text-7xl font-mono font-black text-slate-800 dark:text-white z-10 tracking-tight">
-                    {liveTime.toFixed(1)}<span className="text-2xl text-slate-400">s</span>
-                  </div>
-                  {settings?.allowStudentToStopTimer && (
-                    <button
-                      onClick={handleRemoteStop}
-                      title="Stop Timer"
-                      aria-label="Stop Timer"
-                      className="z-10 w-16 h-16 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30 active:scale-95 transition-all"
-                    >
-                      <Square className="w-7 h-7 fill-current" />
-                    </button>
-                  )}
-                </>
-              ) : lastResult?.cancelled ? (
-                <>
-                  <div className="text-4xl">🔄</div>
-                  <div className="text-lg font-black text-amber-600">Question Cancelled</div>
-                </>
-              ) : lastResult ? (
-                <>
-                  <div className="text-5xl font-mono font-black tracking-tight text-slate-800 dark:text-white">
-                    {(frozenTime ?? lastResult.responseTime ?? 0).toFixed(1)}<span className="text-2xl text-slate-400">s</span>
-                  </div>
-                  {lastResult.isCorrect ? (
-                    <div className="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl flex items-center gap-2">
-                      <span className="text-sm font-black text-emerald-700">+{lastResult.points} pts</span>
-                      <span className="text-sm text-yellow-500">{"⭐".repeat(lastResult.stars ?? 0)}</span>
-                    </div>
-                  ) : (
-                    <div className="bg-rose-50 border border-rose-200 px-4 py-2 rounded-2xl">
-                      <span className="text-xs font-bold text-rose-600">No points</span>
-                    </div>
-                  )}
-                </>
-              ) : frozenTime !== null ? (
-                <>
-                  <div className="text-6xl font-mono font-black text-slate-800 dark:text-white tracking-tight">
-                    {frozenTime.toFixed(1)}<span className="text-2xl text-slate-400">s</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-gray-800 flex items-center justify-center text-slate-400 dark:text-gray-500">
-                    <Zap className="w-6 h-6" />
-                  </div>
-                  <div className="text-6xl font-mono font-black text-slate-300 dark:text-gray-700 tracking-tight">
-                    0.0<span className="text-2xl text-slate-300">s</span>
-                  </div>
-                </>
-              )}
-            </div>
-
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 items-start">
+            <div className="flex flex-col gap-3">
+              {user.student?.revisionEnabled && <Link href="/student/revision" className="bg-indigo-600 text-white flex gap-3 items-center p-5 rounded-2xl font-bold"><BookOpen/>Revision<ChevronRight className="ml-auto"/></Link>}
+              {user.student?.selfRevisionEnabled && <Link href="/self-revision" className="bg-white dark:bg-gray-900 flex gap-3 items-center p-5 rounded-2xl font-bold"><Layers/>My cards<ChevronRight className="ml-auto"/></Link>}
+              {view === "home" && <Link href={user.student?.assignedGame === "builder" ? "/student/builder" : "/student/pet"} className="flex gap-3 items-center bg-teal-100 text-teal-900 p-5 rounded-2xl font-bold"><Gamepad2/>{user.student?.assignedGame === "builder" ? "World Builder" : "My Pet"}<ChevronRight className="ml-auto"/></Link>}
             {/* Spinner Wheel Quick Launcher Card */}
             {settings && settings.spinnerEnabledForStudents !== false && (
               <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-4 sm:p-5 rounded-3xl shadow-sm flex items-center justify-between gap-4">
@@ -789,35 +809,7 @@ export default function StudentDashboard() {
               </div>
             )}
 
-            {/* Daily Manners (if enabled) */}
-            {user.student?.mannersEnabled && (
-              <div
-                onClick={() => setShowMannersHistory(true)}
-                className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col gap-2 relative overflow-hidden cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all group"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-slate-600 font-bold text-sm flex items-center gap-2">
-                    <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                    Manners
-                  </span>
-                  <span className="text-xs font-bold text-slate-400 group-hover:text-indigo-600 transition-colors">&rarr;</span>
-                </div>
-
-                <div className="relative inline-block text-3xl self-center my-1">
-                  <div className="flex text-slate-200 dark:text-gray-700">★★★★★</div>
-                  {(() => {
-                    const todayLog = mannersLogs.find(l => new Date(l.date).toDateString() === new Date().toDateString());
-                    const pct = todayLog ? todayLog.percentage : 0;
-                    return (
-                      <div className="flex text-yellow-400 absolute top-0 left-0 overflow-hidden whitespace-nowrap drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]" style={{ width: `${pct}%` }}>
-                        ★★★★★
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
-
+            </div>
             {/* Tasks & Missions */}
             <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 sm:p-6 rounded-3xl shadow-sm flex flex-col gap-3.5">
               <div className="flex items-center justify-between">
@@ -907,60 +899,8 @@ export default function StudentDashboard() {
               )}
             </div>
 
-            {/* Weekly Progress Card */}
-            <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 sm:p-6 rounded-3xl shadow-sm flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-800 dark:text-white font-black flex items-center gap-2 text-sm sm:text-base">
-                  <Zap className="w-4 h-4 text-fuchsia-600" />
-                  Weekly Progress
-                </span>
-                <span className="text-2xl font-black text-fuchsia-600">
-                  {historyStats ? historyStats.thisWeekPoints : (user.student?.weeklyPoints || 0)} pts
-                </span>
-              </div>
-
-              {/* Comparisons */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700 flex flex-col">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">vs Last Week</span>
-                  <span className={`text-xs font-black ${(historyStats?.diffLastWeek ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    {(historyStats?.diffLastWeek ?? 0) > 0 ? `+${historyStats?.diffLastWeek}` : (historyStats?.diffLastWeek ?? 0)} pts
-                  </span>
-                </div>
-                <div className="bg-slate-50 dark:bg-gray-800/60 p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700 flex flex-col">
-                  <span className="text-[10px] font-bold text-amber-600 uppercase">Top Record</span>
-                  <span className="text-xs font-black text-slate-800 dark:text-white">
-                    {historyStats?.bestWeekPoints ?? 0} pts
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Classic Bundle Progress (if applicable) */}
-            {user.student?.rewardSystem !== 'tiered' && settings && (
-              <div className="bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 p-5 rounded-3xl shadow-sm flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-600 font-bold text-xs flex items-center gap-1.5">
-                    <Package className="w-3.5 h-3.5 text-purple-600" />
-                    {settings.bundleItemName || "🍫 Chocolate"}
-                  </span>
-                  <span className="text-sm font-black text-purple-700">
-                    x{bundlesEarned}
-                  </span>
-                </div>
-                <div className="w-full bg-slate-100 dark:bg-gray-800 rounded-full h-2 overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-purple-500 to-indigo-500 h-full rounded-full transition-all duration-500"
-                    style={{ width: `${progressPercent}%` }}
-                  ></div>
-                </div>
-                <div className="text-[10px] text-right text-slate-400 font-bold">
-                  {currentProgress} / {bundleLimit}
-                </div>
-              </div>
-            )}
           </div>
-        </div>
+        )}
 
       </main>
 

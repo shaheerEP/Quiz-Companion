@@ -11,7 +11,7 @@ import MysteryGiftModal from "@/components/MysteryGiftModal";
 import BundleAnimation from "@/components/BundleAnimation";
 import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
-import { User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
+import { ChevronDown, LockKeyhole, User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
 import Link from "next/link";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
 import StudentEPosterModal from "@/components/StudentEPosterModal";
@@ -108,6 +108,17 @@ export default function TeacherDashboard() {
     setLoadingMoreWeekly(false);
   };
 
+  async function toggleClassMode() {
+    if (!activeStudent) return;
+    const id = activeStudent._id;
+    const isClassTime = !activeStudent.isClassTime;
+    const response = await fetch("/api/students", { method: "PUT", body: JSON.stringify({ id, isClassTime }) });
+    if (!response.ok) return alert("Could not change class mode");
+    setActiveStudent(student => student?._id === id ? { ...student, isClassTime } : student);
+    setStudents(list => list.map(s => s._id === id ? { ...s, isClassTime } : s));
+  }
+
+  const selected = useRef("");
   const selectStudent = useCallback(async (studentId: string, currentStudents: D.Student[]) => {
     try {
       if (!studentId) {
@@ -123,6 +134,9 @@ export default function TeacherDashboard() {
         return;
       }
 
+      selected.current = studentId;
+      setActiveSession(null);
+      setResetTimerKey(k => k + 1);
       setActiveStudent(student);
       if (typeof window !== 'undefined') window.localStorage.setItem("lastSelectedStudentId", String(studentId));
 
@@ -130,9 +144,11 @@ export default function TeacherDashboard() {
       if (!res.ok) throw new Error("Failed to fetch sessions");
       const sessions = await res.json();
 
+      if (selected.current !== studentId) return;
       fetchStudentHistory(studentId);
 
       const mannersRes = await fetch(`/api/manners?studentId=${studentId}`);
+      if (selected.current !== studentId) return;
       if (mannersRes.ok) setMannersLogs(await mannersRes.json());
 
       if (sessions && sessions.length > 0 && !sessions[0].isCompleted) {
@@ -145,7 +161,7 @@ export default function TeacherDashboard() {
         });
         if (!newSessionRes.ok) throw new Error("Failed to create session");
         const newSession = await newSessionRes.json();
-        setActiveSession(newSession);
+        if (selected.current === studentId) setActiveSession(newSession);
       }
     } catch (error) {
       console.error("Error in selectStudent:", error);
@@ -696,7 +712,7 @@ export default function TeacherDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col relative selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 dark:text-gray-100 text-slate-800 flex flex-col relative selection:bg-indigo-500 selection:text-white">
       <Navbar />
 
       {/* Ambient background glow */}
@@ -707,24 +723,9 @@ export default function TeacherDashboard() {
       </div>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 p-3 sm:p-5 md:p-6 gap-4 md:gap-6 max-w-[1500px] mx-auto w-full pb-24 md:pb-6 relative z-10">
-        {/* Left Sidebar: Student Profile & Stats */}
-        <aside className={`w-full lg:col-span-4 xl:col-span-3 flex flex-col gap-4 shrink-0 h-fit ${activeStudent ? 'order-2' : 'order-1'} lg:order-1`}>
-          <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 p-4 sm:p-5 rounded-3xl shadow-sm flex flex-col gap-3 relative">
-            {!activeStudent ? (
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Challenger</span>
-                <button
-                  onClick={() => setShowStudentSelectModal(true)}
-                  title="Select Challenger"
-                  aria-label="Select Challenger"
-                  className="w-10 h-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-sm transition-all active:scale-95"
-                >
-                  <Users className="w-5 h-5" />
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Points balance and lifetime with explanatory labels */}
+        {activeStudent && <aside className="w-full lg:col-span-4 order-2 lg:order-1">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-gray-900 p-4 space-y-4">
+            {/* Points balance and lifetime with explanatory labels */}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-50 dark:bg-gray-800/60 p-2 sm:p-2.5 rounded-2xl border border-slate-100 dark:border-gray-700 flex flex-col justify-center min-w-0">
                     <div className="flex items-center gap-1.5 mb-1">
@@ -768,90 +769,17 @@ export default function TeacherDashboard() {
                   </div>
                 </div>
 
-                {/* Action Toolbar (Icon-only with tooltips!) */}
-                <div className="flex items-center justify-between gap-1.5 p-1.5 bg-slate-50 dark:bg-gray-800/60 border border-slate-100 dark:border-gray-700 rounded-2xl">
-                  <button
-                    onClick={handleAddBonus}
-                    title="Add Points"
-                    aria-label="Add Points"
-                    className="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-sm transition-all active:scale-95"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleDeductPoints}
-                    title="Deduct Points"
-                    aria-label="Deduct Points"
-                    className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <MinusCircle className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowTasksModal(true)}
-                    title="Tasks"
-                    aria-label="Tasks"
-                    className="relative w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/40 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <Award className="w-4 h-4" />
-                    {activeStudent.tasks && activeStudent.tasks.length > 0 && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 bg-purple-600 text-white text-[9px] font-black rounded-full flex items-center justify-center">
-                        {activeStudent.tasks.length}
-                      </span>
-                    )}
-                  </button>
-                  {/* Single E-Poster Button across the entire page */}
-                  <button
-                    type="button"
-                    onClick={() => setShowPosterModal(true)}
-                    title="Achievement E-Poster"
-                    aria-label="Achievement E-Poster"
-                    className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <Trophy className="w-4 h-4" />
-                  </button>
-                  {activeStudent.notesEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => setShowNotesModal(true)}
-                      title="Notes"
-                      aria-label="Notes"
-                      className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                    >
-                      <NotebookPen className="w-4 h-4" />
-                    </button>
-                  )}
-                  <a
-                    href={`/world/${activeStudent._id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="World"
-                    aria-label="World"
-                    className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-900/40 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <Globe className="w-4 h-4" />
-                  </a>
-                  {activeStudent.revisionEnabled && (
-                    <Link
-                      href={`/revision?studentId=${activeStudent._id}`}
-                      title="Revision"
-                      aria-label="Revision"
-                      className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 dark:hover:bg-violet-900/50 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-900/40 flex items-center justify-center transition-all active:scale-95"
-                    >
-                      <BookOpen className="w-4 h-4" />
-                    </Link>
-                  )}
-                  {activeStudent.selfRevisionEnabled && (
-                    <Link
-                      href={`/self-revision?studentId=${activeStudent._id}`}
-                      title="Self Revision"
-                      aria-label="Self Revision"
-                      className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/40 flex items-center justify-center transition-all active:scale-95"
-                    >
-                      <Layers className="w-4 h-4" />
-                    </Link>
-                  )}
-                </div>
+            <div className="grid grid-cols-3 gap-2 text-xs font-semibold [&>*]:flex [&>*]:flex-col [&>*]:items-center [&>*]:justify-center [&>*]:gap-1.5 [&>*]:min-h-16 [&>*]:rounded-2xl [&>*]:bg-slate-50 dark:[&>*]:bg-slate-800 [&>*:hover]:ring-2 [&>*:hover]:ring-indigo-400 [&_svg]:size-5">
+              <button onClick={handleAddBonus}><PlusCircle className="text-emerald-600"/>Bonus</button>
+              <button onClick={handleDeductPoints}><MinusCircle className="text-rose-500"/>Deduct</button>
+              <button onClick={() => setShowTasksModal(true)}><Award className="text-amber-500"/>Tasks</button>
+              <button onClick={() => setShowPosterModal(true)}><Trophy className="text-orange-500"/>Poster</button>
+              {activeStudent.notesEnabled && <button onClick={() => setShowNotesModal(true)}><NotebookPen/>Notes</button>}
+              <a href={"/world/" + activeStudent._id} target="_blank" rel="noopener noreferrer"><Globe/>World</a>
+              {activeStudent.revisionEnabled && <Link href={"/revision?studentId=" + activeStudent._id}><BookOpen/>Revision</Link>}
+              {activeStudent.selfRevisionEnabled && <Link href={"/self-revision?studentId=" + activeStudent._id}><Layers/>My cards</Link>}
+              <button aria-pressed={Boolean(activeStudent.isClassTime)} onClick={toggleClassMode}><LockKeyhole className={activeStudent.isClassTime ? "text-amber-600" : ""}/>{activeStudent.isClassTime ? "Resume play" : "Pause play"}</button>
+            </div>
 
                 {/* Manners */}
                 {activeStudent.mannersEnabled && (
@@ -898,86 +826,31 @@ export default function TeacherDashboard() {
                     </div>
                   )}
                 </div>
-              </>
-            )}
           </div>
-        </aside>
+        </aside>}
 
         {/* Main Interaction Area: Quiz Arena */}
-        <div className={`w-full lg:col-span-8 xl:col-span-9 flex flex-col gap-6 ${activeStudent ? 'order-1' : 'order-2'} lg:order-2`}>
+        <div className={activeStudent ? "min-w-0 order-1 lg:order-2 lg:col-span-8" : "lg:col-span-full"}>
           <section className="w-full flex flex-col items-center justify-center bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border border-slate-200/80 dark:border-gray-800 rounded-3xl shadow-sm p-5 sm:p-7 relative overflow-hidden min-h-[380px]">
             {!activeStudent ? (
-              <div className="text-center text-slate-400 flex items-center justify-center gap-4 max-w-sm z-10 py-12">
-                <button
-                  onClick={() => setShowStudentSelectModal(true)}
-                  title="Select Challenger"
-                  aria-label="Select Challenger"
-                  className="w-20 h-20 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-3xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-sm text-indigo-600 cursor-pointer"
-                >
-                  <Users className="w-9 h-9" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSpinnerModal(true)}
-                  title="Spinner Wheel"
-                  aria-label="Open Spinner Wheel"
-                  className="w-20 h-20 bg-gradient-to-br from-rose-500 via-amber-500 to-indigo-500 hover:brightness-110 rounded-3xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-md shadow-rose-500/20 text-white cursor-pointer"
-                >
-                  <Disc3 className="w-9 h-9" />
-                </button>
+              <div className="w-full max-w-xl z-10 py-8">
+                <h1 className="font-bold text-2xl mb-5 tracking-tight text-center">Start a lesson</h1>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button className="flex items-center justify-center gap-3 bg-indigo-600 text-white rounded-2xl p-5 font-bold" onClick={() => setShowStudentSelectModal(true)}><Users/>Choose student</button>
+                  <button className="flex items-center justify-center gap-3 bg-indigo-50 text-indigo-700 rounded-2xl p-5 font-bold" onClick={() => setShowSpinnerModal(true)}><Disc3/>Spinner</button>
+                </div>
+                <Link href="/settings" className="flex items-center justify-center min-h-12 gap-2 mt-4 font-semibold text-sm"><PlusCircle size={18}/>Manage students</Link>
               </div>
             ) : (
               <div className="w-full flex flex-col h-full items-center justify-center gap-5 z-10">
                 {/* Student Header */}
                 <div className="w-full flex items-center justify-between pb-4 border-b border-slate-100 dark:border-gray-800">
                   <div className="flex items-center gap-4">
-                    <div
-                      onClick={() => setShowStudentSelectModal(true)}
-                      title="Switch Challenger"
-                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-indigo-200/90 dark:border-indigo-500/30 bg-slate-100 dark:bg-gray-800 flex items-center justify-center shadow-md cursor-pointer hover:border-indigo-500 transition-all shrink-0"
-                    >
-                      {activeStudent.profileImageUrl ? (
-                        <Image src={activeStudent.profileImageUrl} alt="Profile" width={112} height={112} unoptimized className="w-full h-full object-cover" />
-                      ) : (
-                        <User className="w-12 h-12 sm:w-14 sm:h-14 text-slate-400" />
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tracking-tight capitalize">
-                          {activeStudent.name}
-                        </h1>
-                        <button
-                          onClick={() => setShowStudentSelectModal(true)}
-                          title="Select Challenger"
-                          aria-label="Select Challenger"
-                          className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-600 dark:text-gray-300 flex items-center justify-center transition-all active:scale-95"
-                        >
-                          <Users className="w-4 h-4" />
-                        </button>
-                        {activeStudent.notesEnabled && (
-                          <button
-                            type="button"
-                            onClick={() => setShowNotesModal(true)}
-                            title="Notes"
-                            aria-label="Notes"
-                            className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                          >
-                            <NotebookPen className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                      <div className="relative inline-block text-xl">
-                        <div className="flex text-slate-200 dark:text-gray-700">★★★★★</div>
-                        <div
-                          className="flex text-yellow-400 absolute top-0 left-0 overflow-hidden whitespace-nowrap drop-shadow-[0_0_8px_rgba(250,204,21,0.9)]"
-                          style={{ width: `${Math.min(100, ((activeStudent.dailyPoints || 0) / 1000) * 100)}%` }}
-                        >
-                          ★★★★★
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <button disabled={isRunning} onClick={() => setShowStudentSelectModal(true)} className="flex gap-3 items-center min-h-12 text-left">
+                    {activeStudent.profileImageUrl ? <Image src={activeStudent.profileImageUrl} alt="" width={48} height={48} unoptimized className="size-12 rounded-full object-cover"/> : <User className="size-11 bg-indigo-100 text-indigo-700 p-2 rounded-full"/>}
+                    <span className="font-bold text-lg max-w-[34vw] truncate">{activeStudent.name}</span><Users size={18}/>
+                  </button>
+                </div>
 
                   {/* Today's Points with small label */}
                   <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 rounded-2xl border border-emerald-200 dark:border-emerald-800">
@@ -1001,25 +874,25 @@ export default function TeacherDashboard() {
                         onClick={() => setTimerTab('quiz')}
                         title="Stopwatch"
                         aria-label="Stopwatch"
-                        className={`p-2.5 rounded-xl transition-all ${
+                        className={`min-h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold rounded-xl transition-all ${
                           timerTab === 'quiz'
                             ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                             : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
                         }`}
                       >
-                        <Activity className="w-5 h-5" />
+                        <Activity className="w-5 h-5" /> Quiz
                       </button>
                       <button
                         onClick={() => setTimerTab('countdown')}
                         title="Countdown"
                         aria-label="Countdown"
-                        className={`p-2.5 rounded-xl transition-all ${
+                        className={`min-h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold rounded-xl transition-all ${
                           timerTab === 'countdown'
                             ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                             : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
                         }`}
                       >
-                        <Timer className="w-5 h-5" />
+                        <Timer className="w-5 h-5" /> Timer
                       </button>
                     </div>
 
@@ -1034,7 +907,7 @@ export default function TeacherDashboard() {
                     </button>
                   </div>
 
-                  {timerTab === 'quiz' ? (
+                  {!activeSession ? <button className="p-3" onClick={() => selectStudent(activeStudent._id, students)}>Connect lesson</button> : timerTab === 'quiz' ? (
                     <Stopwatch
                       key={resetTimerKey}
                       isRunning={isRunning}
@@ -1051,71 +924,13 @@ export default function TeacherDashboard() {
             )}
           </section>
 
-          {activeStudent && renderDailyHistory()}
-        </div>
-      </main>
 
-      {/* Mobile Action Bar */}
-      {activeStudent && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 p-2.5 bg-white/95 backdrop-blur-xl border-t border-slate-200 z-50 flex items-center justify-around shadow-lg">
-          <button
-            onClick={() => setShowStudentSelectModal(true)}
-            title="Select Challenger"
-            aria-label="Select Challenger"
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center transition-all active:scale-95"
-          >
-            <Users className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleAddBonus}
-            title="Add Points"
-            aria-label="Add Points"
-            className="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 transition-all active:scale-95"
-          >
-            <PlusCircle className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleDeductPoints}
-            title="Deduct Points"
-            aria-label="Deduct Points"
-            className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 flex items-center justify-center transition-all active:scale-95"
-          >
-            <MinusCircle className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowTasksModal(true)}
-            title="Tasks"
-            aria-label="Tasks"
-            className="relative w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/40 flex items-center justify-center transition-all active:scale-95"
-          >
-            <Award className="w-4 h-4" />
-            {activeStudent.tasks && activeStudent.tasks.length > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-purple-600 text-white text-[9px] font-black rounded-full flex items-center justify-center">
-                {activeStudent.tasks.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPosterModal(true)}
-            title="Achievement E-Poster"
-            aria-label="Achievement E-Poster"
-            className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 flex items-center justify-center transition-all active:scale-95"
-          >
-            <Trophy className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSpinnerModal(true)}
-            title="Spinner Wheel"
-            aria-label="Spinner Wheel"
-            className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-500 text-white flex items-center justify-center shadow-sm transition-all active:scale-95"
-          >
-            <Disc3 className="w-4 h-4" />
-          </button>
         </div>
-      )}
+        {activeStudent && <details className="lg:col-span-full order-3">
+          <summary className="flex gap-2 items-center cursor-pointer font-semibold bg-white dark:bg-gray-900 p-4 rounded-2xl mb-3"><History size={19}/>History<ChevronDown size={18} className="ml-auto"/></summary>
+          {renderDailyHistory()}
+        </details>}
+      </main>
 
       {showRating && (
         <StarRatingAnimation
@@ -1205,7 +1020,7 @@ export default function TeacherDashboard() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-800 pb-2.5">
               <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
                 <Users className="w-4 h-4 text-indigo-600" />
-                <span>Select Challenger</span>
+                <span>Select Student</span>
               </div>
               <button
                 onClick={() => {

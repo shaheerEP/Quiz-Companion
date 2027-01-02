@@ -117,18 +117,18 @@ export default function Stopwatch({ onScore, onCancel, isRunning, setIsRunning, 
             onClick={handleStart}
             title="Start Timer"
             aria-label="Start Timer"
-            className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-emerald-500/25"
+            className="px-9 min-h-14 gap-3 rounded-2xl font-bold bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-emerald-500/25"
           >
-            <Play className="w-10 h-10 sm:w-11 sm:h-11 fill-current ml-1" />
+            <Play size={22} /> Start
           </button>
         ) : isRunning ? (
           <button
             onClick={handleStop}
             title="Stop Timer"
             aria-label="Stop Timer"
-            className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-rose-500/25 animate-pulse"
+            className="px-9 min-h-14 gap-3 rounded-2xl font-bold bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-rose-500/25 animate-pulse"
           >
-            <Square className="w-9 h-9 sm:w-10 sm:h-10 fill-current" />
+            <Square size={22} /> Stop
           </button>
         ) : (
           <div className="flex items-center gap-4">
@@ -136,25 +136,25 @@ export default function Stopwatch({ onScore, onCancel, isRunning, setIsRunning, 
               onClick={handleCorrectAndScore}
               title="Correct"
               aria-label="Correct"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-emerald-500/25"
+              className="w-16 sm:w-24 min-h-16 flex-col text-xs font-semibold gap-1 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-emerald-500/25"
             >
-              <Check className="w-9 h-9 sm:w-10 sm:h-10 stroke-[3]" />
+              <Check size={22} /> Correct
             </button>
             <button
               onClick={handleWrongAnswer}
               title="Wrong"
               aria-label="Wrong"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-rose-500/25"
+              className="w-16 sm:w-24 min-h-16 flex-col text-xs font-semibold gap-1 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-rose-500/25"
             >
-              <X className="w-9 h-9 sm:w-10 sm:h-10 stroke-[3]" />
+              <X size={22} /> Wrong
             </button>
             <button
               onClick={handleCancel}
               title="Reset"
               aria-label="Reset"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-200 flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 border border-slate-200 dark:border-gray-700"
+              className="w-16 sm:w-24 min-h-16 flex-col text-xs font-semibold gap-1 rounded-2xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-200 flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 border border-slate-200 dark:border-gray-700"
             >
-              <RotateCcw className="w-7 h-7 sm:w-8 sm:h-8" />
+              <RotateCcw size={22} /> Reset
             </button>
           </div>
         )}
