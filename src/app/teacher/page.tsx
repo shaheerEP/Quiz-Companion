@@ -12,7 +12,7 @@ import MysteryGiftModal from "@/components/MysteryGiftModal";
 import BundleAnimation from "@/components/BundleAnimation";
 import WrongAnswerAnimation from "@/components/WrongAnswerAnimation";
 import ManualPointsAnimation from "@/components/ManualPointsAnimation";
-import { ChevronDown, LockKeyhole, User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
+import { ChartColumn, ChevronDown, LockKeyhole, User, Activity, Zap, PlusCircle, MinusCircle, History, Trophy, Globe, Timer, BookOpen, Award, Users, Search, X, Check, NotebookPen, Layers, Disc3, Undo2 } from "lucide-react";
 import Link from "next/link";
 import MannersHistoryModal from "@/components/MannersHistoryModal";
 import StudentEPosterModal from "@/components/StudentEPosterModal";
@@ -725,8 +725,9 @@ export default function TeacherDashboard() {
       </div>
 
       <nav aria-label="Lesson type" className="flex gap-2 self-center mt-4 z-10 text-sm font-semibold bg-white dark:bg-slate-800 p-1 rounded-2xl shadow-sm">
-        <button className="flex gap-2 items-center px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600" aria-pressed={!group} onClick={()=>setGroup(false)}><User size={18}/>1 to 1</button>
-        <button className="flex gap-2 items-center px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600 disabled:opacity-50" disabled={isRunning} aria-pressed={group} onClick={()=>setGroup(true)}><Users size={18}/>Group</button>
+        <button className="flex gap-1 items-center px-2 sm:px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600" aria-pressed={!group} onClick={()=>setGroup(false)}><User size={18}/>1 to 1</button>
+        <button className="flex gap-1 items-center px-2 sm:px-5 min-h-11 rounded-xl aria-pressed:text-white aria-pressed:bg-indigo-600 disabled:opacity-50" disabled={isRunning} aria-pressed={group} onClick={()=>setGroup(true)}><Users size={18}/>Group</button>
+        <Link className="flex gap-2 items-center px-3 min-h-11 rounded-xl" href={activeStudent ? "/teacher/reports?student="+activeStudent._id : "/teacher/reports"}><ChartColumn size={18}/>Reports</Link>
       </nav>
       {group ? <main className="p-4 z-10"><GroupLesson students={students}/></main> :
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 p-3 sm:p-5 md:p-6 gap-4 md:gap-6 max-w-[1500px] mx-auto w-full pb-24 md:pb-6 relative z-10">

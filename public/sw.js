@@ -124,14 +124,14 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   const path = url.pathname;
+  if (path.startsWith("/report/") || path.startsWith("/teacher/")) return;
   if (request.mode === 'navigate') {
     event.respondWith(navigate(request, path));
   } else if (path.startsWith('/_next/static/') || TEXTURES.includes(path) || ICONS.includes(path) ||
              (path === '/_next/image' && url.searchParams.get('url') === '/logo.png')) {
     // Immutable build outputs and the versioned game pack never revalidate on hit.
     event.respondWith(asset(ICONS.includes(path) ? path : request));
-  } else if (/^\/api\/(self-)?revision\/(notes|due)/.test(path) ||
-             (path === '/api/students' && !url.searchParams.has('includeBlocks'))) {
+  } else if (/^\/api\/(self-)?revision\/(notes|due)/.test(path)) {
     event.respondWith(revisionData(request));
   }
   // Auth, builder data, settings, writes and RSC requests stay outside Cache Storage.
